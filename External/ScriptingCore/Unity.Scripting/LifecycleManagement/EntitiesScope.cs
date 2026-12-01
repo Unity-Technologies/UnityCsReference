@@ -3,11 +3,15 @@ namespace Unity.Scripting.LifecycleManagement
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
     internal sealed class EntitiesInitializeAttribute : LifecycleAttributeBase
     {
+        public EntitiesInitializeAttribute() { }
+        internal EntitiesInitializeAttribute(bool allowsBindingsCalls) { AllowsBindingsCalls = allowsBindingsCalls; }
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
     internal sealed class EntitiesCleanupAttribute : LifecycleAttributeBase
     {
+        public EntitiesCleanupAttribute() { }
+        internal EntitiesCleanupAttribute(bool allowsBindingsCalls) { AllowsBindingsCalls = allowsBindingsCalls; }
     }
 
     /// <summary>

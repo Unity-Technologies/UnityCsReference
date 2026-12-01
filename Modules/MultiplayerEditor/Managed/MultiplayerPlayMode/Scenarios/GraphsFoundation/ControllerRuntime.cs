@@ -114,7 +114,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
 
         public void OnAfterDeserialize()
         {
-            // Re-attach listeners after Domain Reload Deserialization
+            // Re-attach listeners after Code Reload Deserialization
             m_ExecutionGraph.StatusRefreshed += OnGraphStatusRefreshed;
         }
 

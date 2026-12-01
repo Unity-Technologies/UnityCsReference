@@ -355,7 +355,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
             if (ScenarioRunner.GetScenarioStatus().OverallStatus.State == ExecutionState.Running)
                 return;
 
-            // Scenario Validation triggered by a domain reload are not considered.
+            // Scenario Validation triggered by a code reload are not considered.
             if (InternalUtilities.IsDomainReloadRequested() ||
                 EditorApplication.isCompiling ||
                 EditorApplication.isUpdating)

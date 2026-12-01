@@ -1553,6 +1553,7 @@ namespace UnityEditor
 
             SetBoldDefaultFont(false);
             UnlockContextWidth();
+            EditorGUI.s_AxisSubLabelColorsEnabled = false;
             hierarchyMode = false;
             wideMode = false;
             comparisonViewMode = ComparisonViewMode.None;

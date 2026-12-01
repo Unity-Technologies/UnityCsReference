@@ -26,18 +26,24 @@ namespace Unity.Collections.LowLevel.Unsafe
         internal byte* Ptr;
 
         [NativeDisableUnsafePtrRestriction]
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
         internal TKey* Keys;
 
         [NativeDisableUnsafePtrRestriction]
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
         internal int* Next;
 
         [NativeDisableUnsafePtrRestriction]
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
         internal int* Buckets;
 
         internal int Count;
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
         internal int Capacity;
         internal int Log2MinGrowth;
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
         internal int BucketCapacity;
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
         internal int AllocatedIndex;
         internal int FirstFreeIdx;
         internal int SizeOfTValue;

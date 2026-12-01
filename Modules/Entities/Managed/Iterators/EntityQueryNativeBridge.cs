@@ -16,6 +16,16 @@ namespace Unity.Entities
     [NativeHeader("Modules/Entities/Public/EntityQuery.bindings.h")]
     static unsafe class EntityQueryNativeBridge
     {
+        // Whether the engine, native code included, was built with the checks that report query misuse. Test assemblies
+        // can have other defines.
+        internal static bool ChecksEnabled
+        {
+            get
+            {
+                return true;
+            }
+        }
+
         [FreeFunction("EntityQueryBindings::CheckManagedLayout", IsThreadSafe = true)]
         static extern int CheckManagedLayout(int* values, int count);
 

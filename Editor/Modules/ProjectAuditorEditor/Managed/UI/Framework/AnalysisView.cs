@@ -59,8 +59,6 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         int m_TabButtonClickedID = -1;
         DateTime m_TabButtonClickedStartTimer;
 
-        Vector2 m_VerticalScrollViewPos;
-        Vector2 m_LastVerticalScrollViewSize;
         Vector2 m_DetailsScrollPos;
 
         private Action m_NextSearchOffDelegate;
@@ -82,20 +80,6 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         {
             get { return m_ViewManager; }
         }
-
-        public Vector2 VerticalScrollViewPos
-        {
-            get => m_VerticalScrollViewPos;
-            set => m_VerticalScrollViewPos = value;
-        }
-
-        public Vector2 LastVerticalScrollViewSize
-        {
-            get => m_LastVerticalScrollViewSize;
-            set => m_LastVerticalScrollViewSize = value;
-        }
-
-        public virtual bool ShowVerticalScrollView => false;
 
         public AnalysisView(ViewManager viewManager)
         {
@@ -174,7 +158,10 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             }
             headerState.visibleColumns = visibleColumns.ToArray();
 
-            var multiColumnHeader = new PAMultiColumnHeader(headerState);
+            var multiColumnHeader = new PAMultiColumnHeader(headerState)
+            {
+                height = LayoutSize.TableHeaderHeight
+            };
             multiColumnHeader.columnSettingsChanged += OnColumnResizedByUser;
 
             // set default sorting column (priority: Severity/logLevel, description or first column)
@@ -391,6 +378,8 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             m_ColumnWidthsDirty = true;
         }
 
+        internal bool ColumnWidthsDirty => m_ColumnWidthsDirty;
+
         void OnColumnResizedByUser(int columnIndex)
         {
             m_UserSizedColumns.Add(m_Layout.Properties[columnIndex].Name);
@@ -446,19 +435,22 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
 
         public virtual void DrawContent()
         {
-            using (new EditorGUILayout.HorizontalScope(GUI.skin.box, GUILayout.ExpandHeight(true)))
+            using (new EditorGUILayout.HorizontalScope(GUILayout.ExpandHeight(true)))
             {
                 DrawTable();
             }
+
+            GUILayout.Space(SharedStyles.SectionSpacing);
 
             if (m_Desc.ShowDependencyView)
             {
                 var selectedIssues = GetSelection();
                 DrawDependencyView(selectedIssues);
+                GUILayout.Space(SharedStyles.SectionSpacing);
             }
         }
 
-        protected virtual void DrawDetailsSummary(ReportItem[] selectedIssues)
+        protected virtual void DrawDetailsSummary(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
             var severity = selectedIssues[0].Severity;
             var areas = Areas.None;
@@ -474,7 +466,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             }
 
             EditorGUILayout.LabelField(
-                (selectedIssues.Length == 1) ? title : SharedContents.MultipleIssues, SharedStyles.DetailsTitleLabel);
+                (descriptorIdSet.Count == 1) ? title : SharedContents.MultipleIssues, SharedStyles.DetailsTitleLabel);
 
             GUILayout.Space(4.0f);
 
@@ -521,10 +513,16 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                 }
                 else
                 {
-                    DrawDetailsSummary(selectedIssues);
-                    DrawDetails(selectedIssues);
+                    var descriptorIdSet = new HashSet<string>();
+                    foreach (var issue in selectedIssues)
+                        descriptorIdSet.Add(issue.Id);
+
+                    DrawDetailsSummary(selectedIssues, descriptorIdSet);
+                    DrawDetails(selectedIssues, descriptorIdSet);
                 }
             }
+
+            Utility.DrawVerticalDivider(GUILayoutUtility.GetLastRect(), false);
         }
 
         protected virtual void DrawInfo()
@@ -549,7 +547,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         {
             RefreshIfDirty();
 
-            EditorGUILayout.BeginVertical();
+            var tableArea = EditorGUILayout.BeginVertical();
 
             DrawToolbar();
 
@@ -560,11 +558,16 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                 m_ColumnWidthsDirty = false;
             }
 
-            var r = EditorGUILayout.GetControlRect(GUILayout.ExpandHeight(true));
+            var r = GUILayoutUtility.GetRect(0, 0, GUIStyle.none, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+
+            if (Event.current.type == EventType.Repaint)
+                EditorGUI.DrawRect(r, SharedStyles.TableBackgroundColor);
 
             m_Table.OnGUI(r);
 
             EditorGUILayout.EndVertical();
+
+            Utility.DrawOutline(tableArea);
         }
 
         public virtual void DrawSearch()
@@ -620,7 +623,12 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
 
         void DrawToolbar()
         {
-            EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+            var toolbarRect = EditorGUILayout.BeginHorizontal(SharedStyles.TableToolbar);
+            Utility.SetToolbarBounds(toolbarRect);
+
+            // Hover highlights only update on repaint, which the window doesn't request on mouse move
+            if (Event.current.type == EventType.MouseMove && toolbarRect.Contains(Event.current.mousePosition))
+                m_Window.Repaint();
 
             DrawViewOptions();
 
@@ -629,24 +637,24 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             DrawDataOptions();
 
             EditorGUILayout.EndHorizontal();
+
+            Utility.DrawHorizontalDivider(toolbarRect);
         }
 
-        public virtual void DrawDetails(ReportItem[] selectedIssues)
+        public virtual void DrawDetails(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
             Descriptor descriptor = null;
-            var descriptorIdSet = new HashSet<string>();
             bool allFixed = true;
             //bool anyFixable = false;
             bool allFixable = true;
             foreach (var issue in selectedIssues)
             {
-                var currentDescriptor = issue.Id.GetDescriptor();
-                descriptorIdSet.Add(currentDescriptor.Id);
-                if (allFixed && currentDescriptor.Fixer != null && issue.WasFixed == false)
+                descriptor = issue.Id.GetDescriptor();
+                if (allFixed && descriptor.Fixer != null && issue.WasFixed == false)
                     allFixed = false;
                 //if (!anyFixable && currentDescriptor.Fixer != null)
                 //    anyFixable = true;
-                if (allFixable && currentDescriptor.Fixer == null)
+                if (allFixable && descriptor.Fixer == null)
                     allFixable = false;
             }
 
@@ -661,10 +669,10 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                 selectedText = k_MultipleSelectionText;
                 recommendationText = k_MultipleSelectionText;
                 documentationUrl = null;
+                descriptor = null;
             }
             else
             {
-                descriptor = selectedIssues[0].Id.GetDescriptor();
                 selectedText = descriptor.Description;
                 recommendationText = descriptor.Recommendation;
                 documentationUrl = descriptor.DocumentationUrl;
@@ -836,7 +844,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             {
                 GUI.enabled = !m_ViewManager.HasPendingCategories();
 
-                DrawToolbarButtonIcon(Contents.AnalyzeNowButton, () =>
+                DrawToolbarButton(Contents.AnalyzeNowButton, () =>
                 {
                     if (m_Table.HasIgnoredUnsuppressedIssues())
                     {
@@ -847,7 +855,8 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                     {
                         m_ViewManager.OnAnalysisRequested(m_Desc.Category);
                     }
-                });
+                },
+                GUILayout.Width(LayoutSize.ToolbarIconSize));
 
                 GUI.enabled = true;
             }
@@ -855,7 +864,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             if (!m_Layout.IsHierarchy)
             {
                 EditorGUI.BeginChangeCheck();
-                m_Table.flatView = !GUILayout.Toggle(!m_Table.flatView, Contents.HierarchyButton, EditorStyles.toolbarButton, GUILayout.Width(LayoutSize.ToolbarIconSize));
+                m_Table.flatView = !DrawToolbarToggle(!m_Table.flatView, Contents.HierarchyButton, GUILayout.Width(LayoutSize.ToolbarIconSize));
                 if (EditorGUI.EndChangeCheck())
                 {
                     MarkDirty();
@@ -920,7 +929,10 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
 
         void DrawDependencyView(ReportItem[] issues)
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box, GUILayout.Height(LayoutSize.DependencyViewHeight));
+            if (m_ViewStates.dependencies)
+                EditorGUILayout.BeginVertical(GUILayout.Height(LayoutSize.DependencyViewHeight));
+            else
+                EditorGUILayout.BeginVertical();
 
             m_ViewStates.dependencies = Utility.BoldFoldout(m_ViewStates.dependencies, m_Desc.DependencyViewGuiContent != null ? m_Desc.DependencyViewGuiContent : Contents.Dependencies);
             if (m_ViewStates.dependencies)
@@ -1030,7 +1042,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             var path = EditorUtility.SaveFilePanel("Save to CSV file", UserPreferences.LoadSavePath, string.Format("project-auditor-{0}.csv", m_Desc.Category).ToLower(), "csv");
             if (path.Length != 0)
             {
-                using (var exporter = new CsvExporter(m_ViewManager.Report))
+                using (var exporter = new CsvExporter())
                 {
                     var issues = GetIssuesToExport();
                     exporter.Export(path, m_Layout.Category, issues, issue =>
@@ -1181,32 +1193,22 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
 
         public static void DrawToolbarButton(GUIContent guiContent, Action onClick)
         {
-            if (GUILayout.Button(
-                guiContent, EditorStyles.toolbarButton,
-                GUILayout.Width(ToolbarButtonSize)))
-            {
-                onClick();
-            }
+            DrawToolbarButton(guiContent, onClick, GUILayout.Width(ToolbarButtonSize));
         }
 
-        public static void DrawToolbarLargeButton(GUIContent guiContent, Action onClick)
+        public static bool DrawToolbarToggle(bool value, GUIContent guiContent, params GUILayoutOption[] options)
         {
-            if (GUILayout.Button(
-                guiContent, EditorStyles.toolbarButton,
-                GUILayout.Width(LayoutSize.ToolbarLargeButtonSize)))
-            {
-                onClick();
-            }
+            var result = GUILayout.Toggle(value, guiContent, SharedStyles.TableToolbarButton, options);
+            Utility.DrawToolbarControlDivider(GUILayoutUtility.GetLastRect());
+            return result;
         }
 
-        public static void DrawToolbarButtonIcon(GUIContent guiContent, Action onClick)
+        static void DrawToolbarButton(GUIContent guiContent, Action onClick, GUILayoutOption option)
         {
-            if (GUILayout.Button(
-                guiContent, EditorStyles.toolbarButton,
-                GUILayout.Width(LayoutSize.ToolbarIconSize)))
-            {
+            var clicked = GUILayout.Button(guiContent, SharedStyles.TableToolbarButton, option);
+            Utility.DrawToolbarControlDivider(GUILayoutUtility.GetLastRect());
+            if (clicked)
                 onClick();
-            }
         }
 
         void DrawDetailsButtons(string copyText, string docsUrl)
@@ -1319,9 +1321,9 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             public const int DependencyViewHeight = 200;
             public const int DetailsPanelWidth = 288;
             public const int ToolbarButtonSize = 80;
-            public const int ToolbarLargeButtonSize = 120;
             public const int ToolbarIconSize = 32;
             public const int ActionButtonHeight = 24;
+            public const int TableHeaderHeight = 26;
             public const int TabButtonSize = 16;
             public const int CellItemIconSize = 16;
             public const int CellWidthPadding = 6;
@@ -1350,7 +1352,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             public static readonly GUIContent IgnoreAll = L10n.TextContent("Ignore Issues", "Ignore selected issues", null, null);
             public static readonly GUIContent Suppress = L10n.TextContent("Suppress Issue Type", "Add this issue type to the list of suppressed issues that are not included in future reports", null, null);
             public static readonly GUIContent SuppressAll = L10n.TextContent("Suppress Issue Types", "Add these issue types to the list of suppressed issues that are not included in future reports", null, null);
-            public static readonly GUIContent Display = L10n.TextContent("Display Issues", "Show selected issue", null, null);
+            public static readonly GUIContent Display = L10n.TextContent("Display Issue", "Show selected issue", null, null);
             public static readonly GUIContent DisplayAll = L10n.TextContent("Display Issues", "Show selected issues", null, null);
             public static readonly GUIContent Unsuppress = L10n.TextContent("Unsuppress Issue Type", "Include this issue type in future reports", null, null);
             public static readonly GUIContent UnsuppressAll = L10n.TextContent("Unsuppress Issue Types", "Include these issue types in future reports", null, null);

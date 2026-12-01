@@ -42,7 +42,7 @@ namespace UnityEditor
             StageNavigationManager.instance.stageChanged += OnStageChanged;
             StageNavigationManager.instance.beforeSwitchingAwayFromStage += OnBeforeSwitchingAwayFromStage;
 
-            // To support expanded state of new unsaved GameObject in stages across domain reloading we do not load the
+            // To support expanded state of new unsaved GameObject in stages across code reloading we do not load the
             // last saved expanded state here but instead rely on the fact that the Hierarchy serializes its own expanded state already.
             currentStage.SyncSceneHierarchyToStage(m_SceneHierarchyWindow);
         }

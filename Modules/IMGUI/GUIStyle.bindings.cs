@@ -289,30 +289,100 @@ namespace UnityEngine
         private extern void AssignRectOffset(int idx, IntPtr srcRectOffset);
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_Draw", HasExplicitThis = true)]
-        private extern void Internal_Draw(Rect screenRect, GUIContent content, bool isHover, bool isActive, bool on, bool hasKeyboardFocus);
+        extern void Internal_DrawNative(Rect screenRect, ReadOnlySpan<char> text, ReadOnlySpan<char> textWithWhitespace, ReadOnlySpan<char> tooltip, Texture image, bool isHover, bool isActive, bool on, bool hasKeyboardFocus);
+
+        private unsafe void Internal_Draw(Rect screenRect, GUIContent content, bool isHover, bool isActive, bool on, bool hasKeyboardFocus)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                Internal_DrawNative(screenRect, content.text, measuredText, content.tooltip, content.image, isHover, isActive, on, hasKeyboardFocus);
+        }
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_Draw2", HasExplicitThis = true)]
-        private extern void Internal_Draw2(Rect position, GUIContent content, int controlID, bool on);
+        extern void Internal_Draw2Native(Rect position, ReadOnlySpan<char> text, ReadOnlySpan<char> textWithWhitespace, ReadOnlySpan<char> tooltip, Texture image, int controlID, bool on);
+
+        private unsafe void Internal_Draw2(Rect position, GUIContent content, int controlID, bool on)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                Internal_Draw2Native(position, content.text, measuredText, content.tooltip, content.image, controlID, on);
+        }
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_DrawCursor", HasExplicitThis = true)]
-        private extern void Internal_DrawCursor(Rect position, GUIContent content, Vector2 pos, Color cursorColor);
+        extern void Internal_DrawCursorNative(Rect position, int textLength, ReadOnlySpan<char> textWithWhitespace, Texture image, Vector2 pos, Color cursorColor);
+
+        private unsafe void Internal_DrawCursor(Rect position, GUIContent content, Vector2 pos, Color cursorColor)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                Internal_DrawCursorNative(position, content.text?.Length ?? 0, measuredText, content.image, pos, cursorColor);
+        }
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_DrawWithTextSelection", HasExplicitThis = true)]
-        private extern void Internal_DrawWithTextSelection(Rect screenRect, GUIContent content, bool isHover, bool isActive,
-            bool on, bool hasKeyboardFocus, bool drawSelectionAsComposition, Vector2 cursorFirstPosition, Vector2 cursorLastPosition, Color cursorColor,
-            Color selectionColor);
+        extern void Internal_DrawWithTextSelectionNative(Rect screenRect, int textLength, ReadOnlySpan<char> textWithWhitespace, Texture image, bool isHover, bool isActive, bool on, bool hasKeyboardFocus, bool drawSelectionAsComposition, Vector2 cursorFirstPosition, Vector2 cursorLastPosition, Color cursorColor, Color selectionColor);
+
+        private unsafe void Internal_DrawWithTextSelection(Rect screenRect, GUIContent content, bool isHover, bool isActive, bool on, bool hasKeyboardFocus, bool drawSelectionAsComposition, Vector2 cursorFirstPosition, Vector2 cursorLastPosition, Color cursorColor, Color selectionColor)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                Internal_DrawWithTextSelectionNative(screenRect, content.text?.Length ?? 0, measuredText, content.image, isHover, isActive, on, hasKeyboardFocus, drawSelectionAsComposition, cursorFirstPosition, cursorLastPosition, cursorColor, selectionColor);
+        }
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_CalcSize", HasExplicitThis = true)]
-        internal extern Vector2 Internal_CalcSize(GUIContent content);
+        extern Vector2 Internal_CalcSizeNative(int textLength, ReadOnlySpan<char> textWithWhitespace, Texture image);
+
+        internal unsafe Vector2 Internal_CalcSize(GUIContent content)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                return Internal_CalcSizeNative(content.text?.Length ?? 0, measuredText, content.image);
+        }
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_CalcSizeWithConstraints", HasExplicitThis = true)]
-        internal extern Vector2 Internal_CalcSizeWithConstraints(GUIContent content, Vector2 maxSize);
+        extern Vector2 Internal_CalcSizeWithConstraintsNative(int textLength, ReadOnlySpan<char> textWithWhitespace, Texture image, Vector2 maxSize);
+
+        internal unsafe Vector2 Internal_CalcSizeWithConstraints(GUIContent content, Vector2 maxSize)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                return Internal_CalcSizeWithConstraintsNative(content.text?.Length ?? 0, measuredText, content.image, maxSize);
+        }
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_CalcHeight", HasExplicitThis = true)]
-        private extern float Internal_CalcHeight(GUIContent content, float width);
+        extern float Internal_CalcHeightNative(int textLength, ReadOnlySpan<char> textWithWhitespace, Texture image, float width);
+
+        private unsafe float Internal_CalcHeight(GUIContent content, float width)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                return Internal_CalcHeightNative(content.text?.Length ?? 0, measuredText, content.image, width);
+        }
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_CalcMinMaxWidth", HasExplicitThis = true)]
-        private extern Vector2 Internal_CalcMinMaxWidth(GUIContent content);
+        extern Vector2 Internal_CalcMinMaxWidthNative(int textLength, ReadOnlySpan<char> textWithWhitespace, Texture image);
+
+        private unsafe Vector2 Internal_CalcMinMaxWidth(GUIContent content)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                return Internal_CalcMinMaxWidthNative(content.text?.Length ?? 0, measuredText, content.image);
+        }
 
         // Re-link the native peer's back-reference to its wrapper after the
         // unmanaged byte transfer overwrites it. GUIDebugger relies on it.
@@ -331,17 +401,52 @@ namespace UnityEngine
             => (IntPtr)(delegate*<object, IntPtr, void>)&ManagedSerializationPostDispatchHook;
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_DrawPrefixLabel", HasExplicitThis = true)]
-        private extern void Internal_DrawPrefixLabel(Rect position, GUIContent content, int controlID, bool on);
+        extern void Internal_DrawPrefixLabelNative(Rect position, ReadOnlySpan<char> text, ReadOnlySpan<char> textWithWhitespace, ReadOnlySpan<char> tooltip, Texture image, int controlID, bool on);
+
+        private unsafe void Internal_DrawPrefixLabel(Rect position, GUIContent content, int controlID, bool on)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                Internal_DrawPrefixLabelNative(position, content.text, measuredText, content.tooltip, content.image, controlID, on);
+        }
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_DrawContent", HasExplicitThis = true)]
         internal extern void Internal_DrawContent(Rect screenRect, GUIContent content, bool isHover, bool isActive, bool on, bool hasKeyboardFocus,
             bool hasTextInput, bool drawSelectionAsComposition, Vector2 cursorFirst, Vector2 cursorLast, Color cursorColor, Color selectionColor,
             Color imageColor, float textOffsetX, float textOffsetY, float imageTopOffset, float imageLeftOffset, bool overflowX, bool overflowY);
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_CalcContentLayoutForTests", HasExplicitThis = true)]
-        internal extern bool Internal_CalcContentLayoutForTests(Rect position, GUIContent content, bool overflowX, bool overflowY,
-            out Rect contentRect, out Rect textRect, out Rect imageRect, out Rect clipRect);
+        extern bool Internal_CalcContentLayoutForTestsNative(Rect position, int textLength, ReadOnlySpan<char> textWithWhitespace, Texture image, bool overflowX, bool overflowY, out Rect contentRect, out Rect textRect, out Rect imageRect, out Rect clipRect);
+
+        internal unsafe bool Internal_CalcContentLayoutForTests(Rect position, GUIContent content, bool overflowX, bool overflowY, out Rect contentRect, out Rect textRect, out Rect imageRect, out Rect clipRect)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                return Internal_CalcContentLayoutForTestsNative(position, content.text?.Length ?? 0, measuredText, content.image, overflowX, overflowY, out contentRect, out textRect, out imageRect, out clipRect);
+        }
 
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_GetTextRectOffset", HasExplicitThis = true)]
-        internal extern Vector2 Internal_GetTextRectOffset(Rect screenRect, GUIContent content, Vector2 textSize);
+        extern Vector2 Internal_GetTextRectOffsetNative(Rect screenRect, int textLength, ReadOnlySpan<char> textWithWhitespace, Texture image, Vector2 textSize);
+
+        internal unsafe Vector2 Internal_GetTextRectOffset(Rect screenRect, GUIContent content, Vector2 textSize)
+        {
+            content = NativeContent(content);
+            var measuredText = content.measuredText;
+            fixed (char* pinned = measuredText)
+            using (new NativeTextStringCache.CallerScope(measuredText, pinned))
+                return Internal_GetTextRectOffsetNative(screenRect, content.text?.Length ?? 0, measuredText, content.image, textSize);
+        }
+
+        static GUIContent NativeContent(GUIContent content)
+        {
+            if (content != null)
+                return content;
+            Debug.LogWarning("GUIContent is null. Use GUIContent.none.");
+            return GUIContent.none;
+        }
+
         [FreeFunction(Name = "GUIStyle_Bindings::SetMouseTooltip")] internal static extern void SetMouseTooltip(string tooltip, Rect screenRect);
         [FreeFunction(Name = "GUIStyle_Bindings::IsTooltipActive")] internal static extern bool IsTooltipActive(string tooltip);
         [FreeFunction(Name = "GUIStyle_Bindings::Internal_GetCursorFlashOffset")] private static extern float Internal_GetCursorFlashOffset();

@@ -195,13 +195,13 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         void DrawCategoryBreakdown()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             EditorGUILayout.LabelField(Contents.IssuesByArea, SharedStyles.BoldLabel);
 
             var ignoredAndFixedInfo = BuildIgnoredFixedInfo(m_Stats.NumIgnoredAreaIssues, m_Stats.NumFixedAreaIssues);
             DrawChartBar(() => BuildCategoryChartElements(m_Stats), ignoredAndFixedInfo);
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         void DrawConverterButtons()
@@ -231,7 +231,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         void DrawAutomaticFixesSection()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -243,12 +243,12 @@ namespace Unity.ProjectAuditor.Editor.UI
             GUILayout.Space(6);
             DrawTopTenIssues(m_AutomaticFixesTopTen, IsAutomaticIssueIgnoredOrFiltered);
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         void DrawManualFixesSection()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -264,7 +264,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             GUILayout.Space(6);
             DrawTopTenIssues(m_ManualFixesTopTen, IsManualIssueIgnoredOrFiltered);
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         static class Contents

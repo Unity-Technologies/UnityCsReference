@@ -41,7 +41,7 @@ namespace Unity.Collections
         AudioKernel = 5,
         ///<summary>Use an allocation that lasts until the next code reload.</summary>
         ///<remarks>Unity unloads and reloads your project's code, including the managed state of your scripts, during a
-        ///[[wiki:domain-reloading|code reload]], for example when scripts recompile or when you enter Play mode with code reload enabled.
+        ///[[wiki:code-reloading|code reload]], for example when scripts recompile or when you enter Play mode with code reload enabled.
         ///
         ///You don't need to free this memory, because Unity frees it automatically when it unloads your project's code. However, to conserve memory, 
         ///you can free it at any time. Freeing a large number of such allocations in one frame, such that the array of freed pointers is larger than L2 cache, 
@@ -70,8 +70,8 @@ namespace Unity.Collections
     [VisibleToOtherModules("UnityEngine.CoreModule", "UnityEngine.AIModule")]
     internal enum LeakCategory
     {
-        // NOTE: Any changes to this enum must be kept in sync with Runtime\Export\Collections\NativeCollectionLeakCategory.h
-        // and the strings in Runtime\Allocator\LeakDetection.cpp
+        // NOTE: Any changes to this enum must be kept in sync with Modules\ManagedKernel\Include\ManagedKernel\Collections\NativeCollectionLeakCategory.h
+        // and the strings in Modules\ManagedKernel\Source\Allocator\LeakDetection.cpp
         Invalid = 0,
         Malloc = 1,
         TempJob = 2,
@@ -82,6 +82,7 @@ namespace Unity.Collections
         TransformAccessArray = 7,
         NavMeshQuery = 8,
         NavQueryBuffer = 9,
-        UIElementsStyleData = 10
+        UIElementsStyleData = 10,
+        BlobObjectReference = 11
     }
 }

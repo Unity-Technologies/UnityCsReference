@@ -273,8 +273,8 @@ namespace Unity.Animations
     /// </summary>
     /// <remarks>
     /// Call <see cref="AnimationClipExtensions.ToClipReference(AnimationClip)"/> to get a reference to the clip data of
-    /// an animation clip. Convert the reference with <see cref="BlobObjectReference{T}.AsBlobAssetReference"/> to read
-    /// the properties of the clip from jobs and Burst-compiled code. Use <see cref="ToTimerState(DiscreteTime)"/> to
+    /// an animation clip. Read the properties of the clip through <see cref="BlobObjectReference{T}.Value"/>, from the
+    /// main thread, jobs and Burst-compiled code. Use <see cref="ToTimerState(DiscreteTime)"/> to
     /// create a timer that plays the clip. To sample the clip into an <see cref="AnimationStream"/>, create a
     /// <see cref="ClipSampler"/> instead.
     /// </remarks>
@@ -394,7 +394,7 @@ namespace Unity.Animations
         /// <remarks>
         /// The timer is a clip timer. Its <see cref="TimerState.Time"/> is the time on the clip curves, including the
         /// cycle offset. Its <see cref="TimerState.LoopCount"/> counts the wraps of the clip. Pass it to
-        /// <see cref="TimerStateExtensions.Update"/> every frame to play the clip.
+        /// <see cref="TimerStateExtensions.Update(ref TimerState, DiscreteTime)"/> every frame to play the clip.
         ///
         /// The timer has the following values:
         ///

@@ -11,11 +11,11 @@ namespace Unity.Entities
 {
     public unsafe partial struct EntityManager
     {
-        static void SetParentTransformRefInternal(EntityDataAccess* eda, Entity childEntity, Entity parentEntity, bool preserveWorldTransform)
+        static bool SetParentTransformRefInternal(EntityDataAccess* eda, Entity childEntity, Entity parentEntity, bool preserveWorldTransform)
         {
             var childRef = eda->GetTransformRef(childEntity);
             var parentRef = parentEntity == Entity.Null ? default(TransformRef) : eda->GetTransformRef(parentEntity);
-            childRef.SetParent(eda->EntityComponentStore, parentRef, parentEntity, childEntity, preserveWorldTransform);
+            return childRef.SetParent(eda->EntityComponentStore, parentRef, parentEntity, childEntity, preserveWorldTransform);
         }
 
         /// <summary>
@@ -42,15 +42,15 @@ namespace Unity.Entities
         /// <exception cref="System.InvalidOperationException">Thrown if <paramref name="preserveWorldTransform"/> is true,
         /// but <paramref name="child"/> or <paramref name="newParent"/> (or their ancestors) do not have the required
         /// <see cref="Unity.Transforms.LocalTransform"/> component.</exception>
-        public void SetParent(Entity child, Entity newParent, bool preserveWorldTransform = true)
+        internal void SetParent(Entity child, Entity newParent, bool preserveWorldTransform = true)
         {
             var access = GetCheckedEntityDataAccess(child);
             access->EntityComponentStore->AssertEntityBelongsToThisWorld(newParent);
             access->AssertMainThread();
             var changes = access->BeginStructuralChanges();
-            SetParentTransformRefInternal(access, child, newParent, preserveWorldTransform);
+            bool parented = SetParentTransformRefInternal(access, child, newParent, preserveWorldTransform);
 
-            if (newParent != Entity.Null)
+            if (parented && newParent != Entity.Null)
             {
                 // Both newParent and child now belong to a hierarchy, so we add a HasHierarchy
                 // tag component so that we can query transforms that belong to a hierarchy
@@ -100,7 +100,7 @@ namespace Unity.Entities
         /// <exception cref="InvalidOperationException">Thrown if <paramref name="preserveWorldTransform"/> is true,
         /// but <paramref name="parent"/>, its children, or its ancestors do not have the required
         /// <see cref="Unity.Transforms.LocalTransform"/> component.</exception>
-        public void DetachChildren(Entity parent, bool preserveWorldTransform = true)
+        internal void DetachChildren(Entity parent, bool preserveWorldTransform = true)
         {
             var access = GetCheckedEntityDataAccess(parent);
             access->AssertMainThread();

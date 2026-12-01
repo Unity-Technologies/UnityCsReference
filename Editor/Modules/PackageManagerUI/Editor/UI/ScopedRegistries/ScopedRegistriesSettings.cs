@@ -91,7 +91,7 @@ namespace UnityEditor.PackageManager.UI.Internal
             Undo.undoRedoEvent += OnUndoRedoPerformed;
             #pragma warning restore UAL0015
 
-            // on domain reload, it's not guaranteed that the settings have
+            // on code reload, it's not guaranteed that the settings have
             //  reloaded the draft object yet- need to wait and do this when
             //  initialization has finished
             if (draft.IsReady())

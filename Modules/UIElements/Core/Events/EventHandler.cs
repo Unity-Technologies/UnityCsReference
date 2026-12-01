@@ -324,9 +324,10 @@ namespace UnityEngine.UIElements
         /// SA: [[UIElements.IEventHandler]]
         /// </remarks>
         /// <param name="e">The event to send.</param>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         public abstract void SendEvent(EventBase e);
 
-        [VisibleToOtherModules("UnityEngine.HierarchyModule")]
+        [VisibleToOtherModules("UnityEngine.HierarchyModule", "UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal abstract void SendEvent(EventBase e, DispatchMode dispatchMode);
 
         internal abstract void HandleEvent(EventBase e);

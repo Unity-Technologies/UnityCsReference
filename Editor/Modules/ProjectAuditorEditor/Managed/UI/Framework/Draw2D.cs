@@ -90,6 +90,17 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             }
         }
 
+        public bool ClipRectEnabled => m_ClipRectEnabled;
+
+        public static Rect Intersect(Rect a, Rect b)
+        {
+            var xMin = Mathf.Max(a.xMin, b.xMin);
+            var yMin = Mathf.Max(a.yMin, b.yMin);
+            var xMax = Mathf.Max(xMin, Mathf.Min(a.xMax, b.xMax));
+            var yMax = Mathf.Max(yMin, Mathf.Min(a.yMax, b.yMax));
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+        }
+
         public Rect GetClipRect()
         {
             return new Rect(m_ClipRect.x, m_ClipRect.y, m_ClipRect.z - m_ClipRect.x, m_ClipRect.w - m_ClipRect.y);

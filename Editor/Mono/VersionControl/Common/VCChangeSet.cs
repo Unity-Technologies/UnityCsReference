@@ -9,7 +9,7 @@ namespace UnityEditor.VersionControl
     public partial class ChangeSet
     {
         // Public mutable static: reset to the "-1" sentinel on each code reload to preserve
-        // the historical domain-reload semantics (can't be readonly without breaking public API).
+        // the historical code-reload semantics (can't be readonly without breaking public API).
         [AutoStaticsCleanupOnCodeReload]
         public static string defaultID = "-1";
 

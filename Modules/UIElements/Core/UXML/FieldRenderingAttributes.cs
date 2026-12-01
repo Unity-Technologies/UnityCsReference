@@ -12,7 +12,7 @@ namespace UnityEngine.UIElements
         public string displayName;
     }
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     class EnumFieldValueDecoratorAttribute : PropertyAttribute { }
 
     [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
@@ -21,19 +21,19 @@ namespace UnityEngine.UIElements
     [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
     class TagFieldValueDecoratorAttribute : PropertyAttribute { }
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     class ImageFieldValueDecoratorAttribute : PropertyAttributeWithDisplayName { }
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     class FixedItemHeightDecoratorAttribute : PropertyAttribute { }
 
     [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
     class SelectableTextElementAttribute : PropertyAttribute { }
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     class MultilineDecoratorAttribute : PropertyAttribute { }
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     class MultilineTextFieldAttribute() : PropertyAttributeWithDisplayName
     {
         public int lines = 1;
@@ -44,6 +44,9 @@ namespace UnityEngine.UIElements
 
     [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
     class BindingModeDrawerAttribute : PropertyAttribute { }
+
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    class BindingUpdateSkipConditionsDrawerAttribute : PropertyAttribute { }
 
     [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
     class DataSourceDrawerAttribute : PropertyAttribute { }

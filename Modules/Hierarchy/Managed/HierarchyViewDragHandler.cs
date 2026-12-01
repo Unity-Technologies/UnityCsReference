@@ -175,9 +175,6 @@ sealed class HierarchyViewDragHandler
 
     bool CanStartDrag(CanStartDragArgs args)
     {
-        if (IsSearchActive())
-            return false;
-
         using var _ = DictionaryPool<IHierarchyEditorNodeTypeHandler, List<HierarchyNode>>.Get(out var nodesByType);
         GetDraggedNodesByType(nodesByType);
         foreach (var (editorHandler, nodes) in nodesByType)
@@ -292,7 +289,16 @@ sealed class HierarchyViewDragHandler
         if (args.insertAtIndex < 0)
             return HierarchyViewDragAndDropTargets.Rejected;
 
+        // Filtered rows hide the real layout, so nodes dragged from this view cannot be reordered during a search.
+        if (DragSourceIsCurrentListView(args) && IsSearchActive())
+            return HierarchyViewDragAndDropTargets.Rejected;
+
         var dragAndDropTargets = GetDragAndDropTargets(in args);
+        // The default and handler validations overwrite the visual mode of the targets they are given, so a target
+        // rejected by the tree position (e.g. a pointer outside the name column) must be honored before them.
+        if (dragAndDropTargets.dragVisualMode == DragVisualMode.Rejected)
+            return HierarchyViewDragAndDropTargets.Rejected;
+
         var parentNode = dragAndDropTargets.parentIndex == k_InvalidIndex ? Source.Root : ViewModel[dragAndDropTargets.parentIndex];
 
         if (DragSourceIsCurrentListView(args) && HandleDefaultCanDrop(in args, dragAndDropTargets, in parentNode).dragVisualMode != DragVisualMode.Rejected)
@@ -596,6 +602,12 @@ sealed class HierarchyViewDragHandler
 
         // If the drag and drop operation was already rejected during DragAndDropUpdate, return Rejected immediately.
         if (args.dragAndDropData.visualMode == DragVisualMode.Rejected)
+            return DragVisualMode.Rejected;
+
+        if (DragSourceIsCurrentListView(args) && IsSearchActive())
+            return DragVisualMode.Rejected;
+
+        if (dragAndDropTargets.dragVisualMode == DragVisualMode.Rejected)
             return DragVisualMode.Rejected;
 
         var parentNode = dragAndDropTargets.parentIndex == k_InvalidIndex ? Source.Root : ViewModel[dragAndDropTargets.parentIndex];

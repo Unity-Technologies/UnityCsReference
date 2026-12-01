@@ -534,12 +534,7 @@ namespace Unity.Entities
 
         static int GetSizeOfUnityClass(Type type)
         {
-            switch (type)
-            {
-                case var _ when type.IsGenericType && type.GetGenericTypeDefinition() == CoreModuleLightShim.Hooks.UnityObjectRefGenericType:
-                default:
-                    return sizeof(int);
-            }
+            return sizeof(int);
         }
 
         public void Dispose()
@@ -727,7 +722,7 @@ namespace Unity.Entities
             }
 
             public static bool IsChunkComponent(Type type) => type.FullName != null && type.FullName.Contains("Unity.Entities.Chunk+<Buffer>");
-            public static bool IsUnityComponent(Type type) => CoreModuleLightShim.Hooks.IsUnityComponentType(type);
+            public static bool IsUnityComponent(Type type) => type.IsClass && (type.IsSubclassOf(TypeManager.UnityEngineComponentType) || type.FullName == "UnityEngine.GameObject");
             public static bool IsFakeGeneric(Type type) => type is {FullName: not null} && type.FullName.Contains("`");
             public static bool IsUnityObjectRef(Type type) => type.Name.Contains("UnityObjectRef");
         }

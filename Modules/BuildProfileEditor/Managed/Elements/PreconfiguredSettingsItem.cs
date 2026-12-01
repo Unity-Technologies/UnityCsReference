@@ -16,6 +16,7 @@ namespace UnityEditor.Build.Profile
         readonly Toggle m_Toggle;
         readonly Label m_Label;
         readonly Label m_Description;
+        readonly Label m_NDAIndicator;
         PreconfiguredSettingsVariant m_Variant;
 
         internal delegate void OnPreconfiguredSettingsChanged();
@@ -30,8 +31,10 @@ namespace UnityEditor.Build.Profile
 
             m_Toggle = this.Q<Toggle>("settings-list-toggle");
             m_Label = this.Q<Label>("settings-list-label");
-            m_Label = this.Q<Label>("settings-list-label");
             m_Description = this.Q<Label>("settings-list-description");
+            m_NDAIndicator = this.Q<Label>("settings-list-label-nda");
+            m_NDAIndicator.text = TrText.nda;
+            m_NDAIndicator.tooltip = TrText.ndaConfigurationTooltip;
 
             m_Toggle.RegisterValueChangedCallback(OnValueChanged);
         }
@@ -41,9 +44,13 @@ namespace UnityEditor.Build.Profile
             m_Variant = variant;
             m_Label.text = variant.Name;
             m_Description.text = variant.Description;
+            this.tooltip = tooltip;
             m_Toggle.SetValueWithoutNotify(variant.Selected);
+            SetNDAIndicator(variant.IsNDA);
             m_Changed = changed;
         }
+
+        internal PreconfiguredSettingsVariant variant => m_Variant;
 
         internal void Select()
         {
@@ -66,6 +73,22 @@ namespace UnityEditor.Build.Profile
                 m_Variant.Selected = evt.newValue;
             if (m_Changed != null)
                 m_Changed.Invoke();
+        }
+
+        void SetNDAIndicator(bool active)
+        {
+            if (active)
+                m_NDAIndicator.Show();
+            else
+                m_NDAIndicator.Hide();
+        }
+
+        internal void SetAccessible(bool accessible)
+        {
+            m_Variant.SetBlocked(!accessible);
+            m_Toggle.SetValueWithoutNotify(m_Variant.Selected);
+            m_Toggle.SetEnabled(accessible);
+            m_Toggle.tooltip = accessible ? string.Empty : TrText.ndaConfigurationNoAccessTooltip;
         }
     }
 }

@@ -1012,7 +1012,7 @@ namespace UnityEngine.UIElements
             if (asset.serializedData == null)
             {
                 Debug.LogErrorFormat(NoRegisteredUxmlElementErrorMessage, asset.fullTypeName);
-                return new Label(string.Format(NoRegisteredUxmlElementErrorMessageLabel, asset.fullTypeName));
+                return UxmlErrorElement.Create(string.Format(NoRegisteredUxmlElementErrorMessageLabel, asset.fullTypeName));
             }
 
             return asset.Instantiate(ctx, parentAuthoringNode);

@@ -9,6 +9,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
+using UnityEngine;
 
 namespace Unity.Animations
 {
@@ -17,7 +18,7 @@ namespace Unity.Animations
     /// </summary>
     /// <remarks>
     /// A remap table maps the channels of a source rig to the channels of a destination rig. Use
-    /// <see cref="Flip(ref BlobAssetReference{RigRemapTable}, Unity.Collections.Allocator)"/> when you need the opposite
+    /// <see cref="Flip(ref RigRemapTable)"/> when you need the opposite
     /// mapping, for example to remap from the destination rig back to the source rig.
     /// </remarks>
     [GenerateTestsForBurstCompatibility, BurstCompile]
@@ -28,13 +29,13 @@ namespace Unity.Animations
         /// </summary>
         /// <remarks>
         /// A source channel can remap to multiple target channels, but the inverse is not possible.
-        /// Flipping many channels mapping unto a single source will override some mappings any may be lossy.
+        /// Flipping many channels that map to a single source overrides some mappings and can lose information.
         /// </remarks>
-        /// <param name="remapTable">BlobAssetReference of a RigRemapTable.</param>
-        /// <param name="allocator">Allocator used to create the RigRemapTable blob asset reference.</param>
-        /// <returns>New BlobAssetReference of a RigRemapTable with channels flipped.</returns>
-        public static BlobAssetReference<RigRemapTable> Flip(this ref BlobAssetReference<RigRemapTable> remapTable, Allocator allocator)
+        /// <param name="remapTable">The remap table to flip, for example the `Value` of a <see cref="UnityEngine.BlobObjectReference{T}"/>.</param>
+        /// <returns>The reference to the new RigRemapTable with channels flipped. You must dispose it.</returns>
+        public static BlobObjectReference<RigRemapTable> Flip(this ref RigRemapTable remapTable)
         {
+            ref var source = ref remapTable;
             var blobBuilder = new BlobBuilder(Allocator.Temp);
             ref var newRemapTable = ref blobBuilder.ConstructRoot<RigRemapTable>();
 
@@ -43,16 +44,16 @@ namespace Unity.Animations
             using var translationOffsets = new NativeList<RigRemapTable.TranslationOffset>(Allocator.Temp);
             using var rotationOffsets = new NativeList<RigRemapTable.RotationOffset>(Allocator.Temp);
 
-            FlipRigRemapEntries(ref remapTable.Value.TranslationMappings, translationMappings);
-            FlipRigRemapEntries(ref remapTable.Value.RotationMappings, rotationMappings);
-            FlipTranslationOffsets(ref remapTable.Value.TranslationOffsets, translationOffsets);
-            FlipRotationOffsets(ref remapTable.Value.RotationOffsets, rotationOffsets);
+            FlipRigRemapEntries(ref source.TranslationMappings, translationMappings);
+            FlipRigRemapEntries(ref source.RotationMappings, rotationMappings);
+            FlipTranslationOffsets(ref source.TranslationOffsets, translationOffsets);
+            FlipRotationOffsets(ref source.RotationOffsets, rotationOffsets);
 
-            FlipRigRemapEntries(ref blobBuilder, ref remapTable.Value.ScaleMappings, ref newRemapTable.ScaleMappings);
-            FlipRigRemapEntries(ref blobBuilder, ref remapTable.Value.FloatMappings, ref newRemapTable.FloatMappings);
-            FlipRigRemapEntries(ref blobBuilder, ref remapTable.Value.IntMappings, ref newRemapTable.IntMappings);
-            FlipRigRemapEntries(ref blobBuilder, ref remapTable.Value.EntityIdMappings, ref newRemapTable.EntityIdMappings);
-            FlipRigRemapEntries(ref blobBuilder, ref remapTable.Value.SocketMappings, ref newRemapTable.SocketMappings);
+            FlipRigRemapEntries(ref blobBuilder, ref source.ScaleMappings, ref newRemapTable.ScaleMappings);
+            FlipRigRemapEntries(ref blobBuilder, ref source.FloatMappings, ref newRemapTable.FloatMappings);
+            FlipRigRemapEntries(ref blobBuilder, ref source.IntMappings, ref newRemapTable.IntMappings);
+            FlipRigRemapEntries(ref blobBuilder, ref source.EntityIdMappings, ref newRemapTable.EntityIdMappings);
+            FlipRigRemapEntries(ref blobBuilder, ref source.SocketMappings, ref newRemapTable.SocketMappings);
 
             // The flipped destination indices are the old source indices, so the LocalToCharacter entries are sorted again
             var localToCharacterTranslationCount = CountLocalToCharacter(translationMappings, translationOffsets);
@@ -76,11 +77,11 @@ namespace Unity.Animations
                 translationMappings.Length - localToCharacterTranslationCount,
                 rotationMappings.Length - localToCharacterRotationCount);
 
-            var newRemapTableAsset =  blobBuilder.CreateBlobAssetReference<RigRemapTable>(allocator);
+            var result = BlobReferenceUtility.CreateBlobObjectReference<RigRemapTable>(ref blobBuilder);
 
             blobBuilder.Dispose();
 
-            return newRemapTableAsset;
+            return result;
         }
 
         [BurstCompile]

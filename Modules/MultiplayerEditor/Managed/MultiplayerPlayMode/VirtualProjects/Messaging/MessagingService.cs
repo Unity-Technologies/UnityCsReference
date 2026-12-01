@@ -36,7 +36,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
 
         readonly IDictionary<Type, List<Action<object>>> m_Handlers = new Dictionary<Type, List<Action<object>>>();
         readonly List<(MessageId MessageId, PendingAck Ack)> m_Acks = new List<(MessageId, PendingAck)>();
-        readonly List<Action> m_PendingMessages = new List<Action>();   // NOTE: Lists like these get nuked on a domain reload
+        readonly List<Action> m_PendingMessages = new List<Action>();   // NOTE: Lists like these get nuked on a code reload
         readonly VirtualProjectIdentifier m_TargetIdentifier;
         readonly MessagingConnectorDelegates m_Delegates;
 

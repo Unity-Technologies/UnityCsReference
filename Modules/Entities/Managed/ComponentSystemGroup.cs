@@ -616,6 +616,7 @@ namespace Unity.Entities
 
             // Cache the update list length before updating; any new systems added mid-loop will change the length and
             // should not be processed until the subsequent group update, to give SortSystems() a chance to run.
+            ref var worldImpl = ref World.Unmanaged.GetImpl();
             int updateListLength = m_UpdateList.Length;
             for (int i = 0; i < updateListLength; ++i)
             {
@@ -633,7 +634,7 @@ namespace Unity.Entities
                     Debug.LogException(e);
                 }
 
-                if (World.QuitUpdate)
+                if (worldImpl.QuitUpdate)
                     break;
             }
         }

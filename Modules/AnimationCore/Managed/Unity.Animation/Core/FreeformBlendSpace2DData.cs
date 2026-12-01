@@ -15,7 +15,7 @@ namespace Unity.Animations
     /// <remarks>
     /// Choose the mode that matches the layout of your animations, and pass it to the constructor of
     /// <see cref="FreeformBlendSpace2DData"/>.
-    /// <see cref="BlendSpaceUtility.ComputeBlendSpace2DFreeformWeights"/> uses the same mode to compute the weights.
+    /// <see cref="BlendSpaceUtility.ComputeBlendSpace2DFreeformWeights(float2, in FreeformBlendSpace2DData, NativeArray{float})"/> uses the same mode to compute the weights.
     /// </remarks>
     /// <seealso cref="FreeformBlendSpace2DData"/>
     public enum FreeformBlendSpace2DMode
@@ -41,7 +41,7 @@ namespace Unity.Animations
     /// <see cref="FreeformBlendSpace2DMode"/>.
     ///
     /// Reuse the same instance for every call of
-    /// <see cref="BlendSpaceUtility.ComputeBlendSpace2DFreeformWeights"/>, as long as the animation positions
+    /// <see cref="BlendSpaceUtility.ComputeBlendSpace2DFreeformWeights(float2, in FreeformBlendSpace2DData, NativeArray{float})"/>, as long as the animation positions
     /// don't change. The data holds unmanaged memory. Call <see cref="Dispose"/> when you no longer need it.
     ///
     /// The weight function also writes temporary data inside the instance. Don't use the same instance from several
@@ -164,7 +164,7 @@ namespace Unity.Animations
                         {
                             float2 valueI = data.m_ChildValues[i];
                             float2 valueJ = data.m_ChildValues[j];
-                            float angle = MathUtility.angle(valueI, valueJ);
+                            float angle = math.angle(valueI, valueJ);
                             if (valueI.x * valueJ.y - valueI.y * valueJ.x < 0)
                                 angle = -angle;
                             data.m_ChildPairVector[pairIndex] = new float2(angle, mag);

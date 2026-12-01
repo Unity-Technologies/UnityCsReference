@@ -11,6 +11,7 @@ using UnityEditor.Build.Profile;
 using UnityEngine;
 using UnityEngine.Bindings;
 using UnityEngine.UIElements;
+using PlatformContentAccess = UnityEditor.BuildTargetDiscovery.PlatformContentAccess;
 
 namespace UnityEditor.Modules
 {
@@ -92,7 +93,7 @@ namespace UnityEditor.Modules
 
         // Called when build target supplied by this module is activated in the editor.
         //
-        // NOTE: Keep in mind that due domain reloads and the way unity builds, calls on OnActive
+        // NOTE: Keep in mind that due code reloads and the way unity builds, calls on OnActive
         //     and OnDeactivate will be forced even if current build target isn't being changed.
         //
         // PERFORMANCE: This method will be called each time user starts the game, so use this
@@ -109,7 +110,7 @@ namespace UnityEditor.Modules
 
         // Called when build target supplied by this module is deactivated in the editor.
         //
-        // NOTE: Keep in mind that due domain reloads and the way unity builds, calls on OnActive
+        // NOTE: Keep in mind that due code reloads and the way unity builds, calls on OnActive
         //     and OnDeactivate will be forced even if current build target isn't being changed.
         //
         // PERFORMANCE: This method will be called each time user starts the game, so use this
@@ -118,17 +119,17 @@ namespace UnityEditor.Modules
         // For more info see OnActivate().
         void OnDeactivate();
 
-        // Called when extension is loaded, on editor start or domain reload.
+        // Called when extension is loaded, on editor start or code reload.
         //
         // PERFORMANCE: This will be called for all available platform extensions during each
-        //     domain reload, including each time user starts the game, so use this only for
+        //     code reload, including each time user starts the game, so use this only for
         //     lightweight code.
         void OnLoad();
 
-        // Called when extension is unloaded, when editor is exited or before domain reload.
+        // Called when extension is unloaded, when editor is exited or before code reload.
         //
         // PERFORMANCE: This will be called for all available platform extensions during each
-        //     domain reload, including each time user starts the game, so use this only for
+        //     code reload, including each time user starts the game, so use this only for
         //     lightweight code.
         void OnUnload();
 
@@ -337,7 +338,15 @@ namespace UnityEditor.Modules
         /// </summary>
         public string[] RequiredPackages { get; }
 
-        public PreconfiguredSettingsVariant(string name, bool selectedInitially, string description = "", string tooltip = "", GUID platformGuid = default, string[] requiredPackages = null)
+        public PlatformContentAccess Access { get; }
+
+        public bool IsNDA => Access == PlatformContentAccess.NDA;
+
+        bool m_Blocked;
+        bool m_SelectedBeforeBlocked;
+
+        public PreconfiguredSettingsVariant(string name, bool selectedInitially, string description = "", string tooltip = "", GUID platformGuid = default,
+            string[] requiredPackages = null, PlatformContentAccess access = PlatformContentAccess.Public)
         {
             Name = name;
             Description = description;
@@ -346,6 +355,26 @@ namespace UnityEditor.Modules
             Tooltip = tooltip;
             PlatformGuid = platformGuid;
             RequiredPackages = requiredPackages ?? Array.Empty<string>();
+            Access = access;
+        }
+
+        /// <summary>
+        /// Marks this variant as one the user may not select. Unblocking restores the selection the user had before.
+        /// </summary>
+        public void SetBlocked(bool value)
+        {
+            if (value == m_Blocked)
+                return;
+
+            if (value)
+            {
+                m_SelectedBeforeBlocked = Selected;
+                Selected = false;
+            }
+            else
+                Selected = m_SelectedBeforeBlocked;
+
+            m_Blocked = value;
         }
     }
 

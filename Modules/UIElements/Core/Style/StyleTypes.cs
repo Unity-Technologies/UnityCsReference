@@ -4,6 +4,7 @@
 
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
@@ -54,6 +55,7 @@ namespace UnityEngine.UIElements
         Initial // Default value
     }
 
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static class StyleValueExtensions
     {
         internal static string DebugString<T>(this IStyleValue<T> styleValue)
@@ -172,6 +174,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static void CopyFrom<T>(this List<T> list, List<T> other)
         {
             if (list == null)

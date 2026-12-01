@@ -4,7 +4,7 @@
 
 using System;
 using System.Diagnostics;
-using Unity.Animations;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using UnityEngine.Bindings;
 
@@ -31,10 +31,12 @@ namespace UnityEngine
             return blobData != null ? blobData + BlobObject.k_BlobAssetHeaderSize : null;
         }
 
+        // Root of the referenced blob. The blob that holds this reference keeps it alive, so the returned reference is
+        // valid as long as that blob is. The reference must be valid.
         [VisibleToOtherModules("UnityEngine.AnimationCoreModule")]
-        internal readonly BlobAssetReference<T> AsBlobAssetReference<T>() where T : unmanaged
+        internal readonly ref T GetValue<T>() where T : unmanaged
         {
-            return BlobAssetExtensions.CreateBorrowedBlobAssetReference<T>(GetUnsafeRootPtr<T>());
+            return ref UnsafeUtility.AsRef<T>(GetUnsafeRootPtr<T>());
         }
 
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]

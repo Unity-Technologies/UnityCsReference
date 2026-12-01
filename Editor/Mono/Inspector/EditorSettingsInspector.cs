@@ -38,12 +38,15 @@ namespace UnityEditor
             public static readonly GUIContent checkConnection = L10n.TextContent("Check Connection", null, null, null);
             public static readonly GUIContent assetPipeline = L10n.TextContent("Asset Pipeline", null, null, null);
             public static readonly GUIContent artifactGarbageCollection = L10n.TextContent("Remove unused Artifacts on Restart", "By default, when you start the Editor, Unity removes unused artifact files in the Library folder, and removes their entries in the asset database. This is a form of \"garbage collection\". This setting allows you to turn off the asset database garbage collection, so that previous artifact revisions which are no longer used are still preserved after restarting the Editor. This is useful if you need to debug unexpected import results.", null, null);
-            public static readonly GUIContent cacheServerIPLabel = L10n.TextContent("IP address", null, null, null);
+            public static readonly GUIContent cacheServerIPLabel = L10n.TextContent("IP address", "host:port of the Accelerator. A missing port is filled in when you finish editing: 10080, or 10443 with SSL/TLS.", null, null);
             public static readonly GUIContent cacheServerNamespacePrefixLabel = L10n.TextContent("Namespace prefix", "The namespace used for looking up and storing values on the cache server", null, null);
-            public static readonly GUIContent cacheServerEnableImportResultCachingLabel = L10n.TextContent("Import Result Caching", "Enables import result caching on the cache server.", null, null);
+            public static readonly GUIContent cacheServerEnableImportResultCachingLabel = L10n.TextContent("Cache Import Results", "Also cache import results on the Accelerator, in addition to compressed textures and compiled shaders.", null, null);
+            public static readonly string cacheServerImportResultCachingWarning = L10n.Tr("Cached import results can differ from a local import if an importer or AssetPostprocessor isn't deterministic.", null);
+            public static readonly GUIContent cacheServerImportResultCachingLearnMore = L10n.TextContent("Learn more…", "Go to the import result caching documentation.", null, null);
             public static readonly GUIContent cacheServerEnableDownloadLabel = L10n.TextContent("Download", "Enables downloads from the cache server.", null, null);
             public static readonly GUIContent cacheServerEnableUploadLabel = L10n.TextContent("Upload", "Enables uploads to the cache server.", null, null);
-            public static readonly GUIContent cacheServerEnableTlsLabel = L10n.TextContent("TLS/SSL", "Enabled encryption on the cache server connection.", null, null);
+            public static readonly GUIContent cacheServerVersionLabel = L10n.TextContent("Accelerator version", "Which Accelerator client to use.", null, null);
+            public static readonly GUIContent cacheServerSslTlsLabel = AcceleratorGUI.s_SslTlsLabel;
             public static readonly GUIContent cacheServerValidationLabel = L10n.TextContent("Content Validation", null, null, null);
             public static readonly GUIContent cacheServerDownloadBatchSizeLabel = L10n.TextContent("Download Batch Size", null, null, null);
             public static readonly GUIContent cacheServerLearnMore = new GUIContent("Learn more...", "Go to Unity Accelerator documentation.");
@@ -68,7 +71,7 @@ namespace UnityEditor
             public static readonly GUIContent rootNamespace = L10n.TextContent("Root namespace", null, null, null);
 
             public static readonly GUIContent scriptCompilation = L10n.TextContent("Script Compilation", null, null, null);
-            public static readonly GUIContent enableMSBuildCompilationPipeline = L10n.TextContent("Enable MSBuild Compilation (Experimental)", "Enable MSBuild compilation for script assemblies. Modification requires a restart of the Editor.", null, null);
+            public static readonly GUIContent disableMsBuildCompilationPipeline = L10n.TextContent("Disable MSBuild Compilation", "Disable MSBuild compilation for script assemblies. Modification requires a restart of the Editor.", null, null);
 
             public static readonly GUIContent textureCompressors = L10n.TextContent("Texture Compressors", null, null, null);
             public static readonly GUIContent bc7Compressor = L10n.TextContent("BC7 Compressor", "Compressor to use for BC7 format texture compression", null, null);
@@ -300,7 +303,7 @@ namespace UnityEditor
         SerializedProperty m_EtcTextureNormalCompressor;
         SerializedProperty m_EtcTextureBestCompressor;
         SerializedProperty m_LineEndingsForNewScripts;
-        SerializedProperty m_EnableMSBuildCompilationPipeline;
+        SerializedProperty m_DisableMsBuildCompilationPipeline;
         SerializedProperty m_EnterPlayModeOptions;
         SerializedProperty m_ProjectGenerationIncludedExtensions;
         SerializedProperty m_ProjectGenerationRootNamespace;
@@ -388,8 +391,8 @@ namespace UnityEditor
             m_LineEndingsForNewScripts = serializedObject.FindProperty("m_LineEndingsForNewScripts");
             Assert.IsNotNull(m_LineEndingsForNewScripts);
 
-            m_EnableMSBuildCompilationPipeline = serializedObject.FindProperty("m_EnableMSBuildCompilationPipeline");
-            Assert.IsNotNull(m_EnableMSBuildCompilationPipeline);
+            m_DisableMsBuildCompilationPipeline = serializedObject.FindProperty("m_DisableMsBuildCompilationPipeline");
+            Assert.IsNotNull(m_DisableMsBuildCompilationPipeline);
 
             m_EnterPlayModeOptions = serializedObject.FindProperty("m_EnterPlayModeOptions");
             Assert.IsNotNull(m_EnterPlayModeOptions);
@@ -792,6 +795,14 @@ namespace UnityEditor
             }
         }
 
+        static void WriteCacheServerEndpointIfChanged(string endpoint, bool tls)
+        {
+            if (endpoint != EditorSettings.cacheServerEndpoint)
+                EditorSettings.cacheServerEndpoint = endpoint;
+            if (tls != EditorSettings.cacheServerEnableTls)
+                EditorSettings.cacheServerEnableTls = tls;
+        }
+
         private void DoCacheServerSettings()
         {
             Assert.IsTrue(m_IsGlobalSettings);
@@ -810,6 +821,34 @@ namespace UnityEditor
 
             int index = Mathf.Clamp((int)EditorSettings.cacheServerMode, 0, cacheServerModePopupList.Length - 1);
             CreatePopupMenu(Content.mode.text, cacheServerModePopupList, index, SetCacheServerMode);
+
+            bool showV2 = false;
+            bool cloud = false;
+            EditorGUI.BeginChangeCheck();
+            if (index == (int)CacheServerMode.Enabled)
+            {
+                bool useV2Client = EditorSettings.cacheServerUseV2Client;
+                showV2 = AcceleratorGUI.VersionPopup(Content.cacheServerVersionLabel, ref useV2Client, selectsRunningClient: true);
+                if (useV2Client != EditorSettings.cacheServerUseV2Client)
+                    WriteCacheServerEndpointIfChanged(AcceleratorGUI.EndpointForVersion(EditorSettings.cacheServerEndpoint, useV2Client), EditorSettings.cacheServerEnableTls);
+                EditorSettings.cacheServerUseV2Client = useV2Client;
+
+                if (showV2)
+                {
+                    var hosting = AcceleratorGUI.HostingPopup((AcceleratorV2Hosting)EditorSettings.cacheServerV2Hosting);
+                    EditorSettings.cacheServerV2Hosting = (int)hosting;
+                    cloud = hosting == AcceleratorV2Hosting.UnityCloud;
+                    if (!cloud)
+                    {
+                        string endpoint = EditorSettings.cacheServerEndpoint;
+                        bool tls = EditorSettings.cacheServerEnableTls;
+                        AcceleratorGUI.SelfHostedUrlGUI(ref endpoint, ref tls);
+                        WriteCacheServerEndpointIfChanged(endpoint, tls);
+                    }
+                }
+            }
+            if (EditorGUI.EndChangeCheck())
+                m_CacheServerConnectionState = CacheServerConnectionState.Unknown;
 
             if (index != (int)CacheServerMode.Disabled)
             {
@@ -833,33 +872,35 @@ namespace UnityEditor
 
                 if (isCacheServerEnabled)
                 {
-                    var oldEndpoint = EditorSettings.cacheServerEndpoint;
-                    var newEndpoint = EditorGUILayout.TextField(Content.cacheServerIPLabel, oldEndpoint);
-                    if (newEndpoint != oldEndpoint)
+                    if (!showV2)
                     {
-                        EditorSettings.cacheServerEndpoint = newEndpoint;
+                        string endpoint = EditorSettings.cacheServerEndpoint;
+                        bool tls = EditorSettings.cacheServerEnableTls;
+                        EditorGUI.BeginChangeCheck();
+                        AcceleratorGUI.V1EndpointGUI(Content.cacheServerIPLabel, ref endpoint, ref tls);
+                        if (EditorGUI.EndChangeCheck())
+                            m_CacheServerConnectionState = CacheServerConnectionState.Unknown;
+                        WriteCacheServerEndpointIfChanged(endpoint, tls);
                     }
 
                     EditorGUILayout.BeginHorizontal();
                     GUILayout.FlexibleSpace();
 
-                    if (GUILayout.Button(Content.checkConnection, GUILayout.Width(150)))
+                    // Nothing to probe under Unity Cloud until the region service supplies the endpoint.
+                    EditorGUI.BeginDisabledGroup(cloud);
+                    if (AcceleratorGUI.CheckConnectionClicked(GUILayout.Button(Content.checkConnection, GUILayout.Width(150))))
                     {
-                        var address = EditorSettings.cacheServerEndpoint.Split(':');
-                        if(address.Length > 0)
+                        EditorGUI.CommitActiveDelayedTextField();
+                        string endpoint = EditorSettings.cacheServerEndpoint;
+                        if (!string.IsNullOrEmpty(endpoint) && AssetPipelinePreferences.ParseCacheServerAddress(endpoint, out var ip, out var port))
                         {
-                            var ip = address[0];
-                            UInt16 port = 0; // If 0, will use the default set port
-                            if (address.Length == 2 && UInt16.TryParse(address[1], out var parsedPort)) 
-                                port = parsedPort;
-    
-                            bool canConnect = AssetDatabase.CanConnectToCacheServer(ip, port);
+                            bool canConnect = AssetDatabase.CanConnectToCacheServerUsingTls(ip, port, EditorSettings.cacheServerEnableTls, showV2);
                             bool isConnected = AssetDatabase.IsConnectedToCacheServer();
                             if (canConnect)
                                 m_CacheServerConnectionState = CacheServerConnectionState.Success;
                             else
                                 m_CacheServerConnectionState = CacheServerConnectionState.Failure;
-    
+
                             //We have to check if we're out of sync. here.
                             //If we can connect, but we're not connected, we need to update some UI
                             //If we CANNOT connect, but we are connected, we are out of sync. too and
@@ -869,8 +910,15 @@ namespace UnityEditor
                             if (canConnect != isConnected)
                                 AssetDatabase.RefreshSettings();
                         }
-                        
+                        else
+                        {
+                            m_CacheServerConnectionState = CacheServerConnectionState.Failure;
+                            if (AssetDatabase.IsConnectedToCacheServer())
+                                AssetDatabase.RefreshSettings();
+                        }
+                        AcceleratorGUI.CheckConnectionFinished();
                     }
+                    EditorGUI.EndDisabledGroup();
 
                     EditorGUILayout.EndHorizontal();
 
@@ -896,6 +944,7 @@ namespace UnityEditor
                         EditorSettings.cacheServerNamespacePrefix = newPrefix;
                     }
 
+                    GUILayout.BeginHorizontal();
                     EditorGUI.BeginChangeCheck();
                     bool enableImportResultCaching = EditorSettings.cacheServerImportResultCachingEnabled;
                     enableImportResultCaching = EditorGUILayout.Toggle(Content.cacheServerEnableImportResultCachingLabel, enableImportResultCaching);
@@ -903,6 +952,15 @@ namespace UnityEditor
                     {
                         EditorSettings.cacheServerImportResultCachingEnabled = enableImportResultCaching;
                     }
+                    if (GUILayout.Button(Content.cacheServerImportResultCachingLearnMore, EditorStyles.linkLabel))
+                    {
+                        var help = Help.FindHelpNamed("accelerator-caching");
+                        if (!string.IsNullOrEmpty(help))
+                            Help.BrowseURL(help + "#import-result-caching");
+                    }
+                    GUILayout.EndHorizontal();
+                    if (enableImportResultCaching)
+                        EditorGUILayout.HelpBox(Content.cacheServerImportResultCachingWarning, MessageType.Warning, true);
 
                     EditorGUI.BeginChangeCheck();
                     bool enableDownload = EditorSettings.cacheServerEnableDownload;
@@ -915,12 +973,6 @@ namespace UnityEditor
                     enableUpload = EditorGUILayout.Toggle(Content.cacheServerEnableUploadLabel, enableUpload);
                     if (EditorGUI.EndChangeCheck())
                         EditorSettings.cacheServerEnableUpload = enableUpload;
-
-                    EditorGUI.BeginChangeCheck();
-                    bool enableTls = EditorSettings.cacheServerEnableTls;
-                    enableTls = EditorGUILayout.Toggle(Content.cacheServerEnableTlsLabel, enableTls);
-                    if (EditorGUI.EndChangeCheck())
-                        EditorSettings.cacheServerEnableTls = enableTls;
 
                     int validationIndex = Mathf.Clamp((int)EditorSettings.cacheServerValidationMode, 0, cacheServerValidationPopupList.Length - 1);
                     EditorGUILayout.Popup(m_CacheServerValidationMode, cacheServerValidationPopupList, Content.cacheServerValidationLabel);
@@ -988,12 +1040,12 @@ namespace UnityEditor
             GUILayout.Label(Content.scriptCompilation, EditorStyles.boldLabel);
 
             bool forcedByCommandLine = Array.Exists(Environment.GetCommandLineArgs(),
-                a => string.Equals(a, "-enable-msbuild", StringComparison.OrdinalIgnoreCase));
+                a => string.Equals(a, "-disable-msbuild", StringComparison.OrdinalIgnoreCase));
 
             using (new EditorGUI.DisabledScope(forcedByCommandLine))
             {
                 EditorGUI.BeginChangeCheck();
-                EditorGUILayout.PropertyField(m_EnableMSBuildCompilationPipeline, Content.enableMSBuildCompilationPipeline);
+                EditorGUILayout.PropertyField(m_DisableMsBuildCompilationPipeline, Content.disableMsBuildCompilationPipeline);
                 if (EditorGUI.EndChangeCheck())
                 {
                     if (!m_ScriptCompilationPipelineChangeDialogDisplayed)
@@ -1013,7 +1065,7 @@ namespace UnityEditor
             if (forcedByCommandLine)
             {
                 EditorGUILayout.HelpBox(
-                    L10n.Tr("MSBuild compilation is forced on by the '-enable-msbuild' command-line argument. The project setting is ignored for this session.", null),
+                    L10n.Tr("MSBuild compilation is forced off by the '-disable-msbuild' command-line argument. The project setting is ignored for this session.", null),
                     MessageType.Info);
             }
         }

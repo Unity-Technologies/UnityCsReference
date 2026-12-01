@@ -81,7 +81,7 @@ namespace UnityEngine
         [VisibleToOtherModules]
         internal const ulong k_TypeIdMask = ((1UL << k_TypeIdBits) - 1) << k_TypeIdShift;
 
-        // Non-zero for a data component; the rest of the id is its owner's.
+        // Non-zero for a data component. The rest of the id is its owner's.
         internal uint TypeId
         {
             [VisibleToOtherModules]

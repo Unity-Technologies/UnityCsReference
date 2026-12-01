@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using UnityEngine.UIElements.StyleSheets;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
@@ -96,6 +97,7 @@ namespace UnityEngine.UIElements
             return new Angle(value, AngleUnit.Turn);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static Angle None()
         {
             return new Angle(0f, Unit.None);
@@ -122,6 +124,7 @@ namespace UnityEngine.UIElements
             set => m_Unit = (Unit)value;
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool IsNone() => m_Unit == Unit.None;
 
         /// <summary>
@@ -238,6 +241,7 @@ namespace UnityEngine.UIElements
         }
 
         // Decimals that keep the USS writer's 0.0001deg resolution in each unit.
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static int GetPrecision(AngleUnit unit) => unit switch
         {
             AngleUnit.Radian => 6,
@@ -245,6 +249,7 @@ namespace UnityEngine.UIElements
             _ => 4,
         };
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void ConvertTo(AngleUnit newUnit)
         {
             m_Value = newUnit switch
@@ -324,6 +329,7 @@ namespace UnityEngine.UIElements
             return $"{valueStr}{unitStr}";
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static bool TryParseString(string str, out Angle angle)
         {
             angle = default;

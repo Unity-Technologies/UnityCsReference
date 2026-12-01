@@ -26,7 +26,7 @@ namespace UnityEngine.Internal
         // as its identity handle is freed, after every unload hook has run), so an assembly can
         // still resolve its own factories from [OnAssemblyUnloading]. The other backends have no
         // per-ALC unloads: everything shares one process-wide context, retired below on code
-        // unload (a Mono domain reload; never in players).
+        // unload (a Mono code reload; never in players).
 
         // The active scope's resolved context. Zero = no scope: such registrations are dropped
         // natively with a warning, because a registrant we cannot attribute to a load context
@@ -204,7 +204,7 @@ namespace UnityEngine.Internal
         // The dense id EntityId.TypeId carries for this value-type component; minted on first call,
         // then stable while the type stays registered. Native returns zero both when the type
         // registered no component type class and when the 12-bit id space is exhausted.
-        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        [VisibleToOtherModules("UnityEngine.CoreModule", "UnityEngine.EntitiesModule")]
         internal static int GetComponentTypeId(RuntimeTypeHandle typeHandle, bool isBuffer)
         {
             uint componentTypeId = GetOrMintComponentTypeId(typeHandle.Value);
@@ -263,7 +263,7 @@ namespace UnityEngine.Internal
             return IsManagedTypeRegistered(typeHandle.Value);
         }
 
-        // Used in testing only: raw backend pointer, for handles carried across a domain reload
+        // Used in testing only: raw backend pointer, for handles carried across a code reload
         // as plain numbers (the originating generation's RuntimeTypeHandle no longer exists).
         internal static bool IsRegistered(IntPtr backendTypePtr)
         {
@@ -305,7 +305,7 @@ namespace UnityEngine.Internal
 
         // Copies up to capacity RuntimeTypeHandle values of the registered Entities component types into handles and
         // returns how many there are; retry with a larger buffer when that exceeds capacity.
-        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
         [NativeMethod(Name = "TypeManagerV2Bindings::CopyEntityComponentTypeHandles", IsFreeFunction = true, IsThreadSafe = true)]
         internal extern static int CopyEntityComponentTypeHandles(IntPtr handles, int capacity);
 

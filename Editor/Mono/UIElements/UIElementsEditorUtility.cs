@@ -134,7 +134,6 @@ namespace UnityEditor.UIElements
         internal static void ApplyEditorTextSettingsToLivePanels()
         {
             var renderingMode = EditorTextSettings.GetEditorTextRenderingMode();
-            var generatorType = EditorTextSettings.GetEditorTextGeneratorType();
 
             var iterator = UIElementsUtility.GetPanelsIterator();
             while (iterator.MoveNext())
@@ -145,7 +144,6 @@ namespace UnityEditor.UIElements
 
                 var rootStyle = panel.visualTree.style;
                 rootStyle.unityEditorTextRenderingMode = renderingMode;
-                rootStyle.unityTextGenerator = generatorType;
             }
         }
 

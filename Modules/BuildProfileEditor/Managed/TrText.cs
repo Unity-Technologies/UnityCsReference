@@ -139,6 +139,14 @@ namespace UnityEditor.Build.Profile
         // Badge glyph is intentionally not localized, matching the Package Manager's entitled package indicator.
         public static readonly string entitled = "E";
         public static readonly string entitledTooltip = L10n.Tr("This is an entitled package.", null);
+        public static readonly string nda = L10n.Tr("NDA", null);
+        public static readonly string ndaPackageTooltip = L10n.Tr("This is a Non-Disclosure Agreement (NDA) package.", null);
+        public static readonly string ndaPackageNoAccessTooltip = L10n.Tr("Your Unity account doesn't have access to this NDA package.", null);
+        public static readonly string ndaConfigurationTooltip = L10n.Tr("This is a Non-Disclosure Agreement (NDA) configuration.", null);
+        public static readonly string ndaConfigurationNoAccessTooltip = L10n.Tr("Your Unity account doesn't have access to this NDA configuration.", null);
+        public static readonly string ndaVariantsBlockedHelpBox = L10n.Tr("Configurations marked NDA require an NDA entitlement.", null);
+        public static readonly string ndaSignInToCheckAccess = L10n.Tr("Sign in to check your access.", null);
+        public static readonly string ndaContactAccountManager = L10n.Tr("Contact your Account Manager to get access.", null);
         public static readonly string publisherLabel = L10n.Tr("Publisher: {0}", null);
         public static readonly string selectAll = L10n.Tr("Select All", null);
         public static readonly string deselectAll = L10n.Tr("Deselect All", null);

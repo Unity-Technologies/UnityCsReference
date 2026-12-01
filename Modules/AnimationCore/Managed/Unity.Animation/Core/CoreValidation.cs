@@ -18,18 +18,10 @@ namespace Unity.Animations
     {
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
-        internal static void ValidateIsCreated<T>(BlobAssetReference<T> blob) where T : unmanaged
+        internal static void ValidateArgumentIsNotNull<T>(ref T blobRoot) where T : unmanaged
         {
-            if (!blob.IsCreated)
-                throw new System.NullReferenceException($"BlobAssetReference of {typeof(T).Name} is not created.");
-        }
-
-        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
-        [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
-        internal static void ValidateArgumentIsCreated<T>(BlobAssetReference<T> blob) where T : unmanaged
-        {
-            if (!blob.IsCreated)
-                throw new System.ArgumentNullException($"BlobAssetReference of {typeof(T).Name} is not created.");
+            if (BlobReferenceUtility.IsNull(ref blobRoot))
+                throw new System.ArgumentNullException($"The reference to the {typeof(T).Name} is null.");
         }
 
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]

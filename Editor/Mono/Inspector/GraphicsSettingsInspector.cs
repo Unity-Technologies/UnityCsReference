@@ -213,7 +213,7 @@ namespace UnityEditor
             {
                 shaderPreloadProperty.serializedObject.Update();
                 EditorGUI.BeginChangeCheck();
-                //for some reason, converting the display of this native array to UITK make MacOS crash when domain reload after user add a new script
+                //for some reason, converting the display of this native array to UITK make MacOS crash when code reload after user add a new script
                 EditorGUILayout.PropertyField(shaderPreloadProperty, L10n.TextContent("Preload Shaders", null, null, null));
                 if (EditorGUI.EndChangeCheck())
                 {

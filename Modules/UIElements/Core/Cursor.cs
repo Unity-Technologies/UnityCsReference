@@ -44,7 +44,7 @@ namespace UnityEngine.UIElements
         }
 
         // Used to support default cursor in the editor (map to MouseCursor enum)
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal int defaultCursorId { get => m_DefaultCursorId; set => m_DefaultCursorId = value; }
 
         // Direct EntityId access to the cursor texture for the animation binder, which moves
@@ -93,7 +93,7 @@ namespace UnityEngine.UIElements
         }
     }
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     internal interface ICursorManager
     {
         void SetCursor(Cursor cursor);

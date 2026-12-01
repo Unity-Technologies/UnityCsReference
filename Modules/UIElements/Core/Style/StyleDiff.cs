@@ -483,6 +483,7 @@ namespace UnityEngine.UIElements
                 gradient.size != b.gradient.size ||
                 !gradient.angle.Equals(b.gradient.angle) ||
                 gradient.angleUnit != b.gradient.angleUnit ||
+                gradient.angleFlags != (b.gradient.angleIsToCorner ? UnmanagedBackgroundGradient.ToCornerFlag : 0) ||
                 !gradient.position.Equals(b.gradient.position))
             {
                 return false;

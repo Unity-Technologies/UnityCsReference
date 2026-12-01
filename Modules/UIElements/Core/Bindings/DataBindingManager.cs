@@ -180,6 +180,13 @@ namespace UnityEngine.UIElements
             public PropertyPath localDataSourcePath;
             public bool hasHierarchicalContext { get; private set; }
             public bool isContextResolved { get; set; }
+
+            // Per element, since bindings can be shared
+            public bool updateSkipped;
+
+            // Set when the context is resolved, cleared once the updater saw it
+            public bool contextChanged;
+
             public DataSourceContext hierarchicalContext { get; private set; }
 
             public void Reset()
@@ -197,6 +204,8 @@ namespace UnityEngine.UIElements
                 sourceReader = null;
                 sourceInfo = null;
                 lastFailureMessage = null;
+                updateSkipped = false;
+                contextChanged = false;
             }
 
             public void SetHierarchicalContext(in DataSourceContext hierarchical)
@@ -216,6 +225,23 @@ namespace UnityEngine.UIElements
                 hierarchicalContext = default;
                 hasHierarchicalContext = false;
                 isContextResolved = false;
+            }
+
+            // Whether the data source context changed since it was last resolved, including newly registered bindings
+            public bool IsContextOutdated()
+            {
+                if (!isContextResolved)
+                    return true;
+
+                object source = null;
+                PropertyPath path = default;
+                if (null != dataSourceProvider)
+                {
+                    source = dataSourceProvider.dataSource;
+                    path = dataSourceProvider.dataSourcePath;
+                }
+
+                return source != localDataSource || !PropertyPathEquality.Equals(path, localDataSourcePath);
             }
 
             public ref readonly DataSourceContext contextRef => ref m_LastContext;
@@ -945,6 +971,7 @@ namespace UnityEngine.UIElements
                 }
 
                 bindingData.isContextResolved = true;
+                bindingData.contextChanged = true;
                 bindingData.context = resolvedContext;
                 return resolvedContext;
             }

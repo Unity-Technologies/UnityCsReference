@@ -76,6 +76,13 @@ namespace Unity.Entities
         }
 
         [BurstCompile]
+        public static void MoveEntitiesFromOtherWorlds(EntityComponentStore* entityComponentStore, Entity* entities, int count,
+            UnsafeList<int>* sharedComponentReferences, TypeIndex transformRefType, in WorldUnmanaged owner)
+        {
+            entityComponentStore->MoveEntitiesFromOtherWorlds(entities, count, sharedComponentReferences, transformRefType, owner);
+        }
+
+        [BurstCompile]
         public static bool RemoveComponentEntity(EntityComponentStore* entityComponentStore, Entity* entity, TypeIndex typeIndex)
         {
             return entityComponentStore->RemoveComponent(*entity, ComponentType.FromTypeIndex(typeIndex));

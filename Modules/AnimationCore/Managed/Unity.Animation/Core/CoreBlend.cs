@@ -1337,7 +1337,7 @@ namespace Unity.Animations
             Core.BlendAdditiveCharacterSpace(ref stream, ref scratchpad, ref additive, weight, mask);
 
         /// <summary>
-        /// Inverses the stream.
+        /// Inverts the stream.
         /// </summary>
         /// <param name="stream">The stream to modify. The method stores the result in this stream.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1345,11 +1345,11 @@ namespace Unity.Animations
             Core.Inverse(ref stream);
 
         /// <summary>
-        /// Inverses the input stream and stores the result in the stream.
+        /// Inverts the input stream and stores the result in the stream.
         /// </summary>
         /// <param name="stream">The stream that receives the result. The method overwrites its previous
         /// contents.</param>
-        /// <param name="input">The stream to inverse.</param>
+        /// <param name="input">The stream to invert.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Inverse(this ref AnimationStream stream, in AnimationStream input) =>
             Core.Inverse(ref stream, input);
@@ -1357,6 +1357,19 @@ namespace Unity.Animations
         /// <summary>
         /// Weights the stream using a stream weight mask.
         /// </summary>
+        /// <remarks>
+        /// The method scales the translation, scale, and float values towards 0 and the rotations towards the identity
+        /// rotation, by the weight of each channel. Use it on an additive stream, for example from
+        /// <see cref="Delta(ref AnimationStream, in AnimationStream, in AnimationStream)"/>. On a pose, it also scales
+        /// the bone lengths and the bone scales.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
+        /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditivePoseExample.cs#AdditiveFromTwoPoses}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         /// <param name="stream">The stream to modify. The method stores the result in this stream.</param>
         /// <param name="weight">The weight to apply to the stream. The mask scales it for each channel.</param>
         /// <param name="mask">The mask that scales the weight of each channel.</param>
@@ -1386,7 +1399,7 @@ namespace Unity.Animations
             Core.Add(ref stream, add);
 
         /// <summary>
-        /// Adds two input stream and stores the result in the stream.
+        /// Adds two input streams and stores the result in the stream.
         /// </summary>
         /// <param name="stream">The stream that receives the result. The method overwrites its previous
         /// contents.</param>
@@ -1403,7 +1416,22 @@ namespace Unity.Animations
         /// <remarks>
         /// Don't pass the stream itself as <paramref name="input"/> or <paramref name="subtract"/>. The method uses the
         /// stream for intermediate operations.
+        ///
+        /// The result is an additive pose. Apply it with
+        /// <see cref="BlendAdditive(ref AnimationStream, in AnimationStream, float)"/>, or weight it with
+        /// <see cref="Weight(ref AnimationStream, float, in AnimationStreamMask)"/> and apply it with
+        /// <see cref="Add(ref AnimationStream, in AnimationStream)"/>.
+        ///
+        /// The following example is a `MonoBehaviour` that makes an additive pose from two poses and adds it to a base
+        /// clip with a weight for each channel.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
         /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditivePoseExample.cs#AdditiveFromTwoPoses}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         /// <param name="stream">The stream that receives the result. The method overwrites its previous
         /// contents.</param>
         /// <param name="input">The input stream.</param>

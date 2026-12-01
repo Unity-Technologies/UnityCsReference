@@ -284,11 +284,11 @@ namespace Unity.Animations
             /// <param name="rig">The rig definition.</param>
             /// <returns>Returns the buffer size of coefficients needed for this rig definition.</returns>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static int RequiredCoefficientBufferSize(BlobAssetReference<RigDefinition> rig) =>
-                rig.Value.Bindings.TranslationBindings.Length +
-                rig.Value.Bindings.RotationBindings.Length +
-                rig.Value.Bindings.ScaleBindings.Length +
-                rig.Value.Bindings.FloatBindings.Length;
+            public static int RequiredCoefficientBufferSize(ref RigDefinition rig) =>
+                rig.Bindings.TranslationBindings.Length +
+                rig.Bindings.RotationBindings.Length +
+                rig.Bindings.ScaleBindings.Length +
+                rig.Bindings.FloatBindings.Length;
 
             /// <summary>
             /// Computes the required inertial blending direction buffer size needed for a specified rig definition.
@@ -296,25 +296,25 @@ namespace Unity.Animations
             /// <param name="rig">The rig definition.</param>
             /// <returns>Returns the buffer size of directions needed for this rig definition.</returns>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static int RequiredDirectionBufferSize(BlobAssetReference<RigDefinition> rig) =>
-                rig.Value.Bindings.TranslationBindings.Length +
-                rig.Value.Bindings.RotationBindings.Length +
-                rig.Value.Bindings.ScaleBindings.Length;
+            public static int RequiredDirectionBufferSize(ref RigDefinition rig) =>
+                rig.Bindings.TranslationBindings.Length +
+                rig.Bindings.RotationBindings.Length +
+                rig.Bindings.ScaleBindings.Length;
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            internal static int GetTranslationsOffset(BlobAssetReference<RigDefinition> rig) => 0;
+            internal static int GetTranslationsOffset(ref RigDefinition rig) => 0;
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            internal static int GetRotationsOffset(BlobAssetReference<RigDefinition> rig) =>
-                rig.Value.Bindings.TranslationBindings.Length;
+            internal static int GetRotationsOffset(ref RigDefinition rig) =>
+                rig.Bindings.TranslationBindings.Length;
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            internal static int GetScalesOffset(BlobAssetReference<RigDefinition> rig) =>
-                rig.Value.Bindings.TranslationBindings.Length + rig.Value.Bindings.RotationBindings.Length;
+            internal static int GetScalesOffset(ref RigDefinition rig) =>
+                rig.Bindings.TranslationBindings.Length + rig.Bindings.RotationBindings.Length;
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            internal static int GetFloatsOffset(BlobAssetReference<RigDefinition> rig) =>
-                rig.Value.Bindings.TranslationBindings.Length + rig.Value.Bindings.RotationBindings.Length + rig.Value.Bindings.ScaleBindings.Length;
+            internal static int GetFloatsOffset(ref RigDefinition rig) =>
+                rig.Bindings.TranslationBindings.Length + rig.Bindings.RotationBindings.Length + rig.Bindings.ScaleBindings.Length;
         }
     }
 }

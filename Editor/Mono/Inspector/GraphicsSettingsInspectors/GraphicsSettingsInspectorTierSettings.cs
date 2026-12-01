@@ -214,7 +214,7 @@ namespace UnityEditor.Inspector.GraphicsSettingsInspectors
         {
             var enabled = GUI.enabled;
             GUI.enabled = true; // we don't want to disable the expand behavior
-            EditorGUILayout.BeginVertical(EditorStyles.helpBox, GUILayout.Height(20));
+            EditorGUILayout.BeginVertical();
 
             EditorGUILayout.BeginHorizontal();
             var r = GUILayoutUtility.GetRect(20, 21);

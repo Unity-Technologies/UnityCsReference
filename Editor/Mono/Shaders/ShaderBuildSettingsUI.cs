@@ -433,12 +433,16 @@ namespace UnityEditor.Shaders
                 if (data?.defines == null)
                     return;
 
+                string message = m_IsTargetingBuildProfile ? L10n.Tr("{0} of the {1} pasted shader constant defines already exist in this build profile:\n{2}" +
+                            "\nKeep your existing defines or replace them with the pasted ones?", null) :
+                            L10n.Tr("{0} of the {1} pasted shader constant defines already exist in Graphics Settings:\n{2}" +
+                            "\nKeep your existing defines or replace them with the pasted ones?", null);
+
                 bool changed = PasteWithDuplicateCheck(m_ConstantDefines, data.defines,
                     ShaderBuildSettings.DefinesHaveSameIdentifier,
                     define => define,
                     define => define,
-                    L10n.Tr("{0} of the {1} pasted shader constant defines already exist in this build profile:\n{2}" +
-                            "\nKeep your existing defines or replace them with the pasted ones?", null));
+                    message);
                 if (changed)
                 {
                     RecordPendingState(k_PasteConstantDefinesUndoName);
@@ -547,12 +551,16 @@ namespace UnityEditor.Shaders
                 if (data?.overrides == null)
                     return;
 
+                string message = m_IsTargetingBuildProfile ? L10n.Tr("{0} of the {1} pasted overrides already exist in this build profile:\n{2}" +
+                            "\nKeep your existing overrides or replace them with the pasted ones?", null) :
+                            L10n.Tr("{0} of the {1} pasted overrides already exist in Graphics Settings:\n{2}" +
+                            "\nKeep your existing overrides or replace them with the pasted ones?", null);
+
                 bool changed = PasteWithDuplicateCheck(m_KeywordDeclarationOverrides, data.overrides,
                     (pasted, existing) => pasted.EqualKeywords(existing),
                     keywordOverride => string.Join(" ", Array.ConvertAll(keywordOverride.keywords, kwInfo => kwInfo.name)),
                     keywordOverride => keywordOverride.DeepCopy(),
-                    L10n.Tr("{0} of the {1} pasted overrides already exist in this build profile:\n{2}" +
-                            "\nKeep your existing overrides or replace them with the pasted ones?", null));
+                    message);
                 if (changed)
                 {
                     RecordPendingState(k_PasteKeywordsUndoName);

@@ -56,7 +56,13 @@ public abstract class ResourceEntryBase : IResourceEntry
     internal void SetKeyId(long keyId) => m_KeyId = keyId;
 
     /// <inheritdoc/>
-    public MetadataCollection Metadata => m_Metadata;
+    public MetadataCollection Metadata
+    {
+        get => m_Metadata;
+
+        [VisibleToOtherModules("UnityEditor.LocalizationRuntimeModule")]
+        internal set => m_Metadata = value;
+    }
 
     /// <inheritdoc/>
     public ResourceTable Table => m_Table;

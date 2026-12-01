@@ -485,7 +485,7 @@ namespace UnityEditor.PackageManager.UI.Internal
                 operation.onOperationFinalized += _ => doneCallback.Invoke();
         }
 
-        // Restore operations interrupted by domain reloads
+        // Restore operations interrupted by code reloads
         private void RestoreInProgressOperations()
         {
             if (m_AddAndRemoveOperation?.isInProgress ?? false)

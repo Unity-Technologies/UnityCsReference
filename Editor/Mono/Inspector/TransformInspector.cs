@@ -116,9 +116,12 @@ namespace UnityEditor
             if (positionSpace == DisplaySpace.World || rotationSpace == DisplaySpace.World || scaleSpace == DisplaySpace.World)
                 UpdateWorldSpaceData();
 
-            PositionField(positionSpace);
-            RotationField(rotationSpace);
-            ScaleField(scaleSpace);
+            using (new EditorGUI.AxisSubLabelColorsScope())
+            {
+                PositionField(positionSpace);
+                RotationField(rotationSpace);
+                ScaleField(scaleSpace);
+            }
 
             // If scale is dirty, update serializedObject to avoid overwriting new value with previous one when applying modifications
             if (m_IsScaleDirty)

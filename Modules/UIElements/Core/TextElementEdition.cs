@@ -5,6 +5,7 @@
 using System;
 using System.Text;
 using Unity.Properties;
+using UnityEngine.Bindings;
 using UnityEngine.TextCore;
 using UnityEngine.TextCore.Text;
 
@@ -18,6 +19,7 @@ namespace UnityEngine.UIElements
     public interface ITextEdition
     {
         // A text element can`t really be multiline by itself, this needs to stay internal
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool multiline { get; set; }
 
         /// <summary>
@@ -49,6 +51,7 @@ namespace UnityEngine.UIElements
 
         internal void RestoreValueAndText();
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal ITextInputField textInputField { get; set; }
 
         internal bool AcceptCharacter(char c);
@@ -57,6 +60,7 @@ namespace UnityEngine.UIElements
         internal void UpdateTextFromValue();
         internal void MoveFocusToCompositeRoot();
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void UpdateText(string value);
 
         internal string CullString(string s);
@@ -141,6 +145,7 @@ namespace UnityEngine.UIElements
         }
     }
 
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal interface ITextInputField
     {
         bool AcceptCharacter(char c);
@@ -168,13 +173,18 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Retrieves this TextElement's ITextEdition
         /// </summary>
-        internal ITextEdition edition => this;
+        internal ITextEdition edition
+        {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+            get => this;
+        }
 
         TextEditingManipulator m_EditingManipulator;
 
         // Created on first use or when attached to a panel, since a detached element receives no input.
         internal TextEditingManipulator editingManipulator
         {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             get
             {
                 EnsureEditingManipulator();
@@ -590,6 +600,7 @@ namespace UnityEngine.UIElements
 
         internal bool needsPlaceholderIfTextIsEmpty
         {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             get
             {
                 var isPlaceholderVisible = m_PlaceholderText.Length > 0;
@@ -600,6 +611,7 @@ namespace UnityEngine.UIElements
 
         internal bool showPlaceholderText
         {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             get
             {
                 if (!needsPlaceholderIfTextIsEmpty)
@@ -720,7 +732,11 @@ namespace UnityEngine.UIElements
         }
 
         string m_OriginalText;
-        internal string originalText => m_OriginalText;
+        internal string originalText
+        {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+            get => m_OriginalText;
+        }
 
         private char m_MaskChar;
         private bool m_IsPassword;

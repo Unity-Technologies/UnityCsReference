@@ -109,6 +109,7 @@ namespace UnityEngine.UIElements
             set => SetFlag(VisualElementFlags.ComponentStyleSyncPending, value);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void RegisterComponentStyleSync(RuntimeTypeHandle typeHandle, Action<VisualElement> sync)
         {
             var index = FindComponentIndex(typeHandle);
@@ -119,6 +120,7 @@ namespace UnityEngine.UIElements
             SetFlag(VisualElementFlags.HasComponentStyleSync, true);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void UnregisterComponentStyleSync(RuntimeTypeHandle typeHandle)
         {
             var types = m_ComponentTypeSet.types;
@@ -165,8 +167,17 @@ namespace UnityEngine.UIElements
         /// targeting that field (for example <c>${component:Tooltip}.text</c>) can publish the new value.
         /// </summary>
         /// <remarks>
-        /// Writing through <c>ref GetComponent&lt;T&gt;()</c> changes data in place and fires nothing on
-        /// its own; call this afterwards to drive bindings. The <c>UITKSG029</c> analyzer flags misses.
+        /// <para>
+        /// Call this method after you write component data directly, for example through
+        /// <c>ref GetComponent&lt;T&gt;()</c>. A direct write changes data in place but doesn't update bindings
+        /// on its own. The <c>UITKSG029</c> analyzer reports a missing call.
+        /// </para>
+        /// <para>
+        /// This method publishes to bindings only. It doesn't run the component's
+        /// <c>[OnComponentChanged]</c> handler. To run the handler, call <see cref="MarkComponentDirty{T}"/>.
+        /// To do both, use the field's generated <c>SetXxx</c> setter when it's available. For a comparison
+        /// of the ways to write component data, refer to <see cref="VisualElementComponentAttribute"/>.
+        /// </para>
         /// </remarks>
         public void NotifyComponentChanged(in BindingId property)
         {
@@ -211,11 +222,19 @@ namespace UnityEngine.UIElements
         /// <c>[OnComponentChanged]</c> handler runs once during the next update.
         /// </summary>
         /// <remarks>
+        /// <para>
         /// Call this method after you change component data directly, for example by writing through
         /// <c>ref GetComponent&lt;T&gt;()</c>. Unity doesn't detect direct writes, so without this call
         /// the handler doesn't run. You don't need to call this method when you use the generated
         /// <c>SetXxx</c> setters or a data binding; both call it for you. If no component of type
         /// <typeparamref name="T"/> is attached to this element, this method does nothing.
+        /// </para>
+        /// <para>
+        /// This method only schedules the handler. It doesn't publish the change to bindings. To publish the
+        /// change, call <see cref="NotifyComponentChanged"/>. To do both, use the field's generated
+        /// <c>SetXxx</c> setter when it's available. For a comparison of the ways to write component data,
+        /// refer to <see cref="VisualElementComponentAttribute"/>.
+        /// </para>
         /// </remarks>
         /// <typeparam name="T">A component struct declared with <see cref="VisualElementComponentAttribute"/>.</typeparam>
         public void MarkComponentDirty<T>() where T : struct, IVisualElementComponent
@@ -359,8 +378,8 @@ namespace UnityEngine.UIElements
         /// </remarks>
         /// <typeparam name="T">A struct decorated with <see cref="VisualElementComponentAttribute"/>.</typeparam>
         /// <returns>
-        /// A reference to the live component data. Like <see cref="GetComponent{T}"/>, the reference is
-        /// valid until a component is added to or removed from this element.
+        /// A reference to the live component data. The reference is temporary, so don't store it in a field.
+        /// For details, refer to <see cref="GetComponent{T}"/>.
         /// </returns>
         /// <exception cref="InvalidOperationException">
         /// Thrown if this element's resources have been released, or if called from a
@@ -432,6 +451,10 @@ namespace UnityEngine.UIElements
             // registered. A required component's own method already ran while it was added above.
             value.__InvokeComponentAdded(this);
 
+            // The data is in place, so flag the component once: the first [OnComponentChanged] is the
+            // configuration-ready point. The UXML path flags again after the authored values land.
+            MarkComponentDirty(typeHandle);
+
             return !ReferenceEquals(m_ComponentTypeSet, typeSetAfterInsert);
         }
 
@@ -439,9 +462,19 @@ namespace UnityEngine.UIElements
         /// Returns a reference to the attached component of type <typeparamref name="T"/>.
         /// </summary>
         /// <remarks>
-        /// The reference points at the component's live storage: assigning to its fields updates the
-        /// element directly, with no need to write the value back. The reference stays valid until
-        /// the component is removed.
+        /// The reference points at the component's live storage. When you assign to its fields, the element
+        /// updates directly, and you don't need to write the value back.
+        ///
+        /// The reference is temporary. It stays valid until one of the following happens:
+        ///
+        /// - A component is added to or removed from this element, including by a hook or by code you call.
+        /// - The element's resources are released.
+        /// - Unity unloads your code, for example during a code reload.
+        ///
+        /// Don't store the reference in a field, because it can become invalid at any of those points. To
+        /// keep access to a component, store the element instead, and call <see cref="GetComponent{T}"/>
+        /// each time you need the data. <see cref="GetOrAddComponent{T}"/> and
+        /// <see cref="GetComponentRefOrNullRef{T}"/> return references that follow the same rules.
         /// </remarks>
         /// <typeparam name="T">A component struct declared with <see cref="VisualElementComponentAttribute"/>.</typeparam>
         /// <returns>A reference to the live component data.</returns>
@@ -482,8 +515,8 @@ namespace UnityEngine.UIElements
         /// <typeparam name="T">A struct decorated with <see cref="VisualElementComponentAttribute"/>.</typeparam>
         /// <returns>
         /// A reference to the live component data, or a null reference when the component is not
-        /// attached or this element's resources have been released. A valid reference stays valid
-        /// until a component is added to or removed from this element.
+        /// attached or this element's resources have been released. A valid reference is temporary, so
+        /// don't store it in a field. For details, refer to <see cref="GetComponent{T}"/>.
         /// </returns>
         public ref T GetComponentRefOrNullRef<T>() where T : struct, IVisualElementComponent
         {

@@ -126,6 +126,25 @@ namespace UnityEngine
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         internal static extern bool OwnsId(int id);
 
+        [NativeMethod("BeginControlIDScope")]
+        static extern void Internal_BeginControlIDScope(int key);
+
+        internal static extern void EndControlIDScope();
+
+        internal static ControlIDScope BeginControlIDScope(int key)
+        {
+            Internal_BeginControlIDScope(key);
+            return new ControlIDScope();
+        }
+
+        internal readonly struct ControlIDScope : System.IDisposable
+        {
+            public void Dispose()
+            {
+                EndControlIDScope();
+            }
+        }
+
         ///<summary>Align a local space rectangle to the pixel grid.</summary>
         ///<remarks>Aligns the top-left and bottom-right corners of the provided local space rectangle to the pixel grid and returns the local space axis-aligned bounding box that encompasses those points.</remarks>
         ///<param name="widthInPixels">Width, in pixel units, of the axis-aligned bounding box that encompasses the aligned points.</param>

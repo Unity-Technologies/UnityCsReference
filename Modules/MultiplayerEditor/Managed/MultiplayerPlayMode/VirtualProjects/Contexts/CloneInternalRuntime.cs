@@ -21,7 +21,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
                 var containsAssets = numAssetsChanged > 0;
                 if (containsAssets || didDomainReload)
                 {
-                    // If we have a domain reload from the main editor, call EditorUtility.RequestScriptReload() to request one for the clone, otherwise AssetDatabase.Refresh() as normal
+                    // If we have a code reload from the main editor, call EditorUtility.RequestScriptReload() to request one for the clone, otherwise AssetDatabase.Refresh() as normal
                     if (didDomainReload && !EditorApplication.isPlaying)
                     {
                         MppmLog.Debug("Starting Script Reload");

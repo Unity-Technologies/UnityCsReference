@@ -735,7 +735,7 @@ namespace UnityEditor
         }
 
         /// <summary>
-        /// Backing pixels-per-point from this window's <see cref="HostView"/> / <see cref="GUIView"/> (stable across domain reload);
+        /// Backing pixels-per-point from this window's <see cref="HostView"/> / <see cref="GUIView"/> (stable across code reload);
         /// does not touch UI Toolkit on elements that may not be on a panel yet.
         /// </summary>
         bool TryGetGuiViewPixelsPerPoint(out float pixelsPerPoint)

@@ -30,7 +30,7 @@ namespace UnityEngine
         SelectParagraphForward, Copy, SelectAll, SelectNone
     }
 
-    [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.IMGUIModule")]
+    [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.IMGUIModule", "UnityEngine.UIElementsControlsModule")]
     internal class TextEditingUtilities
     {
         private TextSelectingUtilities m_TextSelectingUtility;
@@ -85,7 +85,7 @@ namespace UnityEngine
             }
         }
 
-        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+        [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.UIElementsControlsModule")]
         internal void SyncStateToNative()
         {
             if (nativeTgi != IntPtr.Zero)

@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.IO;
 using Unity.Entities;
 using Unity.Scripting.LifecycleManagement;
-using UnityEditorInternal;
 using UnityEngine;
 
 namespace UnityEditor
@@ -23,8 +22,6 @@ namespace UnityEditor
             public IEnumerable<Type> GetTypesDerivedFrom(Type type) => TypeCache.GetTypesDerivedFrom(type);
 
             public IEnumerable<Type> GetTypesWithAttribute(Type attributeType) => TypeCache.GetTypesWithAttribute(attributeType);
-
-            public bool CurrentThreadIsMainThread() => InternalEditorUtility.CurrentThreadIsMainThread();
 
             public Stream OpenRead(string path) => FileUtil.OpenRead(path);
 

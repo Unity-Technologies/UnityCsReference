@@ -13,11 +13,30 @@ namespace UnityEditor.UIElements
     static class EditorMenuExtensions
     {
         // DropdownMenu
-        static GenericOSMenu PrepareMenu(DropdownMenu menu, EventBase triggerEvent)
+        static AbstractGenericMenu PrepareMenu(DropdownMenu menu, EventBase triggerEvent, VisualElement target)
+        {
+            AbstractGenericMenu genericMenu;
+            var panel = target?.elementPanel;
+
+            // Go through the panel so that tests can intercept the menu (e.g. PopupMenuSimulator)
+            if (panel != null && panel.contextType == ContextType.Editor && panel.CreateMenuFunctor != null)
+            {
+                genericMenu = panel.CreateMenu();
+            }
+            else
+            {
+                genericMenu = new GenericOSMenu();
+            }
+
+            genericMenu.allowDuplicateNames = menu.allowDuplicateNames;
+            FillMenu(genericMenu, menu, triggerEvent);
+            return genericMenu;
+        }
+
+        static void FillMenu(AbstractGenericMenu genericMenu, DropdownMenu menu, EventBase triggerEvent)
         {
             menu.PrepareForDisplay(triggerEvent);
 
-            var genericMenu = new GenericOSMenu(menu.allowDuplicateNames);
             foreach (var item in menu.MenuItems())
             {
                 var action = item as DropdownMenuAction;
@@ -52,13 +71,11 @@ namespace UnityEditor.UIElements
                     }
                 }
             }
-
-            return genericMenu;
         }
 
         public static void DoDisplayEditorMenu(this DropdownMenu menu, Rect rect, VisualElement ve)
         {
-            PrepareMenu(menu, null).DropDown(rect, ve, DropdownMenuSizeMode.Auto);
+            PrepareMenu(menu, null, ve).DropDown(rect, ve, DropdownMenuSizeMode.Auto);
         }
 
         // This is for backward compatibility with code triggering from imgui, but it wont allow spanning the menu from code (menu item, across window)
@@ -66,12 +83,14 @@ namespace UnityEditor.UIElements
         [Obsolete("Use DoDisplayEditorMenu instead")]
         public static void DoDisplayEditorMenuFromImGUI(this DropdownMenu menu, Rect rect)
         {
-            PrepareMenu(menu, null).DropDownIMGUI(rect);
+            var genericMenu = new GenericOSMenu(menu.allowDuplicateNames);
+            FillMenu(genericMenu, menu, null);
+            genericMenu.DropDownIMGUI(rect);
         }
 
         public static void DoDisplayEditorMenu(this DropdownMenu menu, EventBase triggerEvent)
         {
-            var genericMenu = PrepareMenu(menu, triggerEvent);
+            var genericMenu = PrepareMenu(menu, triggerEvent, triggerEvent.elementTarget);
 
             var position = Vector2.zero;
             if (triggerEvent is IMouseEvent mouseEvent)
@@ -93,7 +112,7 @@ namespace UnityEditor.UIElements
         // For panels without a screen position: the menu is placed at a rect of another element that has one.
         public static void DoDisplayEditorMenu(this DropdownMenu menu, EventBase triggerEvent, Rect rect, VisualElement ve)
         {
-            PrepareMenu(menu, triggerEvent).DropDown(rect, ve, DropdownMenuSizeMode.Auto);
+            PrepareMenu(menu, triggerEvent, ve).DropDown(rect, ve, DropdownMenuSizeMode.Auto);
         }
 
         public static Rect GUIToScreenRect(VisualElement targetElement, Rect position)
@@ -135,6 +154,12 @@ namespace UnityEditor.UIElements
         public GenericOSMenu(GenericMenu genericMenu)
         {
             m_GenericMenu = genericMenu;
+        }
+
+        internal override bool allowDuplicateNames
+        {
+            get { return m_GenericMenu.allowDuplicateNames; }
+            set { m_GenericMenu.allowDuplicateNames = value; }
         }
 
         public override void AddItem(string itemName, bool isChecked, System.Action action)

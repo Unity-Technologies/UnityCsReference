@@ -48,7 +48,8 @@ namespace Unity.ProjectAuditor.Editor.Modules
             {
                 // Lazily load the combined-manifest database on the first audit; it's cached and
                 // reused for subsequent audits.
-                var manifestDatabase = PackageManifestDatabase.Instance;
+                PackageManifestDatabase manifestDatabase = null;
+                yield return PackageManifestDatabase.LoadInstance((result) => manifestDatabase = result);
 
                 var packages = PackageInfo.GetAllRegisteredPackages();
                 var packageCount = packages.Length;

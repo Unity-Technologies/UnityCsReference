@@ -175,6 +175,7 @@ namespace UnityEngine.UIElements
     /// Marks the generated <see cref="UxmlSerializedData"/> class as a partial class, allowing you to extend it such as when using <see cref="IUxmlSerializedDataCustomAttributeHandler"/>.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class)]
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal sealed class UxmlPartialSerializedDataAttribute : Attribute
     {
     }
@@ -211,6 +212,7 @@ namespace UnityEngine.UIElements
     /// Indicates that the generated field should have internal access.
     /// </summary>
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal sealed class UxmlInternalFieldAttribute : Attribute
     {
     }
@@ -356,6 +358,7 @@ namespace UnityEngine.UIElements
     /// <summary>
     /// Used to indicate the data binding path for an attribute, used by UI Builder.
     /// </summary>
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal class UxmlAttributeBindingPathAttribute : Attribute
     {
         public string path { get; private set; }
@@ -538,6 +541,61 @@ namespace UnityEngine.UIElements
     /// with <see cref="VisualElement.GetComponent{T}"/>; remove it with
     /// <see cref="VisualElement.RemoveComponent{T}"/>.
     ///
+    /// Unity generates a <c>SetXxx(ref T self, VisualElement owner, ...)</c> setter for each field of a
+    /// component that declares an <see cref="OnComponentChangedAttribute">[OnComponentChanged]</see> handler.
+    /// <c>Xxx</c> is the field name with its first letter capitalized. For example, a field named
+    /// <c>count</c> gets a <c>SetCount</c> setter.
+    ///
+    /// You can write component data in the following ways:
+    ///
+    /// - The generated <c>SetXxx</c> setter for the field. The setter writes the field, publishes the new
+    ///   value to data bindings, and schedules the
+    ///   <see cref="OnComponentChangedAttribute">[OnComponentChanged]</see> handler to run once in the next
+    ///   update. If the new value equals the current one, the setter does nothing. Use the setter when it's
+    ///   available.
+    /// - A direct write through a <c>ref T</c> reference, such as the one
+    ///   <see cref="VisualElement.GetComponent{T}"/> returns. A direct write changes the data in place, but
+    ///   doesn't publish to data bindings or schedule the handler.
+    /// - A data binding that targets a component field, for example <c>${component:Tooltip}.text</c>. The
+    ///   binding writes the field and schedules the
+    ///   <see cref="OnComponentChangedAttribute">[OnComponentChanged]</see> handler for you.
+    ///
+    /// After a direct write, call the methods for the effects you need:
+    ///
+    /// - <see cref="VisualElement.MarkComponentDirty{T}"/> schedules the
+    ///   <see cref="OnComponentChangedAttribute">[OnComponentChanged]</see> handler to run once in the next
+    ///   update. It doesn't publish to data bindings.
+    /// - <see cref="VisualElement.NotifyComponentChanged"/> publishes the change to data bindings. It
+    ///   doesn't run the handler.
+    ///
+    /// To get the same result as the generated setter, call both methods.
+    ///
+    /// Every hook a component declares receives the component data as a <c>ref T self</c> parameter:
+    /// <see cref="OnComponentAddedAttribute">[OnComponentAdded]</see>,
+    /// <see cref="OnComponentChangedAttribute">[OnComponentChanged]</see>,
+    /// <see cref="OnComponentRemovedAttribute">[OnComponentRemoved]</see>,
+    /// <see cref="GenerateVisualContentAttribute">[GenerateVisualContent]</see>,
+    /// <see cref="RegisterCallbackAttribute">[RegisterCallback]</see>, and
+    /// <see cref="ReleaseComponentResourcesAttribute">[ReleaseComponentResources]</see>. The generated
+    /// <c>SetXxx(ref T self, ...)</c> setters take the same parameter, and the following rules apply to them too.
+    ///
+    /// The <c>self</c> parameter refers to the live component data on the element, so when a hook writes to
+    /// <c>self</c>, it changes the component directly. The <c>self</c> parameter is temporary. It stays valid
+    /// only until a component is added to or removed from the element.
+    ///
+    /// A hook that receives the owner element can add and remove components on it. As soon as it does,
+    /// directly or through code it calls, the <c>self</c> parameter is no longer valid, and the hook must
+    /// not read or write it again. If the hook still needs the component data, get it again with
+    /// <see cref="VisualElement.GetComponent{T}"/>. Don't store <c>self</c> in a field. To keep access
+    /// to a component, store the element and call <see cref="VisualElement.GetComponent{T}"/> when you
+    /// need the data.
+    ///
+    /// An <see cref="OnComponentChangedAttribute">[OnComponentChanged]</see> handler can add or remove
+    /// components while Unity runs the handlers for the element. Unity takes a snapshot of the element's
+    /// components before it runs the handlers. If a handler removes a component, Unity skips that
+    /// component's handler. If a handler adds a component, the new component's handler runs in the next
+    /// update.
+    ///
     /// Add <see cref="HideInInspector"/> to the struct to keep the component out of every editor
     /// surface: the VisualElement inspector, the UI Builder inspector, and the UI Toolkit Debugger.
     /// This is independent of <see cref="exposeToUxml"/>, which decides only UXML authoring.
@@ -624,6 +682,9 @@ namespace UnityEngine.UIElements
     ///
     /// Apply the attribute several times to handle several event types with the same method.
     /// Unity's source generator validates the method signature and generates the registration code.
+    ///
+    /// The <c>ref T self</c> parameter is valid only until the element's components change. For the rules
+    /// that apply to it, refer to <see cref="VisualElementComponentAttribute"/>.
     /// </remarks>
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
     public class RegisterCallbackAttribute : Attribute
@@ -661,6 +722,9 @@ namespace UnityEngine.UIElements
     /// and unhooks it when the component is removed, and requests an initial repaint. Geometry changes
     /// re-run the painter through the engine, and <see cref="StylePropertyAttribute">[StyleProperty]</see>
     /// changes repaint via the generated style handler, so no extra callbacks are needed.
+    ///
+    /// The <c>ref T self</c> parameter is valid only until the element's components change. For the rules
+    /// that apply to it, refer to <see cref="VisualElementComponentAttribute"/>.
     /// </remarks>
     [AttributeUsage(AttributeTargets.Method, Inherited = false)]
     public class GenerateVisualContentAttribute : Attribute
@@ -679,6 +743,27 @@ namespace UnityEngine.UIElements
     /// fields changed. Use it to invalidate the owner — for example <c>owner.MarkDirtyRepaint()</c>, a
     /// layout request, or recomputing a cached value. The handler never runs from inside the setter, so a
     /// burst of writes in one frame coalesces into a single call.
+    ///
+    /// The first call happens after the component's data is in place, so use this handler to configure the
+    /// owner element from the component's field values. Every add path marks the component as changed once its
+    /// data is ready: <see cref="VisualElement.AddComponent{T}"/> marks it immediately, and for a component
+    /// from UXML or a template, Unity marks it after it applies the authored values. As a result, one handler
+    /// covers components added from code, from UXML, from a template instance, and as a
+    /// <see cref="RequiresComponentOfTypeAttribute">[RequiresComponentOfType]</see> dependency.
+    ///
+    /// Unity doesn't call the handler from <c>CloneTree</c>. Unity runs pending handlers once per frame, when
+    /// the panel processes component changes. If you clone a tree after the panel processes changes for the
+    /// current frame, the handler runs in the next frame.
+    ///
+    /// The handler can't tell whether it runs for the first configuration or for a later field change, so
+    /// make sure it gives the same result each time it runs with the same data.
+    ///
+    /// If you remove the component and add a new one of the same type before the next update, Unity drops
+    /// the pending call for the removed instance. The new instance gets its own call, which Unity schedules
+    /// when you add it.
+    ///
+    /// The <c>ref T self</c> parameter is valid only until the element's components change. For the rules
+    /// that apply to it, refer to <see cref="VisualElementComponentAttribute"/>.
     /// </remarks>
     [AttributeUsage(AttributeTargets.Method, Inherited = false)]
     public class OnComponentChangedAttribute : Attribute
@@ -703,6 +788,15 @@ namespace UnityEngine.UIElements
     /// must not add the component that requires it, because that component is already being added: in the
     /// Editor, the <c>AddComponent</c> or <c>GetOrAddComponent</c> call that started the add throws
     /// <see cref="InvalidOperationException"/>.
+    ///
+    /// When this method runs, the component exists on the element, but its data might not be final. On the
+    /// UXML and template paths, Unity applies the authored values after this method runs. To configure the
+    /// owner element from the component's field values, use
+    /// <see cref="OnComponentChangedAttribute">[OnComponentChanged]</see> instead, which runs after the data
+    /// is in place.
+    ///
+    /// The <c>ref T self</c> parameter is valid only until the element's components change. For the rules
+    /// that apply to it, refer to <see cref="VisualElementComponentAttribute"/>.
     /// </remarks>
     [AttributeUsage(AttributeTargets.Method, Inherited = false)]
     public class OnComponentAddedAttribute : Attribute
@@ -755,6 +849,10 @@ namespace UnityEngine.UIElements
     /// react to a user removing your component, use <c>[OnComponentRemoved]</c>. Never rely on
     /// <c>[OnComponentRemoved]</c> to release anything.
     /// </para>
+    /// <para>
+    /// The <c>ref T self</c> parameter is valid only until the element's components change. For the rules
+    /// that apply to it, refer to <see cref="VisualElementComponentAttribute"/>.
+    /// </para>
     /// </remarks>
     [AttributeUsage(AttributeTargets.Method, Inherited = false)]
     public class OnComponentRemovedAttribute : Attribute
@@ -768,8 +866,10 @@ namespace UnityEngine.UIElements
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The method must be <c>static void M(ref T self)</c>, and a component may declare at most one.
-    /// Free what this component allocated, and nothing else.
+    /// The method must be <c>static void M(ref T self)</c>, and a component can declare at most one.
+    /// Free what this component allocated, and nothing else. Unlike the other hooks, this method can't add
+    /// or remove components, because it receives no element. Unity calls it at a deferred point, which can be
+    /// in the middle of an unrelated <c>AddComponent</c> call or during a code reload.
     /// </para>
     /// <para>
     /// It runs on every path that releases the component: explicit removal with
@@ -816,6 +916,9 @@ namespace UnityEngine.UIElements
     /// react to a user removing your component, use
     /// <see cref="OnComponentRemovedAttribute">[OnComponentRemoved]</see>. Never rely on
     /// <c>[OnComponentRemoved]</c> to release anything.
+    /// </para>
+    /// <para>
+    /// The <c>ref T self</c> parameter is valid only for the duration of the call. Don't store it.
     /// </para>
     /// </remarks>
     [AttributeUsage(AttributeTargets.Method, Inherited = false)]

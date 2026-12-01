@@ -152,6 +152,15 @@ namespace Unity.Entities
                 }
             }
 
+            internal void DetachEntities(Entity* entities, int count)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (Exists(entities[i]))
+                        SetEntityInChunk(entities[i], EntityInChunk.Null);
+                }
+            }
+
             public void Dispose() { this = default; }
         }
     }

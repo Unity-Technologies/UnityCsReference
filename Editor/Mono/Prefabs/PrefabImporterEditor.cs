@@ -69,7 +69,7 @@ namespace UnityEditor
                 EditorApplication.update -= WaitToApplyChanges;
                 m_HasPendingChanges = false;
 
-                // (UUM-111102) Do not call SaveDirtyPrefabAssets() from here in OnDisable as we might be in the beginning of a domain reload
+                // (UUM-111102) Do not call SaveDirtyPrefabAssets() from here in OnDisable as we might be in the beginning of a code reload
                 // where saving prefabs are not allowed. Any changes will be ensured to be saved in OnDestroy 
             }
 

@@ -40,7 +40,7 @@ namespace UnityEditor.Scripting.ScriptCompilation
         {
             get
             {
-                // Using SessionState, that way we won't need to rehash on domain reload.
+                // Using SessionState, that way we won't need to rehash on code reload.
                 var hash = SessionState.GetString(nameof(BeeBackendHash), string.Empty);
                 if (!string.IsNullOrEmpty(hash))
                     return hash;
@@ -80,7 +80,7 @@ namespace UnityEditor.Scripting.ScriptCompilation
 
         // The AssetDatabase also reads Library/Bee/bee_backend.info: in artifact-service mode it only skips the startup
         // script compilation when UnityVersion here matches the running Editor
-        // (ArtifactService::WasLastScriptBuildByThisUnityVersion, Modules/AssetDatabase/Editor/V2/ArtifactService/ArtifactServiceMode.cpp).
+        // (ArtifactService::WasLastScriptBuildByThisUnityVersion, Editor/Modules/AssetDatabase/Editor/V2/ArtifactService/ArtifactServiceMode.cpp).
         // Keep the file name and the UnityVersion field, or update that code too.
         internal static void RecreateDagDirectoryIfNeeded(NPath dagDirectory)
         {

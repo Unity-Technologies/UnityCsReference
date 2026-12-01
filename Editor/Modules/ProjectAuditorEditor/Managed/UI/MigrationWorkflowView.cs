@@ -914,10 +914,10 @@ namespace Unity.ProjectAuditor.Editor.UI
             public static readonly string TotalIssues = L10n.Tr("Total Issues: {0}", null);
             public static readonly string ConverterIssues = L10n.Tr("Issues that can be converted automatically: {0}", null);
             public static readonly string ManualIssues = L10n.Tr("Issues that need manual review: {0}", null);
-            public static readonly string ConvertedAutomaticallySingular = L10n.Tr("{0} issue was converted automatically.", null);
-            public static readonly string ConvertedAutomaticallyPlural = L10n.Tr("{0} issues were converted automatically.", null);
-            public static readonly string ManualFixNeededSingular = L10n.Tr("{0} issue needs a manual fix, listed under Manual Fixes in the Summary.", null);
-            public static readonly string ManualFixNeededPlural = L10n.Tr("{0} issues need a manual fix, listed under Manual Fixes in the Summary.", null);
+            public static readonly string ConvertedAutomaticallySingular = L10n.Tr("{0} issue was fixed automatically.", null);
+            public static readonly string ConvertedAutomaticallyPlural = L10n.Tr("{0} issues were fixed automatically.", null);
+            public static readonly string ManualFixNeededSingular = L10n.Tr("{0} issue could not be fixed and was added to the Manual Fixes list.", null);
+            public static readonly string ManualFixNeededPlural = L10n.Tr("{0} issues could not be fixed and were added to the Manual Fixes list.", null);
             public static readonly string ConversionProducedNoResults = L10n.Tr("The converter didn't convert any items. Check the Console for more information.", null);
 
             public static readonly string OtherSRPNotSupportedHDRP = L10n.Tr("This wizard only migrates projects that use the Built-in Render Pipeline. Your project uses the High Definition Render Pipeline.", null);

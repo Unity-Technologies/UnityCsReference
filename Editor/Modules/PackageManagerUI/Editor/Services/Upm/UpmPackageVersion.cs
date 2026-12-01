@@ -151,7 +151,7 @@ namespace UnityEditor.PackageManager.UI.Internal
                 m_DeprecationMessage = packageInfo.deprecationMessage,
                 m_Description = packageInfo.ExtractBuiltinDescription(out var result) ? result : packageInfo.description,
                 m_PublishedDateTicks = GetPublishDateTicks(packageInfo, internalEditorUtilityProxy),
-                m_MinimumUnityVersion = packageInfo.editorCompatibility?.minimumUnityVersion,
+                m_EditorCompatibility = packageInfo.editorCompatibility ?? new EditorCompatibilityInfo(),
                 m_Author = packageInfo.author,
                 m_TrustAndSignature = trustAndSignature,
                 m_MeetsTrustPolicy = !TrustAndSignatureHelper.IsBlocked(trustPolicyLevel, trustAndSignature),

@@ -19,7 +19,7 @@ namespace Unity.Animations
     }
 
     /// <summary>
-    /// Single blob asset reference containing both input and output remap table
+    /// Single blob containing both input and output remap table
     /// </summary>
     internal partial struct DualRigRemapTable
     {
@@ -35,7 +35,25 @@ namespace Unity.Animations
         public RigRemapTable OutputRemapTable;
     }
 
-    /// <summary>Runtime Rig Remap Table.</summary>
+    /// <summary>Maps the channels of a source rig to the channels of a destination rig.</summary>
+    /// <remarks>
+    /// Create a table with <see cref="Create"/>, which matches the channels that have the same identifier in both
+    /// rigs. Use the channel filter to choose which kinds of channels to match, the offset overrides to transform
+    /// translations and rotations on the way, and the match function to choose which identifiers to match. Then call
+    /// <see cref="Core.Remap"/> to copy a pose from a stream of the source rig to a stream of the destination rig.
+    /// <see cref="RigRemapTableExtensions.Flip"/> creates the table in the other direction.
+    ///
+    /// The following example is a `MonoBehaviour` that animates two characters with different proportions with the same
+    /// clip. It remaps the rotation of every bone, and the translation of the hips scaled by the ratio of the heights
+    /// of the hips.
+    ///
+    /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function isn't
+    /// part of the API, so copy it into your project.
+    /// </remarks>
+    /// <example nocheck="true">
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/RemapExample.cs#RemapPose}]]></code>
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+    /// </example>
     public partial struct RigRemapTable
     {
         /// <summary>Entry in RigRemapTable.</summary>
@@ -96,7 +114,8 @@ namespace Unity.Animations
 
         /// <summary>Sorted indices of translation and rotation channels that read in LocalToCharacter space.</summary>
         public BlobArray<int2>                 SortedLocalToCharacterTREntries; // x = TranslationMappingIndex, y = RotationMappingIndex
-        /// <summary>Number of translation and rotation remap entries that read in LocalToCharacter space.</summary>
+        /// <summary>Number of translation and rotation remap entries that read in LocalToParent space.</summary>
+        /// <remarks>The x component is the translation count and the y component is the rotation count.</remarks>
         public int2                            LocalToParentTRCount;       // x = TranslationCount, y = RotationCount
 
         /// <summary>Offsets referenced by translation entries</summary>

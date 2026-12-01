@@ -478,9 +478,9 @@ namespace UnityEditor
         {
             // Ensure the Tools pivot state is sync with EditorPivotManager state.
             /* UUM-130229:
-               Multiple Tools SO instances can accumulate after a series of domain reloads.
+               Multiple Tools SO instances can accumulate after a series of code reloads.
                Due to how its singleton pattern is implemented, the last instance that receives an OnEnable call becomes the "current" one.
-               This can cause the correct Tools pivot state to be dropped if the "domain reload survivor" Tools instance it not last one enabled.*/
+               This can cause the correct Tools pivot state to be dropped if the "code reload survivor" Tools instance it not last one enabled.*/
 
             var activePivotModeSV = GetActivePivotMode(typeof(SceneView));
             if (activePivotModeSV != null)

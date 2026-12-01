@@ -3,6 +3,7 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
+using System.Collections.Generic;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 
@@ -59,6 +60,34 @@ public static partial class LocalizationEditorSettings
     internal static void RaiseLocalesChanged() => LocalesChanged?.Invoke();
 
     /// <summary>
+    /// Creates a table collection with one table for each available locale.
+    /// </summary>
+    /// <remarks>
+    /// Creates a folder named <paramref name="collectionName"/> inside <paramref name="parentFolder"/> that holds the
+    /// <see cref="ResourceTableCollection"/> asset, its <see cref="SharedTableData"/> asset, and a
+    /// <see cref="ResourceTable"/> asset for each locale in the <see cref="LocalizationSettings.AvailableLocales"/> of
+    /// <see cref="ActiveSettings"/>. A numeric suffix is added to any name that is already taken, so read the name back
+    /// from the returned collection. A collection inside a Resources folder uses the Resources content source;
+    /// otherwise it uses the content source that the Project Settings choose. The collection is registered with that
+    /// source and saved. The call does nothing and returns <see langword="null"/> when the project has no
+    /// <see cref="ActiveSettings"/> or those settings have no locale.
+    /// </remarks>
+    /// <param name="parentFolder">The project-relative path of an existing folder, for example <c>Assets/Localization</c>.</param>
+    /// <param name="collectionName">The name of the collection and of the folder that holds it.</param>
+    /// <returns>
+    /// The new <see cref="ResourceTableCollection"/>, or <see langword="null"/> when it could not be created.
+    /// </returns>
+    /// <example>
+    /// Creates a collection in the Assets/Localization folder and adds a key to it.
+    /// <code source="../Tests/UTFTests/Editor/Localization.Samples/CreateCollectionExample.cs"/>
+    /// </example>
+    /// <seealso cref="ActiveSettings"/>
+    /// <seealso cref="AddTable"/>
+    /// <seealso cref="CreateStringEntry"/>
+    public static ResourceTableCollection CreateCollection(string parentFolder, string collectionName)
+        => LocalizationTableAuthoring.CreateCollection(parentFolder, collectionName);
+
+    /// <summary>
     /// Adds a table for a locale to a collection, or returns the collection's existing table for that locale.
     /// </summary>
     /// <remarks>
@@ -93,6 +122,69 @@ public static partial class LocalizationEditorSettings
     /// <seealso cref="ResourceTableCollection"/>
     public static long CreateStringEntry(ResourceTableCollection collection, string key)
         => LocalizationTableAuthoring.CreateStringEntry(collection, key);
+
+    /// <summary>
+    /// Gets every table collection in the project.
+    /// </summary>
+    /// <remarks>
+    /// Finds the <see cref="ResourceTableCollection"/> assets with the asset database. The list is a snapshot, so call
+    /// this again after <see cref="CollectionsChanged"/> is raised.
+    /// </remarks>
+    /// <returns>A read-only list of the project's table collections. The list is empty when there are none.</returns>
+    /// <example>
+    /// Logs the name and table count of every collection.
+    /// <code source="../Tests/UTFTests/Editor/Localization.Samples/GetCollectionsExample.cs"/>
+    /// </example>
+    /// <seealso cref="GetCollection"/>
+    /// <seealso cref="ResourceTableCollection"/>
+    public static IReadOnlyList<ResourceTableCollection> GetCollections()
+    {
+        var result = new List<ResourceTableCollection>();
+        foreach (var collection in AssetProviderEditors.FindAllCollections())
+        {
+            if (collection != null)
+                result.Add(collection);
+        }
+        return result.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Gets the table collection that a table reference points to.
+    /// </summary>
+    /// <remarks>
+    /// A reference made from a name matches <see cref="ResourceTableCollection.TableCollectionName"/>. A reference made
+    /// from a GUID matches <see cref="SharedTableData.TableCollectionNameGuid"/> of the collection's shared data.
+    /// </remarks>
+    /// <param name="tableReference">The name or GUID of the collection to find.</param>
+    /// <returns>
+    /// The matching collection, or <see langword="null"/> when the reference is empty or no collection matches.
+    /// </returns>
+    /// <example>
+    /// Finds a collection by name and reads its French table.
+    /// <code source="../Tests/UTFTests/Editor/Localization.Samples/GetCollectionExample.cs"/>
+    /// </example>
+    /// <seealso cref="GetCollections"/>
+    /// <seealso cref="TableReference"/>
+    public static ResourceTableCollection GetCollection(TableReference tableReference)
+    {
+        if (tableReference.IsEmpty)
+            return null;
+
+        var byGuid = tableReference.ReferenceType == TableReference.Type.Guid;
+        foreach (var collection in AssetProviderEditors.FindAllCollections())
+        {
+            if (collection == null)
+                continue;
+
+            var matches = byGuid
+                ? collection.SharedData != null
+                    && collection.SharedData.TableCollectionNameGuid == tableReference.TableCollectionNameGuid
+                : collection.TableCollectionName == tableReference.TableCollectionName;
+            if (matches)
+                return collection;
+        }
+        return null;
+    }
 
     [InitializeOnLoadMethod]
     static void Initialize()
@@ -179,9 +271,17 @@ public static partial class LocalizationEditorSettings
     /// </summary>
     /// <remarks>
     /// The value is persisted as an <see cref="EditorBuildSettings"/> config object and included in player builds.
-    /// Setting it to <see langword="null"/> removes the config object.
+    /// Setting it to <see langword="null"/> removes the config object. The settings must be saved as an asset first,
+    /// for example with <see cref="AssetDatabase.CreateAsset"/>. Getting the value returns <see langword="null"/> when
+    /// the project has no active settings.
     /// </remarks>
-    internal static LocalizationSettings ActiveSettings
+    /// <example>
+    /// Creates a settings asset with two locales and makes it the active settings.
+    /// <code source="../Tests/UTFTests/Editor/Localization.Samples/ActiveSettingsExample.cs"/>
+    /// </example>
+    /// <seealso cref="CreateCollection"/>
+    /// <seealso cref="LocalizationSettings"/>
+    public static LocalizationSettings ActiveSettings
     {
         get
         {
@@ -196,6 +296,12 @@ public static partial class LocalizationEditorSettings
                 EditorBuildSettings.AddConfigObject(LocalizationSettings.ConfigName, value, true);
             LocalizationSettings.Instance = value;
             LanguageToolbar.Refresh();
+            if (!EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                FileTablePlaymodeGenerator.PrepareForEditMode();
+                LocalizationSettings.RefreshSubscribers(null);
+                RaiseLocalesChanged();
+            }
         }
     }
 }

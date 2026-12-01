@@ -104,7 +104,7 @@ namespace UnityEditor
 
         public static int Start(string name, string description = null, Options options = Options.None, int parentId = -1)
         {
-            // Automatically set C# progress as managed so they get canceled when a domain reload occurs.
+            // Automatically set C# progress as managed so they get canceled when a code reload occurs.
             if ((options & Options.Unmanaged) == 0)
                 options |= Options.Managed;
             return Internal_Start(name, description, options, parentId);

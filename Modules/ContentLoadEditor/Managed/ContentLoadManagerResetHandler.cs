@@ -10,14 +10,14 @@ using UnityEngine.Scripting;
 namespace UnityEditor
 {
     /// <summary>
-    /// Editor-only: When native requests a reset (domain reload / build), unregisters all content directories
+    /// Editor-only: When native requests a reset (code reload / build), unregisters all content directories
     /// by querying GetContentDirectories() and calling UnregisterContentDirectory for each. Single source of truth.
     /// Called from native via [RequiredByNativeCode].
     /// </summary>
     internal static class ContentLoadManagerResetHandler
     {
         /// <summary>
-        /// Called by native code before domain reload or build to unload all managed content directory state.
+        /// Called by native code before code reload or build to unload all managed content directory state.
         /// </summary>
         [RequiredByNativeCode]
         public static void OnContentResetRequested()

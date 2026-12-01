@@ -137,7 +137,7 @@ namespace UnityEditor
             {
                 Instance = this;
 
-                // this should only be after a domain reload so we shouldnt need to worry about cleaning up any existing state
+                // this should only be after a code reload so we shouldnt need to worry about cleaning up any existing state
                 if (m_SerializedSelection != null)
                 {
                     m_SelectionSet = HashSetPool<EntityId>.Get();

@@ -23,12 +23,12 @@ namespace Unity.Animations
     /// </summary>
     /// <remarks>
     /// A weight mask sampler resolves a <see cref="WeightMask"/> for a <see cref="RigDefinition"/>. It holds one weight
-    /// for each channel of the rig. Call <see cref="AnimationStreamMask.CreateReadOnly(BlobAssetReference{RigDefinition}, in WeightMaskSampler)"/>
+    /// for each channel of the rig. Call <see cref="AnimationStreamMask.CreateReadOnly(ref RigDefinition, WeightMaskSampler)"/>
     /// to get an <see cref="AnimationStreamMask"/> that reads these weights, for example to blend only the upper body
     /// of a character.
     ///
-    /// Call <see cref="AvatarMaskExtensions.ToWeightMaskSampler(AvatarMask, BlobAssetReference{RigDefinition}, Allocator)"/>
-    /// or <see cref="WeightMaskExtensions.ToWeightMaskSampler(BlobAssetReference{WeightMask}, BlobAssetReference{RigDefinition}, Allocator)"/>
+    /// Call <see cref="AvatarMaskExtensions.ToWeightMaskSampler(AvatarMask, ref RigDefinition, Allocator)"/>
+    /// or <see cref="WeightMaskExtensions.ToWeightMaskSampler(ref WeightMask, ref RigDefinition, Allocator)"/>
     /// to create a sampler for a rig. Call <see cref="Dispose"/> when you finish with it.
     ///
     /// Keep these rules in mind:
@@ -39,9 +39,14 @@ namespace Unity.Animations
     ///  each clone too.
     ///- Don't store a sampler in a component or a buffer element. The job system refuses to schedule a job that
     ///  accesses a component that holds a native container.
+    ///
+    /// The following example is a `MonoBehaviour` that resolves a weight mask for the rig of a character once, and uses
+    /// it each frame to add an additive clip on the upper body. The last code block is the Burst-compiled function that
+    /// writes the pose to the transforms. The function isn't part of the API, so copy it into your project.
     /// </remarks>
     /// <example nocheck="true">
-    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/BodyMaskExample.cs#MaskUpperOrLowerBody}]]></code>
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditiveLayerExample.cs#LayerAdditiveClip}]]></code>
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
     /// </example>
     /// <seealso cref="AvatarMaskExtensions"/>
     /// <seealso cref="WeightMaskExtensions"/>
@@ -143,9 +148,9 @@ namespace Unity.Animations
 
         // Call after ValidateCanRead
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
-        internal readonly void ValidateRig(BlobAssetReference<RigDefinition> rig)
+        internal readonly void ValidateRig(ref RigDefinition rig)
         {
-            if (m_Data->Instance.Value.RigId != (ulong)rig.GetUnsafePtr())
+            if (m_Data->Instance.Value.RigId != (ulong)BlobReferenceUtility.AddressOf(ref rig))
                 throw new InvalidOperationException("The WeightMaskSampler was created for another RigDefinition.");
         }
     }
@@ -169,17 +174,17 @@ namespace Unity.Animations
         /// <param name="allocator">The allocator to use for the memory of the sampler. Use a valid allocator.
         /// <see cref="Allocator.Invalid"/> and <see cref="Allocator.None"/> aren't allowed.</param>
         /// <returns>The new sampler. <see cref="WeightMaskSampler.IsCreated"/> is `false` if
-        /// <paramref name="weightMask"/> or <paramref name="rig"/> isn't created.</returns>
+        /// <paramref name="weightMask"/> or <paramref name="rig"/> is a null reference.</returns>
         /// <exception cref="ArgumentException">Thrown if safety checks are enabled and <paramref name="allocator"/>
         /// isn't a valid allocator.</exception>
-        public static WeightMaskSampler ToWeightMaskSampler(this BlobAssetReference<WeightMask> weightMask, BlobAssetReference<RigDefinition> rig, Allocator allocator)
+        public static WeightMaskSampler ToWeightMaskSampler(this ref WeightMask weightMask, ref RigDefinition rig, Allocator allocator)
         {
             WeightMaskSampler.ValidateAllocator(allocator);
 
-            if (!weightMask.IsCreated || !rig.IsCreated)
+            if (BlobReferenceUtility.IsNull(ref weightMask) || BlobReferenceUtility.IsNull(ref rig))
                 return default;
 
-            var instance = WeightMaskInstance.Create(rig, weightMask, allocator);
+            var instance = WeightMaskInstance.Create(ref rig, ref weightMask, allocator);
             return instance.IsCreated ? new WeightMaskSampler(instance, allocator) : default;
         }
     }

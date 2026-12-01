@@ -23,6 +23,24 @@ namespace UnityEditor
         [FreeFunction("DataComponentTestBridge::GetOrMintComponentTypeId")]
         static extern uint GetOrMintComponentTypeIdNative(IntPtr backendTypePtr);
 
+        [FreeFunction("DataComponentTestBridge::GetObjectPtrEntityId")]
+        internal static extern EntityId GetObjectPtrEntityId(UnityEngine.Object obj);
+
+        [FreeFunction("DataComponentTestBridge::GetComponentPtrEntityId")]
+        internal static extern EntityId GetComponentPtrEntityId(Component component);
+
+        [FreeFunction("DataComponentTestBridge::GetObjectRefEntityId")]
+        internal static extern EntityId GetObjectRefEntityId([NotNull] UnityEngine.Object obj);
+
+        [FreeFunction("DataComponentTestBridge::GetComponentRefEntityId")]
+        internal static extern EntityId GetComponentRefEntityId([NotNull] Component component);
+
+        [FreeFunction("DataComponentTestBridge::GetSecondObjectRefEntityId")]
+        internal static extern EntityId GetSecondObjectRefEntityId([NotNull] UnityEngine.Object first, [NotNull] UnityEngine.Object second);
+
+        [FreeFunction("DataComponentTestBridge::GetObjectEntityId")]
+        internal static extern EntityId GetObjectEntityId(UnityEngine.Object obj);
+
         [FreeFunction("DataComponentTestBridge::RemoveComponent")]
         internal static extern bool RemoveComponent(EntityId componentEntityId);
 
@@ -40,6 +58,9 @@ namespace UnityEditor
 
         [FreeFunction("DataComponentTestBridge::HasComponent")]
         internal static extern bool HasComponent(EntityId componentEntityId);
+
+        [FreeFunction("DataComponentTestBridge::AddEntryWithoutComponent")]
+        internal static extern void AddEntryWithoutComponent(EntityId componentEntityId);
 
         [FreeFunction("DataComponentTestBridge::GameObjectListsComponent")]
         internal static extern bool GameObjectListsComponent(EntityId componentEntityId);
@@ -85,6 +106,12 @@ namespace UnityEditor
 
         [FreeFunction("DataComponentTestBridge::SetHideFlags")]
         internal static extern void SetHideFlags(EntityId componentEntityId, uint flags);
+
+        [FreeFunction("DataComponentTestBridge::IsComponentEnabled")]
+        internal static extern bool IsComponentEnabled(EntityId componentEntityId);
+
+        [FreeFunction("DataComponentTestBridge::SetComponentEnabled")]
+        internal static extern void SetComponentEnabled(EntityId componentEntityId, bool enabled);
 
         [FreeFunction("DataComponentTestBridge::GetFileIDHint")]
         internal static extern long GetFileIDHint(EntityId componentEntityId);

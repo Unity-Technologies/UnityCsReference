@@ -73,6 +73,17 @@ namespace Unity.Entities
         /// <summary>
         /// When a TransformLookup is cached by a system across multiple system updates, calling this function
         /// inside the system's OnUpdate() method performs the minimal incremental updates necessary to make the
+        /// type handle safe to use.
+        /// </summary>
+        /// <param name="system">The system on which this type handle is cached.</param>
+        public void Update(SystemBase system)
+        {
+            Update(ref *system.m_StatePtr);
+        }
+
+        /// <summary>
+        /// When a TransformLookup is cached by a system across multiple system updates, calling this function
+        /// inside the system's OnUpdate() method performs the minimal incremental updates necessary to make the
         /// lookup safe to use.
         /// </summary>
         /// <param name="systemState">The <see cref="SystemState"/> of the system on which this lookup is

@@ -7,7 +7,7 @@ using JetBrains.Annotations;
 namespace Unity.Multiplayer.PlayMode.Editor
 {
     // This should eventually consolidate into VirtualProjectStatePerRun since
-    // ProcessId is just another int that is persisted through domain reloads
+    // ProcessId is just another int that is persisted through code reloads
     class ProcessId
     {
         public ProcessId()

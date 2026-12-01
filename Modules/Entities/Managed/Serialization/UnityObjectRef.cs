@@ -42,11 +42,6 @@ namespace Unity.Entities
             EntityIds.Dispose();
         }
 
-        public object[] ToObjectArray()
-        {
-            return CoreModuleLightShim.Hooks.EntityIdsToObjects(IsCreated ? EntityIds.AsArray() : default);
-        }
-
         public int Add(EntityId entityId)
         {
             var index = -1;
@@ -175,10 +170,11 @@ namespace Unity.Entities
         [AutoStaticsCleanupOnCodeReload]
         private static List<AdditionalRootsHandlerDelegate> s_AdditionalRootsHandlerDelegates = new List<AdditionalRootsHandlerDelegate>();
 
-        // The asset garbage collector calls this through CoreModule to keep the objects that entities reference alive.
+        // The state handed to the handlers is the UnsafeList<EntityId> that CoreModule marks as asset garbage collection roots
         [VisibleToOtherModules("UnityEngine.CoreModule")]
-        internal static unsafe void MarkAssetGarbageCollectionRoots(IntPtr state)
+        internal static unsafe void CollectAssetGarbageCollectionRoots(UnsafeList<EntityId>* roots)
         {
+            var state = (IntPtr)roots;
             foreach (var additionalRootsHandlerDelegate in s_AdditionalRootsHandlerDelegates)
             {
                 additionalRootsHandlerDelegate(state);
@@ -205,16 +201,13 @@ namespace Unity.Entities
                 }
             }
 
-            if (entityIdRefs.Count == 0)
-                return;
-
-            using var entityIds = entityIdRefs.ToNativeArray(Allocator.Temp);
-            CoreModuleLightShim.Hooks.MarkEntityIdsAsRoot((IntPtr)entityIds.GetUnsafePtr(), entityIds.Length, state);
+            foreach (var entityId in entityIdRefs)
+                roots->Add(entityId);
         }
 
-        public static void MarkInstanceIDsAsRootForEntitiesAssetGC(IntPtr instanceIDs, int count, IntPtr state)
+        public static unsafe void MarkInstanceIDsAsRootForEntitiesAssetGC(IntPtr instanceIDs, int count, IntPtr state)
         {
-            CoreModuleLightShim.Hooks.MarkEntityIdsAsRoot(instanceIDs, count, state);
+            ((UnsafeList<EntityId>*)state)->AddRange((void*)instanceIDs, count);
         }
 
         public static void RegisterAdditionalRootsHandlerForEntitiesAssetGC(AdditionalRootsHandlerDelegate additionalRootsHandlerDelegate)
@@ -225,7 +218,7 @@ namespace Unity.Entities
 
         internal static unsafe void MarkEntityIdsAsRoot(NativeArray<EntityId> unityObjects, IntPtr state)
         {
-            CoreModuleLightShim.Hooks.MarkEntityIdsAsRoot((IntPtr)unityObjects.GetUnsafePtr(), unityObjects.Length, state);
+            MarkInstanceIDsAsRootForEntitiesAssetGC((IntPtr)unityObjects.GetUnsafePtr(), unityObjects.Length, state);
         }
     }
 

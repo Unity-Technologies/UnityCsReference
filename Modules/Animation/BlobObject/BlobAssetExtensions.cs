@@ -7,6 +7,7 @@ using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using Unity.Jobs.LowLevel.Unsafe;
 using Unity.Mathematics;
+using UnityEngine;
 using UnityEngine.Bindings;
 
 namespace Unity.Animations
@@ -18,6 +19,13 @@ namespace Unity.Animations
         public static unsafe ulong GetDataHash<T>(this BlobAssetReference<T> blobAssetReference) where T : unmanaged
         {
             return blobAssetReference.IsCreated ? blobAssetReference.m_data.Header->Hash : 0;
+        }
+
+        // Hash of the BlobAssetHeader that precedes the root of the blob
+        public static unsafe ulong GetDataHash<T>(this BlobObjectReference<T> reference) where T : unmanaged
+        {
+            var root = (BlobAssetHeader*)reference.GetUnsafeRootPtr();
+            return root != null ? (root - 1)->Hash : 0;
         }
 
         public static unsafe Allocator GetAllocator<T>(this BlobAssetReference<T> blobAssetReference) where T : unmanaged
@@ -64,18 +72,6 @@ namespace Unity.Animations
         public static unsafe int GetLength<T>(this BlobAssetReference<T> source) where T : unmanaged
         {
             return source.m_data.Header->Length;
-        }
-
-        // Borrowed view of the blob whose root is at root: it doesn't own the data and must not be disposed
-        public static unsafe BlobAssetReference<T> CreateBorrowedBlobAssetReference<T>(void* root) where T : unmanaged
-        {
-            if (root == null)
-                return default;
-
-            return BlobAssetReference<T>.Create(new BlobAssetReferenceData()
-            {
-                m_Ptr = (byte*)root
-            });
         }
     }
 }

@@ -19,7 +19,7 @@ namespace UnityEditor
         // Selection state
         public List<EntityId> m_SelectedInstanceIDs = new List<EntityId>();
         public EntityId m_LastClickedEntityId;     // Used for navigation
-        public bool m_HadKeyboardFocusLastEvent; // Needs to survive domain reloads to prevent setting selection on got keyboard focus
+        public bool m_HadKeyboardFocusLastEvent; // Needs to survive code reloads to prevent setting selection on got keyboard focus
 
         // Expanded instanceIDs
         public List<EntityId> m_ExpandedInstanceIDs = new List<EntityId>();

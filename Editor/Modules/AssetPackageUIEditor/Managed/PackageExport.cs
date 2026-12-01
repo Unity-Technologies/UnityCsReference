@@ -35,6 +35,7 @@ namespace UnityEditor
                 Register(new EditorUtilityAdapter(), typeof(IEditorUtilityAdapter));
                 Register(new EditorWindowAdapter(), typeof(IEditorWindowAdapter));
                 Register(new PackageManagerAdapter(), typeof(IPackageManagerAdapter));
+                Register(new SelectionAdapter(), typeof(ISelectionAdapter));
             }
 
             public T Register<T>(T service, Type type) where T : class
@@ -68,6 +69,7 @@ namespace UnityEditor
         [NonSerialized] private readonly IEditorUtilityAdapter m_EditorUtilityAdapter;
         [NonSerialized] private readonly IPackageManagerAdapter m_PackageManagerAdapter;
         [NonSerialized] private readonly IUnityConnectAdapter m_UnityConnectAdapter;
+        [NonSerialized] private readonly ISelectionAdapter m_SelectionAdapter;
 
         [NoAutoStaticsCleanup]
         public static readonly DependencyContainer dependencyContainer = new();
@@ -78,6 +80,7 @@ namespace UnityEditor
 
         // The internal modifier is used (instead of private) to give our test project access to these properties/methods
         internal bool isParsingOrganizationInfos => m_IsParsingOrganizationInfos;
+        internal string[] projectBrowserSelection => m_ProjectBrowserSelection;
         private bool isTrustDisabled => m_PackageManagerAdapter.IsTrustDisabled;
         private bool isSigningSkipped => isTrustDisabled || (!m_IsParsingOrganizationInfos && m_OrganizationInfos.Length == 0);
 
@@ -110,6 +113,7 @@ namespace UnityEditor
             m_EditorUtilityAdapter = dependencyContainer.Resolve<IEditorUtilityAdapter>();
             m_PackageManagerAdapter = dependencyContainer.Resolve<IPackageManagerAdapter>();
             m_UnityConnectAdapter = dependencyContainer.Resolve<IUnityConnectAdapter>();
+            m_SelectionAdapter = dependencyContainer.Resolve<ISelectionAdapter>();
         }
 
         // The internal modifier is used (instead of private) to give our test project access to these properties/methods
@@ -135,7 +139,8 @@ namespace UnityEditor
         {
             var packageExportWindow = dependencyContainer.Resolve<IEditorWindowAdapter>().GetPackageExportWindow();
             packageExportWindow.ClearOrganizationInfos();
-            packageExportWindow.RefreshAssetList();
+            packageExportWindow.GetCurrentProjectBrowserSelection();
+            packageExportWindow.InvalidateAssetList();
             packageExportWindow.ParseOrganizationInfosIfNeeded();
         }
 
@@ -165,7 +170,12 @@ namespace UnityEditor
             return assets;
         }
 
-        void RefreshAssetList()
+        void GetCurrentProjectBrowserSelection()
+        {
+            m_ProjectBrowserSelection = m_SelectionAdapter.assetGUIDsDeepSelection;
+        }
+
+        void InvalidateAssetList()
         {
             m_ExportPackageItems = null;
         }
@@ -409,7 +419,7 @@ namespace UnityEditor
 
             if (EditorGUI.EndChangeCheck())
             {
-                RefreshAssetList();
+                InvalidateAssetList();
             }
 
             GUILayout.FlexibleSpace();
@@ -521,11 +531,11 @@ namespace UnityEditor
             }
         }
 
-        private void BuildAssetList()
+        // The internal modifier is used (instead of private) to give our test project access to these properties/methods
+        internal void BuildAssetList()
         {
             UnscheduleBuildAssetList();
 
-            m_ProjectBrowserSelection ??= Selection.assetGUIDsDeepSelection;
 #pragma warning disable UAC2001 // Avoid Linq
             m_ExportPackageItems = GetAssetItemsForExport(m_ProjectBrowserSelection, m_IncludeDependencies, m_IncludeScripts).ToArray();
 #pragma warning restore UAC2001

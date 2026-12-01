@@ -27,7 +27,7 @@ namespace UnityEditor.AI
         [AutoStaticsCleanupOnCodeReload] // holds user-registered event handlers for area settings navigation
         internal static event Action areaSettingsClicked;
 
-        // If OpenAgentSettings() prompted the user to install the package, the install triggers a domain reload;
+        // If OpenAgentSettings() prompted the user to install the package, the install triggers a code reload;
         // a SessionState flag tells us to reopen the settings once the editor is ready again.
         [OnCodeLoaded]
         static void HandlePostInstallOpenAgentSettings()

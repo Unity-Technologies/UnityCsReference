@@ -30,6 +30,7 @@ namespace UnityEngine.UIElements
     }
 
     // How the two sizing values below combine. Kept in sync with native GridTypes.h.
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal enum GridTrackKind
     {
         Track = 0,       // a single sizing function (min == max)
@@ -52,12 +53,13 @@ namespace UnityEngine.UIElements
     [Serializable, StructLayout(LayoutKind.Sequential)]
     public partial struct GridTrackSize : IEquatable<GridTrackSize>
     {
-        [SerializeField] internal GridTrackKind m_Kind;
+        [SerializeField, VisibleToOtherModules("UnityEngine.UIElementsControlsModule")] internal GridTrackKind m_Kind;
         [SerializeField] float m_MinValue;
         [SerializeField] GridTrackSizeUnit m_MinUnit;
         [SerializeField] float m_MaxValue;
         [SerializeField] GridTrackSizeUnit m_MaxUnit;
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal GridTrackSize(GridTrackKind kind, float minValue, GridTrackSizeUnit minUnit, float maxValue, GridTrackSizeUnit maxUnit)
         {
             m_Kind = kind;
@@ -122,7 +124,7 @@ namespace UnityEngine.UIElements
         // Text round-trip for the authoring inspectors (UI Builder + Integrated Authoring). Parses a
         // space-separated track list: auto / min-content / max-content, <n>fr / <n>% / <n>px / <n>,
         // minmax(a, b), fit-content(len), repeat(<int> | auto-fill | auto-fit, tracks).
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static List<GridTrackSize> ParseList(string text)
         {
             var result = new List<GridTrackSize>();
@@ -175,7 +177,7 @@ namespace UnityEngine.UIElements
             return list.Count > 0 ? list[0] : Auto();
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static string FormatList(IEnumerable<GridTrackSize> tracks)
         {
             if (tracks == null) return string.Empty;

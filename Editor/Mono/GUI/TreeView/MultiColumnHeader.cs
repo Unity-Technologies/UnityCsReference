@@ -243,7 +243,7 @@ namespace UnityEditor.IMGUI.Controls
                 float widthOfAllColumns = state.widthOfAllVisibleColumns;
                 float backgroundWidth = (localRect.width > widthOfAllColumns ? localRect.width : widthOfAllColumns) + GUI.skin.verticalScrollbar.fixedWidth;
                 Rect backgroundRect = new Rect(0, 0, backgroundWidth, localRect.height);
-                GUI.Label(backgroundRect, GUIContent.none, DefaultStyles.background);
+                DrawBackground(backgroundRect);
 
                 // Update column rects (cached for clients to have fast access to column rects by using GetCellRect)
                 UpdateColumnHeaderRects(localRect);
@@ -297,6 +297,11 @@ namespace UnityEditor.IMGUI.Controls
                 }
             }
             GUIClip.Pop();
+        }
+
+        internal virtual void DrawBackground(Rect backgroundRect)
+        {
+            GUI.Label(backgroundRect, GUIContent.none, DefaultStyles.background);
         }
 
         internal virtual void DrawColumnResizing(Rect headerRect, MultiColumnHeaderState.Column column)

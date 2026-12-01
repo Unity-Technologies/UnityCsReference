@@ -650,7 +650,7 @@ internal partial class DictionaryDrawer
 
         // The instance and its captured properties can outlive the inspector that produced
         // them when a delayCall is in flight (e.g. user closes the inspector window or
-        // triggers a domain reload between request and run). Detect those cases up front
+        // triggers a code reload between request and run). Detect those cases up front
         // so the deferred Perform* methods can assume valid inputs.
         bool IsAlive()
         {

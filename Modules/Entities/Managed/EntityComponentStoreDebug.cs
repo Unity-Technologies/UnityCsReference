@@ -537,8 +537,7 @@ namespace Unity.Entities
                 var nextArchetype = GetArchetype(batches[i].Chunk);
                 if (nextArchetype != archetype)
                 {
-                    if (archetype != null)
-                        AssertCanAddComponent(nextArchetype, componentType);
+                    AssertCanAddComponent(nextArchetype, componentType);
                     archetype = nextArchetype;
                 }
             }

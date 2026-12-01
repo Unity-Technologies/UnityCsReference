@@ -620,7 +620,7 @@ namespace UnityEngine.UIElements
             {
                 if ((callback.callbackOptions & CallbackOptionsInternal.Once) != 0)
                 {
-                    Debug.LogWarning("Callback group can't contain callbacks with CallbackOptions.Once.");
+                    throw new ArgumentException("Callback group can't contain callbacks with CallbackOptions.Once.", nameof(callbacks));
                 }
 
                 if ((callback.callbackOptions & CallbackOptionsInternal.TrickleDown) != 0)

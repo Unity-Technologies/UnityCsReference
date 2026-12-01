@@ -24,7 +24,7 @@ static class SmartStringsEditorSettings
         EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
     }
 
-    // With Domain Reload disabled, statics persist across play-mode transitions; reset them to match a reload.
+    // With Code Reload disabled, statics persist across play-mode transitions; reset them to match a reload.
     static void OnPlayModeStateChanged(PlayModeStateChange state)
     {
         if (state is PlayModeStateChange.ExitingEditMode or PlayModeStateChange.EnteredEditMode)

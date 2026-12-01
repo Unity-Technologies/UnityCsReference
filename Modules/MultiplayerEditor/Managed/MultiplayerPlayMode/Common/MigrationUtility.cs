@@ -39,7 +39,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
 
         // Watches for the MPPM package being installed/removed so the feature can be enabled
         // or disabled without an editor restart. The package contains no scripts, so installing
-        // it triggers no recompilation or domain reload on its own.
+        // it triggers no recompilation or code reload on its own.
         // registeredPackages is cleared on code reload, so this has to re-subscribe on every load: a static
         // constructor runs once per domain, which would leave the package watch dead after the first reload
         // and the feature unable to enable/disable itself without an editor restart.
@@ -86,7 +86,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
         static void OnRegisteredPackages(PackageRegistrationEventArgs args)
         {
             // The MPPM package contains no scripts, so installing/removing it triggers no
-            // recompilation or domain reload on its own. Bust the cache and re-read: if the
+            // recompilation or code reload on its own. Bust the cache and re-read: if the
             // enabled state changed, force a reload so every gated [InitializeOnLoad(Method)]
             // re-runs against the updated package set.
             var previousValue = ShouldEnableMultiplayerPlayMode();

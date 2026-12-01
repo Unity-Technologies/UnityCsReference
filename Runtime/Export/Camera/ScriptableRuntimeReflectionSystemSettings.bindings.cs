@@ -22,7 +22,7 @@ namespace UnityEngine.Experimental.Rendering
                     Debug.LogError("'null' cannot be assigned to ScriptableRuntimeReflectionSystemSettings.system");
                     return;
                 }
-                // We always allow the BuiltinRuntimeReflectionSystem, it is set by Unity on domain reload
+                // We always allow the BuiltinRuntimeReflectionSystem, it is set by Unity on code reload
                 // However, we issue a warning when multiple different IScriptableRuntimeReflectionSystem have been assigned.
                 else if (!(system is BuiltinRuntimeReflectionSystem)
                          && !(value is BuiltinRuntimeReflectionSystem)

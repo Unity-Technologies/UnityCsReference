@@ -440,7 +440,7 @@ namespace UnityEditor
             using (var vertical = new EditorGUILayout.VerticalScope())
             using (new EditorGUI.PropertyScope(vertical.rect, GUIContent.none, m_SplashScreenLogos))
             {
-                m_LogoList.DoLayoutList();
+                PlayerSettingsEditor.DoLayoutListIndented(m_LogoList);
             }
 
 

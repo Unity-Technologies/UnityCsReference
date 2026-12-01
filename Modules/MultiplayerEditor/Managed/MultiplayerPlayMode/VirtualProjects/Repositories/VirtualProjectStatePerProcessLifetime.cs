@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Unity.Multiplayer.PlayMode.Editor
 {
-    // State we keep on the main editor that is capable of surviving a domain reload
+    // State we keep on the main editor that is capable of surviving a code reload
     [Serializable]
     class VirtualProjectStatePerProcessLifetime
     {

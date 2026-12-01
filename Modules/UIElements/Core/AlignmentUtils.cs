@@ -2,6 +2,7 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using UnityEngine.Bindings;
 namespace UnityEngine.UIElements
 {
     /// <summary>
@@ -10,6 +11,7 @@ namespace UnityEngine.UIElements
     public static class AlignmentUtils
     {
         // round(-0.52 to 0.48) returns 0 => round(0.5 +/- eps) returns 1
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static float RoundToPixelGrid(float v, float pixelsPerPoint, float offset = 0.02f)
         {
             return Mathf.Floor(v * pixelsPerPoint + 0.5f + offset) / pixelsPerPoint;

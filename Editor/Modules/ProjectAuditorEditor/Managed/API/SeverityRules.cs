@@ -92,7 +92,7 @@ namespace Unity.ProjectAuditor.Editor
         {
             var id = issue.Id;
 
-            // FIXME: GetContext will return empty string on code issues after domain reload
+            // FIXME: GetContext will return empty string on code issues after code reload
             var context = issue.GetContext();
             var rule = GetRule(id, context);
 

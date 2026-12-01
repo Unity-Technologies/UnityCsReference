@@ -65,6 +65,8 @@ namespace UnityEditorInternal
 
         internal static extern bool PasteComponentAsNew_Internal(EntityId[] componentEntityIds, bool validateOnly);
 
+        internal static extern bool HasComponentInPasteboard();
+
         internal static extern bool CollectConnectedComponents([NotNull] GameObject targetGameObject, Component[] components, bool copy, [NotNull][Out] List<Component> outCollectedComponents, out string outErrorMessage);
 
         internal static bool MoveComponentToGameObject(Component component, GameObject targetGameObject)

@@ -77,6 +77,9 @@ namespace UnityEngine
                 m_TextWithWhitespace = value + k_ZeroWidthSpace;
         }
 
+        // Unlike textWithWhitespace, falls back to text when no whitespace variant was set.
+        internal string measuredText => string.IsNullOrEmpty(m_TextWithWhitespace) ? m_Text : m_TextWithWhitespace;
+
         internal void SetTextWithoutNotify(string value)
         {
             m_Text = value;

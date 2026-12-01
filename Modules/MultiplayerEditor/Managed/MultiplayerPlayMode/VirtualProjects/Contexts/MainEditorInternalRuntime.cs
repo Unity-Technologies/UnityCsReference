@@ -39,7 +39,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
                     return;
                 }
 
-                // We have to check if the domain reloads because sometimes rider will cause the number of assets changed to be 0 during code changes
+                // We have to check if the code reloads because sometimes rider will cause the number of assets changed to be 0 during code changes
                 // This is a result of MTTB-331 and MTTB-390
                 if (numAssetsChanged == 0 && !didDomainReload)
                 {

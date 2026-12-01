@@ -23,8 +23,6 @@ namespace UnityEngine
         internal static Func<Object> GetEditorTextSettings;
         [AutoStaticsCleanupOnCodeReload]
         internal static Func<int, FontAsset, bool, FontAsset> GetBlurryFontAssetMapping;
-        [AutoStaticsCleanupOnCodeReload]
-        internal static Func<TextGeneratorType> GetEditorTextGeneratorType;
 
         [AutoStaticsCleanupOnCodeReload]
         private static TextSettings s_EditorTextSettings;
@@ -118,11 +116,10 @@ namespace UnityEngine
         /// </summary>
         internal static bool IsTextSystemReady()
         {
-            if (GetEditorTextSettings == null || GetEditorTextGeneratorType == null)
+            if (GetEditorTextSettings == null)
                 return false;
 
-            if (GUIStyle.useAdvancedText == true ||
-                (GUIStyle.useAdvancedText == null && GetEditorTextGeneratorType() == TextGeneratorType.Advanced))
+            if (IsAdvancedTextEnabled())
             {
                 if (TextLib.GetICUAssetEditorDelegate == null)
                     return false;
@@ -457,7 +454,7 @@ namespace UnityEngine
 
         internal static bool IsAdvancedTextEnabled()
         {
-            return GUIStyle.useAdvancedText ?? GetEditorTextGeneratorType() == TextGeneratorType.Advanced;
+            return GUIStyle.useAdvancedText ?? true;
         }
 
         public bool HasClickedOnLink(Vector2 mousePosition, out string linkData)

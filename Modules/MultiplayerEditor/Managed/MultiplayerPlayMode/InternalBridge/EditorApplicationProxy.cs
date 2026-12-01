@@ -20,7 +20,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
             var addMethod = eventInfo?.GetAddMethod(true);
             addMethod?.Invoke(null, new object[] { (Action<object>)HandleUpdateMainWindowTitle });
             return;
-            // NOTE: happens only once per session (not domain reload)
+            // NOTE: happens only once per session (not code reload)
             void HandleUpdateMainWindowTitle(object o)
             {
                 var applicationTitleDescriptorProxy = new ApplicationTitleDescriptorProxy(o);

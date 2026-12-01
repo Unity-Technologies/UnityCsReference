@@ -11,18 +11,11 @@ namespace Unity.ProjectAuditor.Editor.Core
 {
     internal abstract class Exporter : IDisposable
     {
-        readonly Report m_Report;
-
         protected StreamWriter m_StreamWriter;
-
-        protected Exporter(Report report)
-        {
-            m_Report = report;
-        }
 
         public void Export(string path, IssueCategory category, IEnumerable<ReportItem> issues, Func<ReportItem, bool> predicate = null)
         {
-            var layout = m_Report.GetLayout(category);
+            var layout = IssueLayout.GetLayout(category);
             if (layout == null)
             {
                 Debug.LogWarning($"Could not find issue layout for category {category}");

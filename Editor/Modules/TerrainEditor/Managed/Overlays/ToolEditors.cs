@@ -25,8 +25,8 @@ namespace UnityEditor.TerrainTools
         private IMGUIContainer m_ImgContainer;
         [AutoStaticsCleanupOnCodeReload] // caches Type->MethodInfo reflection per tool type; drop on reload so it rebuilds against current types
         static Dictionary<Type, (MethodInfo, bool)> m_ToolTypeToGUIFunc = new (); // true for non-obsolete, false for obsolete
-        [AutoStaticsCleanupOnCodeReload] // domain-reload detection flag: reset to null on reload so package-installed state is recomputed
-        private static bool? m_IsTerrainToolsInstalled; // this value gets cleared on domain reload
+        [AutoStaticsCleanupOnCodeReload] // code-reload detection flag: reset to null on reload so package-installed state is recomputed
+        private static bool? m_IsTerrainToolsInstalled; // this value gets cleared on code reload
 
         private static bool IsTerrainToolsPackageInstalled()
         {

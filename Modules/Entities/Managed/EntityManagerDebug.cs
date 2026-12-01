@@ -411,7 +411,7 @@ namespace Unity.Entities
                         if (componentType.IsBuffer || componentType.IsZeroSized || TypeManager.GetTypeInfo(componentType.TypeIndex).Category == TypeManager.TypeCategory.EntityData)
                             continue;
                         var comp = GetComponentBoxed(entity, componentType);
-                        if (CoreModuleLightShim.Hooks.UnityObjectType.IsInstanceOfType(comp))
+                        if (TypeManager.UnityEngineObjectType.IsInstanceOfType(comp))
                             continue;
                         str.AppendLine();
                         str.AppendLine(componentType.ToString());

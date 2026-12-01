@@ -120,8 +120,11 @@ namespace UnityEngine
             get
             {
                 if (textHandle.IsPlaceholder) return 0;
+                // Only the permanent cache holds the editing state; it is released on blur
                 if (useAdvancedText)
-                    return TextSelectionService.GetCursorIndex(tgi);
+                    return textHandle.IsCachedPermanentATG
+                        ? TextSelectionService.GetCursorIndex(tgi)
+                        : Mathf.Max(0, m_CursorIndex);
                 return ClampTextIndex(m_CursorIndex);
             }
             set
@@ -189,7 +192,9 @@ namespace UnityEngine
             {
                 if (textHandle.IsPlaceholder) return 0;
                 if (useAdvancedText)
-                    return TextSelectionService.GetSelectIndex(tgi);
+                    return textHandle.IsCachedPermanentATG
+                        ? TextSelectionService.GetSelectIndex(tgi)
+                        : Mathf.Max(0, m_SelectIndex);
                 return ClampTextIndex(m_SelectIndex);
             }
             set
@@ -405,6 +410,15 @@ namespace UnityEngine
                 OnRevealCursorChange?.Invoke();
                 m_RevealCursor = revealCursor;
             }
+        }
+
+        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+        internal void SyncStateFromNative()
+        {
+            if (!useAdvancedText || !textHandle.IsCachedPermanentATG)
+                return;
+            m_CursorIndex = TextSelectionService.GetCursorIndex(tgi);
+            m_SelectIndex = TextSelectionService.GetSelectIndex(tgi);
         }
 
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]

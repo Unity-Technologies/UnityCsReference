@@ -7,14 +7,14 @@ using UnityEditor;
 using UnityEditor.Scripting.LifecycleManagement;
 using UnityEngine;
 
-// This class is responsible for Entering EditModeScope after a domain reload
+// This class is responsible for Entering EditModeScope after a code reload
 // after all assets has been processed
 sealed class EditModeScopePostprocessor : AssetPostprocessor
 {
     static void OnPostprocessAllAssets(string[] importedAssets, string[] deletedAssets, string[] movedAssets, string[] movedFromAssetPaths, bool didDomainReload)
     {
         // Guard against re-entering EditModeScope when it is already active.
-        // When script compilation fails, the domain reload is skipped (assemblies are not reloaded)
+        // When script compilation fails, the code reload is skipped (assemblies are not reloaded)
         // but didDomainReload can still be true from a prior reload in the same import cycle.
         // In that case EditModeScope was never exited and must not be entered again.
         if (didDomainReload && !EditorApplication.isPlayingOrWillChangePlaymode

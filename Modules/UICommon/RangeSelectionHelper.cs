@@ -8,10 +8,10 @@ namespace UnityEngine
 {
     // Shared shift-click/range selection arithmetic, used by InternalEditorUtility.HandleMultiSelection
     // and the UI Toolkit collection views so both resolve ranges with the same semantics.
-    [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+    [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.UIElementsControlsModule")]
     internal static class RangeSelectionHelper
     {
-        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+        [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.UIElementsControlsModule")]
         internal readonly struct Result
         {
             [VisibleToOtherModules("UnityEngine.UIElementsModule")]
@@ -37,7 +37,7 @@ namespace UnityEngine
         // are the current selection's min/max indices; when addToExisting is false the range replaces
         // the selection, otherwise it is added to it. forceBoundsFallback reproduces arrow-key
         // navigation, which always ranges over the selection bounds and never adds.
-        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+        [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.UIElementsControlsModule")]
         internal static Result ComputeRangeSelection(int clickedIndex, int anchorIndex, int firstIndex,
             int lastIndex, int selectedCount, bool clickedIndexIsSelected, bool forceBoundsFallback = false)
         {

@@ -19,6 +19,9 @@ namespace UnityEngine.UIElements
         public bool createTargetWriter { get; set; }
         public CachedTargetWriter<TSrcValue> targetWriter { get; set; }
 
+        // The name the binding uses for the property, which can be the USS name of a style property.
+        public string targetWriterName { get; set; }
+
         public override void Reset()
         {
             base.Reset();
@@ -26,12 +29,13 @@ namespace UnityEngine.UIElements
             group = default;
             createTargetWriter = false;
             targetWriter = null;
+            targetWriterName = null;
         }
 
         protected override void VisitPath<TContainer, TValue>(Property<TContainer, TValue> property, ref TContainer container, ref TValue value)
         {
             if (createTargetWriter)
-                targetWriter = CachedTargetWriter<TSrcValue>.GetOrCreate(property);
+                targetWriter = CachedTargetWriter<TSrcValue>.GetOrCreate(property, targetWriterName);
 
             if (property.IsReadOnly)
             {
@@ -54,9 +58,46 @@ namespace UnityEngine.UIElements
         }
     }
 
-    // Sets a property of a container without visiting it, for paths made of a single property name. Writers are
-    // created by the regular visitation and are shared between all the writes of the same value type to the same
-    // property of the same container type.
+    internal static class CachedTargetWriterPath
+    {
+        const string k_InlineStyleName = "style";
+
+        public static bool TryGetPropertyName(in PropertyPath path, out string propertyName)
+        {
+            if (path.Length == 1 && path[0] is { IsName: true } part)
+            {
+                propertyName = part.Name;
+                return true;
+            }
+
+            if (path.Length == 2 && path[0] is { IsName: true, Name: k_InlineStyleName } && path[1] is { IsName: true } stylePart)
+            {
+                propertyName = stylePart.Name;
+                return true;
+            }
+
+            propertyName = null;
+            return false;
+        }
+
+        // Returns the object that holds the property targeted by the path, which is the inline style for style paths.
+        public static bool TryGetContainer(VisualElement element, in PropertyPath path, out object container, out string propertyName)
+        {
+            if (!TryGetPropertyName(path, out propertyName))
+            {
+                container = null;
+                return false;
+            }
+
+            container = path.Length == 1 ? element : element.style;
+            return true;
+        }
+    }
+
+    // Sets a property of a container without visiting it, for paths made of a single property name and for inline
+    // style paths ("style.<name>"), where the container is the inline style of the element. Writers are created by the
+    // regular visitation and are shared between all the writes of the same value type to the same property name of the
+    // same container type.
     internal abstract partial class CachedTargetWriter<TSrcValue>
     {
         [AutoStaticsCleanupOnCodeReload]
@@ -80,19 +121,20 @@ namespace UnityEngine.UIElements
             return s_Writers.TryGetValue((containerType, propertyName), out var writer) ? writer : null;
         }
 
-        public static CachedTargetWriter<TSrcValue> GetOrCreate<TContainer, TValue>(Property<TContainer, TValue> property)
+        public static CachedTargetWriter<TSrcValue> GetOrCreate<TContainer, TValue>(Property<TContainer, TValue> property, string propertyName)
         {
-            // Only container property bags have a fixed set of properties that doesn't depend on the instance.
-            if (PropertyBag.GetPropertyBag<TContainer>() is not ContainerPropertyBag<TContainer> propertyBag)
+            // Only these property bags have a fixed set of properties that doesn't depend on the instance.
+            var propertyBag = PropertyBag.GetPropertyBag<TContainer>();
+            if (propertyBag is not ContainerPropertyBag<TContainer> && propertyBag is not InlineStyleAccessPropertyBag)
                 return null;
 
-            var key = (typeof(TContainer), property.Name);
+            var key = (typeof(TContainer), propertyName);
             if (s_Writers.TryGetValue(key, out var writer) &&
                 writer is CachedTargetWriter<TSrcValue, TContainer, TValue> typedWriter &&
                 typedWriter.Matches(propertyBag, property))
                 return writer;
 
-            writer = new CachedTargetWriter<TSrcValue, TContainer, TValue>(propertyBag, property);
+            writer = new CachedTargetWriter<TSrcValue, TContainer, TValue>(propertyBag, property, propertyName);
             s_Writers[key] = writer;
             return writer;
         }
@@ -103,8 +145,8 @@ namespace UnityEngine.UIElements
         readonly IPropertyBag<TContainer> m_PropertyBag;
         readonly Property<TContainer, TValue> m_Property;
 
-        public CachedTargetWriter(IPropertyBag<TContainer> propertyBag, Property<TContainer, TValue> property)
-            : base(typeof(TContainer), property.Name)
+        public CachedTargetWriter(IPropertyBag<TContainer> propertyBag, Property<TContainer, TValue> property, string propertyName)
+            : base(typeof(TContainer), propertyName)
         {
             m_PropertyBag = propertyBag;
             m_Property = property;

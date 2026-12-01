@@ -4,6 +4,7 @@
 
 using System;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using Unity.Burst;
@@ -88,7 +89,7 @@ namespace Unity.Animations
         /// for example `rigBuilder.RootMotionBoneId = "Skeleton/Hips"`. Set the default `StringHash` to go back to the
         /// root bone. <see cref="Clear"/> also resets the value to the default.
         ///
-        /// <see cref="ToRigDefinition(Allocator)"/> stores the index of the bone in
+        /// <see cref="ToRigDefinition()"/> stores the index of the bone in
         /// <see cref="RigDefinition.RootMotionBoneIndex"/>. When a clip has no root motion curves,
         /// <see cref="ClipSampler.SampleRootMotion(in TimerState)"/> returns the motion of this bone in character
         /// space, which includes the motion of its parent bones.
@@ -155,7 +156,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Adds a LocalTranslationChannel to the Rigbuilder.
+        /// Adds a LocalTranslationChannel to the RigBuilder.
         /// </summary>
         /// <param name="channel">The LocalTranslationChannel to add.</param>
         /// <exception cref="ArgumentException">The builder already has a bone or a translation channel with this
@@ -169,7 +170,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Adds a LocalRotationChannel to the RigBuilder/
+        /// Adds a LocalRotationChannel to the RigBuilder.
         /// </summary>
         /// <param name="channel">The LocalRotationChannel to add.</param>
         /// <exception cref="ArgumentException">The builder already has a bone or a rotation channel with this
@@ -227,7 +228,7 @@ namespace Unity.Animations
         /// </summary>
         /// <remarks>
         /// The channel becomes an entity ID binding of the <see cref="RigDefinition"/> that
-        /// <see cref="ToRigDefinition(Unity.Collections.Allocator)"/> creates. A clip drives the channel when it has a
+        /// <see cref="ToRigDefinition()"/> creates. A clip drives the channel when it has a
         /// curve that animates an object reference and whose combined path and property hash equals
         /// <see cref="EntityIdChannel.Id"/>. Call this method on a builder that you created with
         /// <see cref="RigBuilder(Allocator)"/>. Otherwise, if safety checks are enabled, the method throws a
@@ -868,10 +869,11 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Clear all RigBuilder channels.
+        /// Clears all RigBuilder channels.
         /// </summary>
         /// <remarks>
-        /// This method also resets the root motion bone that you set in <see cref="RootMotionBoneId"/>.
+        /// The method also clears all skeleton nodes and sockets, and resets the root motion bone that you set in
+        /// <see cref="RootMotionBoneId"/>.
         /// </remarks>
         public readonly void Clear()
         {
@@ -924,25 +926,36 @@ namespace Unity.Animations
         /// <summary>
         /// Creates a RigDefinition from the current RigBuilder data.
         /// </summary>
-        /// <param name="allocator">A member of the
-        /// [Unity.Collections.Allocator](https://docs.unity3d.com/ScriptReference/Unity.Collections.Allocator.html) enumeration
-        /// </param>
-        /// <returns>The BlobAssetReference of a RigDefinition.</returns>
-        /// <exception cref="ArgumentException">Thrown if safety checks are enabled and no bone of the skeleton has
-        /// the identifier that you set in <see cref="RootMotionBoneId"/>.</exception>
-        public BlobAssetReference<RigDefinition> ToRigDefinition(Allocator allocator)
+        /// <remarks>
+        /// The returned reference keeps the rig definition alive until you dispose it. Pass its
+        /// <see cref="BlobObjectReference{T}.Value"/> to the methods that take a rig definition, and store the
+        /// reference itself in the jobs that use the rig.
+        /// </remarks>
+        /// <returns>The reference to the new RigDefinition. You must dispose it.</returns>
+        /// <exception cref="ArgumentException">Thrown if safety checks are enabled and the skeleton nodes are invalid:
+        /// the first node isn't the root, a later node has no parent, a node is its own parent, or a node comes before
+        /// its parent. Also thrown if safety checks are enabled and no bone of the skeleton has the identifier that you
+        /// set in <see cref="RootMotionBoneId"/>.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if safety checks are enabled and the parent index of a
+        /// skeleton node is outside the range of the skeleton nodes.</exception>
+        /// <exception cref="NullReferenceException">Thrown if safety checks are enabled and the builder isn't created,
+        /// in other words <see cref="IsCreated"/> is `false`.</exception>
+        public BlobObjectReference<RigDefinition> ToRigDefinition()
         {
             ValidateIsCreated();
             ValidateSkeletonData();
             ValidateRootMotionBone(m_RootMotionBone.Value);
 
             BlobAssetReference<RigDefinition> rigDefinitionAsset = default;
-            CreateRigDefinition(ref this, ref rigDefinitionAsset, (int)allocator);
-            return rigDefinitionAsset;
+            CreateRigDefinition(ref this, ref rigDefinitionAsset);
+            var rigDefinition = rigDefinitionAsset.ToBlobObjectReference(RigDefinition.BlobVersion);
+            rigDefinitionAsset.Dispose();
+            return rigDefinition;
         }
 
+        // The result is a temporary blob asset that ToRigDefinition copies
         [BurstCompile]
-        static void CreateRigDefinition(ref RigBuilder rigBuilderData, ref BlobAssetReference<RigDefinition> result, int allocator)
+        static void CreateRigDefinition(ref RigBuilder rigBuilderData, ref BlobAssetReference<RigDefinition> result)
         {
             var blobBuilder = new BlobBuilder(Allocator.Temp);
             try
@@ -993,7 +1006,7 @@ namespace Unity.Animations
                 else
                     rig.RootMotionBoneIndex = FindSkeletonNodeIndex(rigBuilderData.m_SkeletonNodes, rigBuilderData.m_RootMotionBone.Value);
 
-                result = blobBuilder.CreateBlobAssetReference<RigDefinition>((Allocator)allocator);
+                result = blobBuilder.CreateBlobAssetReference<RigDefinition>(Allocator.Temp);
             }
             finally
             {
@@ -1085,10 +1098,11 @@ namespace Unity.Animations
             if (!animationChannels.IsCreated || animationChannels.Length == 0)
                 return;
 
-            TData* data = (TData*)((float*)arrayBuilder.GetUnsafePtr() + index);
+            // EntityId values can be 4 bytes off an 8-byte boundary in the stream layout, so write them unaligned
+            var data = (byte*)((float*)arrayBuilder.GetUnsafePtr() + index);
             for (int i = 0; i < animationChannels.Length; i++)
             {
-                data[i] = animationChannels[i].DefaultValue;
+                Unsafe.WriteUnaligned(data + i * sizeof(TData), animationChannels[i].DefaultValue);
             }
         }
 

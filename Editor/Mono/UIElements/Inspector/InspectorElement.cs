@@ -285,13 +285,13 @@ namespace UnityEditor.UIElements
         /// Initialized a new instance of <see cref="InspectorElement"/> for the specified <see cref="Editor"/>.
         /// </summary>
         /// <param name="editor">The editor to bind to.</param>
-        #pragma warning disable UAL0015 // reads current EditorSettings at construction time only; no state persists across a domain reload
+        #pragma warning disable UAL0015 // reads current EditorSettings at construction time only; no state persists across a code reload
         public InspectorElement(Editor editor) : this(editor, GetDefaultInspectorFramework()) {}
         #pragma warning restore UAL0015
 
         internal InspectorElement(Object obj, DefaultInspectorFramework defaultInspectorFramework) : this(new SerializedObject(obj), null, defaultInspectorFramework) { }
         internal InspectorElement(SerializedObject serializedObject, DefaultInspectorFramework defaultInspectorFramework) : this(serializedObject, null, defaultInspectorFramework) {}
-        #pragma warning disable UAL0015 // only populates ScriptAttributeUtility's type-keyed caches, which are themselves annotated to survive a domain reload
+        #pragma warning disable UAL0015 // only populates ScriptAttributeUtility's type-keyed caches, which are themselves annotated to survive a code reload
         internal InspectorElement(Editor editor, DefaultInspectorFramework defaultInspectorFramework) : this(editor.serializedObject, editor, defaultInspectorFramework) {}
         #pragma warning restore UAL0015
 

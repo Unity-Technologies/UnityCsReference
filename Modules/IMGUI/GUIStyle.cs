@@ -793,15 +793,15 @@ namespace UnityEngine
         }
 
         [RequiredByNativeCode]
-        internal static void GetMeshInfo(GUIStyle style, Color color, string content, Rect rect, ref MeshInfoBindings[] meshInfos, ref Vector2 dimensions, ref int generationId)
+        internal static void GetMeshInfo(GUIStyle style, Color color, IntPtr text, int textLength, Rect rect, ref MeshInfoBindings[] meshInfos, ref Vector2 dimensions, ref int generationId)
         {
-            IMGUITextHandle.GetMeshInfo(style, color, content, rect, ref meshInfos, ref dimensions, ref generationId);
+            IMGUITextHandle.GetMeshInfo(style, color, NativeTextStringCache.Get(text, textLength), rect, ref meshInfos, ref dimensions, ref generationId);
         }
 
         [RequiredByNativeCode]
-        internal static void GetDimensions(GUIStyle style, Color color, string content, Rect rect, ref Vector2 dimensions)
+        internal static void GetDimensions(GUIStyle style, Color color, IntPtr text, int textLength, Rect rect, ref Vector2 dimensions)
         {
-            dimensions = style.GetPreferredSize(content, rect);
+            dimensions = style.GetPreferredSize(NativeTextStringCache.Get(text, textLength), rect);
         }
 
         [RequiredByNativeCode]

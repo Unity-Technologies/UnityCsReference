@@ -49,18 +49,16 @@ static class LocalizationTableAuthoring
     // Builds the whole collection: a folder holding the collection asset, its shared data, and one table per locale.
     internal static ResourceTableCollection CreateCollection(string parentFolder, string collectionName)
     {
-        if (!CanCreateCollection(out _) || string.IsNullOrEmpty(parentFolder) || string.IsNullOrEmpty(collectionName))
+        if (!CanCreateCollection(out _) || string.IsNullOrEmpty(collectionName) || !AssetDatabase.IsValidFolder(parentFolder))
             return null;
         var settings = LocalizationEditorSettings.ActiveSettings;
 
         // CreateFolder appends a number when the name is taken, so read the name back rather than trust the request.
-        var folder = parentFolder;
         var folderGuid = AssetDatabase.CreateFolder(parentFolder, collectionName);
-        if (!string.IsNullOrEmpty(folderGuid))
-        {
-            folder = AssetDatabase.GUIDToAssetPath(folderGuid);
-            collectionName = Path.GetFileName(folder);
-        }
+        if (string.IsNullOrEmpty(folderGuid))
+            return null;
+        var folder = AssetDatabase.GUIDToAssetPath(folderGuid);
+        collectionName = Path.GetFileName(folder);
         var collectionPath = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{collectionName}.asset");
         collectionName = Path.GetFileNameWithoutExtension(collectionPath);
 

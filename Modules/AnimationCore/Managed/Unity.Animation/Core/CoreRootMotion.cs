@@ -210,7 +210,7 @@ namespace Unity.Animations
 
             if (wrapMode == WrapMode.Loop || (wrapMode == WrapMode.Once && loopCount != 0))
             {
-                var totalX = MathUtility.select(samplingData.TotalX, math.inverse(samplingData.TotalX), loopCount < 0);
+                var totalX = math.select(samplingData.TotalX, math.inverse(samplingData.TotalX), loopCount < 0);
                 var cycleX = MathUtility.rigidPow(totalX, math.asuint(math.abs(loopCount)));
 
                 curX = math.mul(cycleX, curX);

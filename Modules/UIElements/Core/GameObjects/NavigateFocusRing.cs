@@ -8,7 +8,7 @@ using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     internal partial class NavigateFocusRing : IFocusRing
     {
         public class ChangeDirection : FocusChangeDirection
@@ -153,10 +153,11 @@ namespace UnityEngine.UIElements
         /// otherwise, <see langword="false"/>.
         /// </returns>
         /// <remarks>
-        /// This method helps containers decide between handling input themselves (e.g. <see cref="ScrollView"/> scrolling) or
+        /// This method helps containers decide between handling input themselves (e.g. <see cref="T:UnityEngine.UIElements.ScrollView"/> scrolling) or
         /// deferring to focus traversal. Only elements strictly past <paramref name="current"/> are considered;
         /// wrap-around is not performed.
         /// </remarks>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static bool HasFocusableInDirection(VisualElement searchRoot, VisualElement current,
             NavigationMoveEvent.Direction direction, VisualElement excludeSubtree = null)
         {

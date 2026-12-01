@@ -28,7 +28,7 @@ namespace UnityEngine
     [MovedFrom(true, "UnityEditor", "UnityEditor")]
     public class ExpressionEvaluator
     {
-        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+        [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.UIElementsControlsModule")]
         internal class Expression
         {
             internal Expression(string expression)

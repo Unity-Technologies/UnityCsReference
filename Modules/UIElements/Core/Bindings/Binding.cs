@@ -27,6 +27,33 @@ namespace UnityEngine.UIElements
     }
 
     /// <summary>
+    /// Conditions on the target element in which a binding skips its updates.
+    /// </summary>
+    /// <remarks>
+    /// A binding that skips an update for an element updates it in the first update in which none of its conditions
+    /// apply, even if its data source didn't change since. The conditions are evaluated once per element, before any of
+    /// its bindings are updated, using the layout of the previous frame. As a result, changes of display apply with a
+    /// one-frame delay: an element that becomes displayed shows the values of its last update for one frame, and an
+    /// element that stops being displayed is updated one more time. An element that gets a new data source or data source
+    /// path, for example because it was just added to a panel or because it's a pooled row that a ListView shows for
+    /// another item, updates in the same frame, unless it or one of its ancestors isn't displayed.
+    /// </remarks>
+    [System.Flags]
+    public enum BindingUpdateSkipConditions
+    {
+        /// <summary>
+        /// The binding updates regardless of the state of its element.
+        /// </summary>
+        None = 0,
+        /// <summary>
+        /// The binding skips its updates when its element isn't displayed, because <see cref="IStyle.display"/> is
+        /// <see cref="DisplayStyle.None"/> on the element or on an ancestor, or when its element is hidden, because
+        /// its resolved <see cref="IStyle.visibility"/> is <see cref="Visibility.Hidden"/>.
+        /// </summary>
+        NonVisible = 1 << 0,
+    }
+
+    /// <summary>
     /// Base class for defining a binding.
     /// </summary>
     [UxmlObject]
@@ -94,6 +121,7 @@ namespace UnityEngine.UIElements
 
         private bool m_Dirty;
         private BindingUpdateTrigger m_UpdateTrigger;
+        private BindingUpdateSkipConditions m_SkipUpdateWhen;
 
         [UxmlAttribute, HideInInspector, UxmlInternalField]
         internal string property
@@ -107,6 +135,11 @@ namespace UnityEngine.UIElements
         /// When set to <see langword="true"/>, the binding instance updates during the next update cycle.
         /// When set to <see langword="false"/>, the binding instance updates only if a change is detected.
         /// </summary>
+        /// <remarks>
+        /// A binding that skips its updates while its element isn't visible stays dirty while it skips them. The skipped
+        /// update happens in the first update after the element becomes visible, even if another element that uses the
+        /// same binding already cleared the dirty state. See <see cref="skipUpdateWhen"/>.
+        /// </remarks>
         public bool isDirty => m_Dirty;
 
         internal const string k_UpdateTriggerTooltip = "This informs the binding system of whether the binding object " +
@@ -126,6 +159,36 @@ namespace UnityEngine.UIElements
             set => m_UpdateTrigger = value;
         }
 
+        internal const string k_SkipUpdateWhenTooltip = "Determines whether the binding skips updates while its element is not visible.";
+
+        /// <summary>
+        /// The conditions on the target element in which the binding skips its updates from the data source to the UI.
+        /// </summary>
+        /// <remarks>
+        /// Skipping the updates of elements that can't be seen, such as the content of an inactive tab, reduces the
+        /// cost of the bindings of complex UI. A skipped update happens in the first update after the element becomes
+        /// visible, even if the data source didn't change since. Updates from the UI to the data source aren't skipped.
+        /// The default value is <see cref="BindingUpdateSkipConditions.None"/>.
+        ///
+        /// An element with a resolved <see cref="IStyle.visibility"/> of <see cref="Visibility.Hidden"/> keeps its space
+        /// in the layout. The layout uses the values of its last update, for example the size of its last text, until
+        /// it's visible again.
+        ///
+        /// A binding that skips its updates can't make its own element visible again. For example, a binding on
+        /// <see cref="IStyle.display"/> with <see cref="BindingUpdateSkipConditions.NonVisible"/> stops updating when it
+        /// hides its element. Use this only when something else shows the element again, such as the code that opens a
+        /// popup. In that case, update the data source before you show the element, because the skipped update
+        /// happens after the element is shown and can hide it again.
+        /// </remarks>
+        [CreateProperty]
+        [UxmlAttribute, BindingUpdateSkipConditionsDrawer, HideInInspector]
+        [Tooltip(k_SkipUpdateWhenTooltip)]
+        public BindingUpdateSkipConditions skipUpdateWhen
+        {
+            get => m_SkipUpdateWhen;
+            set => m_SkipUpdateWhen = value;
+        }
+
         internal Binding()
         {
             m_Dirty = true;
@@ -134,6 +197,10 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Notifies the binding system to process this binding.
         /// </summary>
+        /// <remarks>
+        /// If the binding skips its updates while its element isn't visible, it's processed in the first update after
+        /// the element becomes visible. See <see cref="skipUpdateWhen"/>.
+        /// </remarks>
         public void MarkDirty()
         {
             m_Dirty = true;

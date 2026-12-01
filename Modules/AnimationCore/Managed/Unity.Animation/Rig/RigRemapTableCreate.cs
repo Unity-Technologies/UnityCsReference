@@ -9,6 +9,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
+using UnityEngine;
 
 namespace Unity.Animations
 {
@@ -89,7 +90,7 @@ namespace Unity.Animations
             /// Add overrides with
             /// <see cref="AddTranslationOffsetOverride(StringHash, RigRemapTable.TranslationOffset)"/> and
             /// <see cref="AddRotationOffsetOverride(StringHash, RigRemapTable.RotationOffset)"/>, then pass the set to
-            /// <see cref="RigRemapTable.Create(BlobAssetReference{RigDefinition}, BlobAssetReference{RigDefinition}, Allocator, RigRemapTable.ChannelFilter, RigRemapTable.OffsetOverrides, System.Func{StringHash, StringHash, bool})"/>.
+            /// <see cref="RigRemapTable.Create(ref RigDefinition, ref RigDefinition, RigRemapTable.ChannelFilter, RigRemapTable.OffsetOverrides, System.Func{StringHash, StringHash, bool})"/>.
             /// Call <see cref="Dispose()"/> to release the memory of the set.
             /// </remarks>
             /// <param name="capacity">The number of translation overrides and the number of rotation overrides that the
@@ -164,34 +165,34 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Given source and destination BlobAssetReference{RigDefinition}, this function creates a remap table based on matching bindings.
+        /// Given source and destination rig definitions, this function creates a remap table based on matching bindings.
         /// </summary>
-        /// <param name="srcRig">The source BlobAssetReference{RigDefinition} to remap from.</param>
-        /// <param name="dstRig">The destination BlobAssetReference{RigDefinition} to remap to.</param>
-        /// <param name="allocator">The type of memory to allocate. Unless the asset has a very short life span, use <see cref="Allocator.Persistent"/>.</param>
+        /// <param name="srcRig">The source rig definition to remap from, for example the `Value` of a <see cref="UnityEngine.BlobObjectReference{T}"/>.</param>
+        /// <param name="dstRig">The destination rig definition to remap to.</param>
         /// <param name="filter">Optional parameter to filter matches based on channel type. By default, all types of channels are used for matching.</param>
         /// <param name="offsetOverrides">Optional parameter to specify which translation or rotation channels should be matched with offsets in a given space (LocalToParent vs. LocalToCharacter). By default, LocalToParent mapping is performed.</param>
-        /// <param name="matchBindingsFunc">The functor used to match bindings from the source BlobAssetReference{RigDefinition} destination BlobAssetReference{RigDefinition}.</param>
-        /// <returns>Returns the BlobAssetReference of the RigRemapTable.</returns>
-        public static BlobAssetReference<RigRemapTable> Create(
-            BlobAssetReference<RigDefinition> srcRig,
-            BlobAssetReference<RigDefinition> dstRig,
-            Allocator allocator,
+        /// <param name="matchBindingsFunc">The functor used to match bindings from the source rig definition to the destination rig definition.</param>
+        /// <returns>The reference to the new RigRemapTable. You must dispose it.</returns>
+        public static BlobObjectReference<RigRemapTable> Create(
+            ref RigDefinition srcRig,
+            ref RigDefinition dstRig,
             ChannelFilter filter = ChannelFilter.All,
             OffsetOverrides offsetOverrides = default,
             Func<StringHash, StringHash, bool> matchBindingsFunc = null
         )
         {
-            Core.ValidateArgumentIsCreated(srcRig);
-            Core.ValidateArgumentIsCreated(dstRig);
+            Core.ValidateArgumentIsNotNull(ref srcRig);
+            Core.ValidateArgumentIsNotNull(ref dstRig);
+            ref var src = ref srcRig;
+            ref var dst = ref dstRig;
 
             if (matchBindingsFunc == null)
             {
                 matchBindingsFunc = DefaultMatchBindings;
             }
 
-            ref var srcBindings = ref srcRig.Value.Bindings;
-            ref var dstBindings = ref dstRig.Value.Bindings;
+            ref var srcBindings = ref src.Bindings;
+            ref var dstBindings = ref dst.Bindings;
 
             using var translationMatches = new NativeList<RemapEntry>(Allocator.Temp);
             using var rotationMatches = new NativeList<RemapEntry>(Allocator.Temp);
@@ -218,7 +219,7 @@ namespace Unity.Animations
             if ((filter & ChannelFilter.EntityId) != ChannelFilter.None)
                 GatherMatchingBindings(entityIdMatches, ref srcBindings.EntityIdBindings, ref dstBindings.EntityIdBindings, matchBindingsFunc);
             if (hasSocketChannels)
-                GatherMatchingBindings(socketMatches, ref srcRig.Value.SocketValues, ref dstRig.Value.SocketValues);
+                GatherMatchingBindings(socketMatches, ref src.SocketValues, ref dst.SocketValues);
 
             var blobBuilder = new BlobBuilder(Allocator.Temp);
             ref var rigRemapTable = ref blobBuilder.ConstructRoot<RigRemapTable>();
@@ -275,11 +276,11 @@ namespace Unity.Animations
                 rotationMatches.Length - localToCharacterRotationCount
             );
 
-            var rigRemapTableAsset = blobBuilder.CreateBlobAssetReference<RigRemapTable>(allocator);
+            var result = BlobReferenceUtility.CreateBlobObjectReference<RigRemapTable>(ref blobBuilder);
 
             blobBuilder.Dispose();
 
-            return rigRemapTableAsset;
+            return result;
         }
 
         static void GatherMatchingBindings(
@@ -422,16 +423,16 @@ namespace Unity.Animations
         /// Remaps a transform channel index associated to the RigRemapTable source rig definition
         /// to a transform channel index associated to the RigRemapTable target rig definition.
         /// </summary>
-        /// <param name="remapTable">RigRemapTable blob asset reference.</param>
+        /// <param name="remapTable">The remap table.</param>
         /// <param name="sourceIndex">Source index.</param>
         /// <returns>Returns the remapped index or -1 if source index is not found in RigRemapTable.</returns>
-        public static int RemapTransformChannel(BlobAssetReference<RigRemapTable> remapTable, int sourceIndex)
+        public static int RemapTransformChannel(ref RigRemapTable remapTable, int sourceIndex)
         {
-            int destinationIndex = RemapChannelIndex(sourceIndex, ref remapTable.Value.TranslationMappings);
+            int destinationIndex = RemapChannelIndex(sourceIndex, ref remapTable.TranslationMappings);
             if (destinationIndex == -1)
-                destinationIndex = RemapChannelIndex(sourceIndex, ref remapTable.Value.RotationMappings);
+                destinationIndex = RemapChannelIndex(sourceIndex, ref remapTable.RotationMappings);
             if (destinationIndex == -1)
-                destinationIndex = RemapChannelIndex(sourceIndex, ref remapTable.Value.ScaleMappings);
+                destinationIndex = RemapChannelIndex(sourceIndex, ref remapTable.ScaleMappings);
 
             return destinationIndex;
         }
@@ -440,41 +441,41 @@ namespace Unity.Animations
         /// Remaps a socket channel index associated to the RigRemapTable source rig definition
         /// to a socket channel index associated to the RigRemapTable target rig definition.
         /// </summary>
-        /// <param name="remapTable">RigRemapTable blob asset reference.</param>
+        /// <param name="remapTable">The remap table.</param>
         /// <param name="sourceIndex">Source index.</param>
         /// <returns>Returns the remapped index or -1 if source index is not found in RigRemapTable.</returns>
-        public static int RemapSocketChannel(BlobAssetReference<RigRemapTable> remapTable, int sourceIndex) =>
-            RemapChannelIndex(sourceIndex, ref remapTable.Value.SocketMappings);
+        public static int RemapSocketChannel(ref RigRemapTable remapTable, int sourceIndex) =>
+            RemapChannelIndex(sourceIndex, ref remapTable.SocketMappings);
 
         /// <summary>
         /// Remaps a float channel index associated to the RigRemapTable source rig definition
         /// to a float channel index associated to the RigRemapTable target rig definition.
         /// </summary>
-        /// <param name="remapTable">RigRemapTable blob asset reference.</param>
+        /// <param name="remapTable">The remap table.</param>
         /// <param name="sourceIndex">Source index.</param>
         /// <returns>Returns the remapped index or -1 if source index is not found in RigRemapTable.</returns>
-        public static int RemapFloatChannel(BlobAssetReference<RigRemapTable> remapTable, int sourceIndex) =>
-            RemapChannelIndex(sourceIndex, ref remapTable.Value.FloatMappings);
+        public static int RemapFloatChannel(ref RigRemapTable remapTable, int sourceIndex) =>
+            RemapChannelIndex(sourceIndex, ref remapTable.FloatMappings);
 
         /// <summary>
         /// Remaps an integer channel index associated to the RigRemapTable source rig definition
         /// to an integer channel index associated to the RigRemapTable target rig definition.
         /// </summary>
-        /// <param name="remapTable">RigRemapTable blob asset reference.</param>
+        /// <param name="remapTable">The remap table.</param>
         /// <param name="sourceIndex">Source index.</param>
         /// <returns>Returns the remapped index or -1 if source index is not found in RigRemapTable.</returns>
-        public static int RemapIntChannel(BlobAssetReference<RigRemapTable> remapTable, int sourceIndex) =>
-            RemapChannelIndex(sourceIndex, ref remapTable.Value.IntMappings);
+        public static int RemapIntChannel(ref RigRemapTable remapTable, int sourceIndex) =>
+            RemapChannelIndex(sourceIndex, ref remapTable.IntMappings);
 
         /// <summary>
         /// Remaps an entity ID channel index associated to the RigRemapTable source rig definition
         /// to an entity ID channel index associated to the RigRemapTable target rig definition.
         /// </summary>
-        /// <param name="remapTable">RigRemapTable blob asset reference.</param>
+        /// <param name="remapTable">The remap table.</param>
         /// <param name="sourceIndex">Source index.</param>
         /// <returns>Returns the remapped index or -1 if source index is not found in RigRemapTable.</returns>
-        public static int RemapEntityIdChannel(BlobAssetReference<RigRemapTable> remapTable, int sourceIndex) =>
-            RemapChannelIndex(sourceIndex, ref remapTable.Value.EntityIdMappings);
+        public static int RemapEntityIdChannel(ref RigRemapTable remapTable, int sourceIndex) =>
+            RemapChannelIndex(sourceIndex, ref remapTable.EntityIdMappings);
 
         static int RemapChannelIndex(int sourceIndex, ref BlobArray<RemapEntry> mappings)
         {
@@ -520,31 +521,22 @@ namespace Unity.Animations
 
     internal partial struct DualRigRemapTable
     {
-        /// <summary>
-        /// Given an input and output BlobAssetReference{RigRemapTable}, this function creates a dual rig remap table
-        /// with remaps table that can remap from a source to a destination and vice versa.
-        /// </summary>
-        /// <param name="inputRemapTable">Input Remap Table. Remaps a destination rig to a source rig</param>
-        /// <param name="outputRemapTable">Output Remap Table. Remaps a source rig to a destination rig</param>
-        /// <param name="allocator">Allocator for DualRigRemableTable BlobAssetReference. Allocator is a member of the
-        /// [Unity.Collections.Allocator](https://docs.unity3d.com/ScriptReference/Unity.Collections.Allocator.html) enumeration.
-        /// </param>
-        /// <returns>Returns the BlobAssetReference of the DualRigRemapTable.</returns>
-        internal static BlobAssetReference<DualRigRemapTable> Create(
-            BlobAssetReference<RigRemapTable> inputRemapTable,
-            BlobAssetReference<RigRemapTable> outputRemapTable,
-            Allocator allocator)
+        // Creates a dual rig remap table that can remap from a source to a destination and vice versa. The input remap
+        // table remaps a destination rig to a source rig, and the output remap table a source rig to a destination rig.
+        internal static BlobObjectReference<DualRigRemapTable> Create(
+            ref RigRemapTable inputRemapTable,
+            ref RigRemapTable outputRemapTable)
         {
             var blobBuilder = new BlobBuilder(Allocator.Temp);
             ref var dualRigRemapTable = ref blobBuilder.ConstructRoot<DualRigRemapTable>();
 
-            CopyRemapTable(ref inputRemapTable.Value, ref dualRigRemapTable.InputRemapTable, ref blobBuilder);
-            CopyRemapTable(ref outputRemapTable.Value, ref dualRigRemapTable.OutputRemapTable, ref blobBuilder);
+            CopyRemapTable(ref inputRemapTable, ref dualRigRemapTable.InputRemapTable, ref blobBuilder);
+            CopyRemapTable(ref outputRemapTable, ref dualRigRemapTable.OutputRemapTable, ref blobBuilder);
 
-            var blobAssetReference = blobBuilder.CreateBlobAssetReference<DualRigRemapTable>(allocator);
+            var result = BlobReferenceUtility.CreateBlobObjectReference<DualRigRemapTable>(ref blobBuilder);
             blobBuilder.Dispose();
 
-            return blobAssetReference;
+            return result;
         }
 
         static void CopyRemapTable(ref RigRemapTable sourceRemapTable, ref RigRemapTable targetRemapTable,

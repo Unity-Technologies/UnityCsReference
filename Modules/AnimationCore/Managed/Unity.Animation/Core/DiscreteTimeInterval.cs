@@ -13,7 +13,11 @@ namespace Unity.Animations
     /// </summary>
     public struct DiscreteTimeInterval : System.IEquatable<DiscreteTimeInterval>, IFormattable
     {
-        /// <summary>The largest representable time interval, contains an invalid duration (due to overflow) </summary>
+        /// <summary>The largest time interval that a <see cref="DiscreteTime"/> can represent.</summary>
+        /// <remarks>
+        /// The real duration of this interval overflows, so <see cref="Duration"/> returns `DiscreteTime.MaxValue`
+        /// instead.
+        /// </remarks>
         public static readonly DiscreteTimeInterval MaxRange = new DiscreteTimeInterval(DiscreteTime.MinValue, DiscreteTime.MaxValue);
 
         ///<summary>Unit time interval [0, 1]</summary>
@@ -25,9 +29,13 @@ namespace Unity.Animations
         /// <summary>The ending time of the interval</summary>
         public readonly DiscreteTime End;
 
-        /// <summary>Constructor that takes two time values to create an interval. </summary>
-        /// <param name="time0"></param>
-        /// <param name="time1"></param>
+        /// <summary>Creates an interval between two times.</summary>
+        /// <remarks>
+        /// The constructor sets <see cref="Start"/> to the smaller of the two times and <see cref="End"/> to the larger
+        /// one, so the order of the arguments doesn't matter.
+        /// </remarks>
+        /// <param name="time0">The first bound of the interval.</param>
+        /// <param name="time1">The second bound of the interval.</param>
         public DiscreteTimeInterval(DiscreteTime time0, DiscreteTime time1)
         {
             Start = time0.Min(time1);
@@ -36,8 +44,8 @@ namespace Unity.Animations
 
         /// <summary>The duration of the interval</summary>
         /// <remarks>
-        /// The duration of the interval will be capped at DiscreteTime.MaxValue, so very large intervals may not satisfy
-        ///   end = start + duration
+        /// The duration of the interval is capped at `DiscreteTime.MaxValue`, so very large intervals might not satisfy
+        /// `End = Start + Duration`.
         /// </remarks>
         public DiscreteTime Duration
         {
@@ -50,19 +58,27 @@ namespace Unity.Animations
             }
         }
 
-        /// <summary> The duration of the interval, expressed as a unsigned long </summary>
-        /// <remarks>Use this version to if the duration is possibly larger than DiscreteTime.MaxValue</remarks>
+        /// <summary>The duration of the interval, in ticks, as a `ulong`.</summary>
+        /// <remarks>Use this property if the duration can be larger than `DiscreteTime.MaxValue`.</remarks>
         public ulong DurationAsTick => (ulong)End.Value - (ulong)Start.Value;
 
-        /// <summary>Returns true only if a given time value is inside the interval.</summary>
+        /// <summary>Checks whether a time value is inside the interval.</summary>
+        /// <param name="t">The time value to test.</param>
+        /// <returns>`true` if <paramref name="t"/> is between <see cref="Start"/> and <see cref="End"/>, inclusive. Otherwise, `false`.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Contains(DiscreteTime t) => t >= Start && t <= End;
 
-        /// <summary>Returns true only if another interval overlaps.</summary>
+        /// <summary>Checks whether another interval overlaps this interval.</summary>
+        /// <remarks>Intervals that only touch at an endpoint overlap.</remarks>
+        /// <param name="other">The interval to test against this interval.</param>
+        /// <returns>`true` if the two intervals share at least one time value. Otherwise, `false`.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Overlaps(DiscreteTimeInterval other) => Start <= other.End && other.Start <= End;
 
         /// <summary>Returns the smallest interval containing both this interval and another one.</summary>
+        /// <remarks>If there is a gap between the two intervals, the result includes the gap.</remarks>
+        /// <param name="other">The interval to combine with this interval.</param>
+        /// <returns>The smallest interval that contains this interval and <paramref name="other"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DiscreteTimeInterval Union(DiscreteTimeInterval other) => new DiscreteTimeInterval(Start.Min(other.Start), End.Max(other.End));
 
@@ -72,22 +88,35 @@ namespace Unity.Animations
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DiscreteTime Clamp(DiscreteTime time) => End.Min(Start.Max(time));
 
-        /// <summary>Returns true if the time is equal to a given time, false otherwise.</summary>
-        public override bool Equals(object o) => Equals((DiscreteTimeInterval)o);
+        /// <summary>Determines whether this interval equals another object.</summary>
+        /// <param name="o">The object to compare with this interval.</param>
+        /// <returns>`true` if <paramref name="o"/> is a <see cref="DiscreteTimeInterval"/> with the same
+        /// <see cref="Start"/> and <see cref="End"/>. Otherwise, `false`, including when <paramref name="o"/> is
+        /// another type or `null`.</returns>
+        public override bool Equals(object o) => o is DiscreteTimeInterval other && Equals(other);
 
-        /// <summary>Returns true if the same range is represented.</summary>
+        /// <summary>Determines whether this interval has the same start and end as another interval.</summary>
+        /// <param name="other">The interval to compare with this interval.</param>
+        /// <returns>`true` if <paramref name="other"/> has the same <see cref="Start"/> and <see cref="End"/>.
+        /// Otherwise, `false`.</returns>
         public bool Equals(DiscreteTimeInterval other) =>  Start == other.Start && End == other.End;
 
-        /// <summary>Returns a hash code for the time.</summary>
+        /// <summary>Computes a hash code for the interval.</summary>
+        /// <returns>A hash code that combines <see cref="Start"/> and <see cref="End"/>.</returns>
         public override int GetHashCode() => (Start.GetHashCode() * 397) ^ End.GetHashCode();
 
-        /// <summary>Returns a string representation of the time.</summary>
+        /// <summary>Converts the interval to a string.</summary>
+        /// <returns>A string that lists <see cref="Start"/> and <see cref="End"/>.</returns>
         public override string ToString()
         {
             return $"{nameof(DiscreteTimeInterval)}({Start}, {End})";
         }
 
-        /// <summary>Returns a string representation of the time using a specified format and culture-specific format information.</summary>
+        /// <summary>Converts the interval to a string, using a format and culture-specific format information.</summary>
+        /// <param name="format">The format string to apply to <see cref="Start"/> and <see cref="End"/>.</param>
+        /// <param name="formatProvider">The object that provides culture-specific formatting information.</param>
+        /// <returns>A string that lists <see cref="Start"/> and <see cref="End"/>, each formatted with
+        /// <paramref name="format"/>.</returns>
         public string ToString(string format, IFormatProvider formatProvider)
         {
             return $"{nameof(DiscreteTimeInterval)}({Start.ToString(format,formatProvider)}, {End.ToString(format, formatProvider)})";

@@ -13,6 +13,7 @@ using UnityEngine.Assertions;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Core;
+using Unity.Scripting.Reflection;
 using UnityEngine;
 using System.Text;
 using static Unity.Entities.TypeManager;
@@ -886,8 +887,12 @@ namespace Unity.Entities
         /// </summary>
         [NoAutoStaticsCleanup]
         public static int                   ObjectOffset;
-        [NoAutoStaticsCleanup]
+        [NoAutoStaticsCleanup] // CoreModule sets these as its code loads.
+        [UnityEngine.Bindings.VisibleToOtherModules("UnityEngine.CoreModule")]
         internal static Type                UnityEngineObjectType;
+        [NoAutoStaticsCleanup]
+        [UnityEngine.Bindings.VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static Type                UnityEngineComponentType;
 
         // TODO: this creates a dependency on UnityEngine, but makes splitting code in separate assemblies easier. We need to remove it during the biggere refactor.
         struct ObjectOffsetType
@@ -1385,6 +1390,8 @@ namespace Unity.Entities
             return s_TypeInfos[typeIndex.Index];
         }
 
+        internal static void* GetSharedTypeInfosAddress() => UnsafeUtility.AddressOf(ref SharedTypeInfos.Ref.Data);
+
         internal static HashMapHelper<int>* GetTypeInfoDataPointer()
         {
             return (HashMapHelper<int>*)SharedTypeInfos.Ref.Data;
@@ -1751,7 +1758,7 @@ namespace Unity.Entities
 
             try
             {
-                if (!EditorLightShim.Hooks.CurrentThreadIsMainThread())
+                if (!ThreadChecks.CurrentThreadIsMainThread())
                     throw new InvalidOperationException("Must be called from the main thread");
 
                 ObjectOffset = UnsafeUtility.SizeOf<ObjectOffsetType>();
@@ -1926,7 +1933,6 @@ namespace Unity.Entities
 
             s_FailedTypeBuildException = null;
             s_ManagedTypeToIndex.Clear();
-            CoreModuleLightShim.Hooks.ClearCompanionComponentTypes();
             s_PendingLifecycleCallbacks = null;
             s_SharedComponentFns_gcDefeat = null;
             s_OnAdded_GCDefeat = null;
@@ -2794,7 +2800,7 @@ namespace Unity.Entities
                 return false;
             if (type.ContainsGenericParameters)
                 return false;
-            if (type.IsAbstract && !CoreModuleLightShim.Hooks.ComponentType.IsAssignableFrom(type))
+            if (type.IsAbstract && !UnityEngineComponentType.IsAssignableFrom(type))
                 return false;
             return true;
         }
@@ -2845,8 +2851,8 @@ namespace Unity.Entities
             // The serialization source generator registers the component types natively at compile time.
             var registeredTypeHandles = new NativeList<IntPtr>(k_InitialRegisteredTypeHandleCapacity, Allocator.Temp);
             int registeredTypeCount;
-            while ((registeredTypeCount = CoreModuleLightShim.Hooks.CopyEntityComponentTypeHandles(
-                registeredTypeHandles.GetUnsafePtr(),
+            while ((registeredTypeCount = UnityEngine.Internal.TypeManagerV2.CopyEntityComponentTypeHandles(
+                (IntPtr)registeredTypeHandles.GetUnsafePtr(),
                 registeredTypeHandles.Capacity)) > registeredTypeHandles.Capacity)
             {
                 registeredTypeHandles.Capacity = registeredTypeCount;
@@ -2855,7 +2861,7 @@ namespace Unity.Entities
             registeredTypeHandles.ResizeUninitialized(registeredTypeCount);
             for (int i = 0; i < registeredTypeCount; ++i)
             {
-                var type = CoreModuleLightShim.Hooks.GetTypeFromHandle(registeredTypeHandles[i]);
+                var type = UnityEngine.Bindings.SystemReflectionMarshalling.UnmarshalSystemType(registeredTypeHandles[i]);
                 if (type == null)
                     continue;
 
@@ -2881,7 +2887,7 @@ namespace Unity.Entities
             }
 
             // Generators can't see each other's output, so Netcode-emitted types never reach the native list.
-            foreach (var assembly in CoreModuleLightShim.Hooks.GetLoadedAssemblies())
+            foreach (var assembly in GetLoadedAssemblies())
             {
                 if (!IsAssemblyReferencingNetCode(assembly) || assembly.IsDefined(typeof(DisableAutoTypeRegistrationAttribute)))
                     continue;
@@ -2907,7 +2913,6 @@ namespace Unity.Entities
             try
             {
                 k_InitializeAllComponentTypesMarker.Begin();
-                UnityEngineObjectType = CoreModuleLightShim.Hooks.UnityObjectType;
                 var combinedComponentTypeSet = CollectComponentTypes();
 
 
@@ -3060,14 +3065,13 @@ namespace Unity.Entities
                     var typeInfo = BuildComponentType(type, caches);
 
                     AddTypeInfoToTables(type, typeInfo, type.FullName);
-                    CoreModuleLightShim.Hooks.RegisterCompanionComponentTypeIfWrapper(type, typeInfo.TypeIndex);
                 }
                 catch (Exception e)
                 {
                     if (type != null)
                     {
                         // Explicitly clear the shared type index.
-                        // This is a workaround for a bug in burst where the shared static doesn't get reset to zero on domain reload.
+                        // This is a workaround for a bug in burst where the shared static doesn't get reset to zero on code reload.
                         // Can be removed once it is fixed in burst.
                         SharedTypeIndex.Get(type) = TypeIndex.Null;
                         s_FailedTypeBuildException[type] = e;
@@ -3178,11 +3182,14 @@ namespace Unity.Entities
         static bool IsEntitiesAssemblyName(string assemblyName) =>
             assemblyName == k_EntitiesModuleAssemblyName || assemblyName.Contains("Unity.Entities");
 
-        // Other engine modules reference the Entities module without declaring Entities types, so only script
-        // assemblies count as referencing it.
+        const string k_CoreModuleAssemblyName = "UnityEngine.CoreModule";
+
+        // Other engine modules reference the Entities module without declaring Entities types, so only CoreModule and
+        // script assemblies count as referencing it.
         static bool IsEntitiesReference(string assemblyName, string referencedAssemblyName) =>
             referencedAssemblyName.Contains("Unity.Entities") ||
-            (referencedAssemblyName == k_EntitiesModuleAssemblyName && !assemblyName.StartsWith("UnityEngine.") && !assemblyName.StartsWith("UnityEditor."));
+            (referencedAssemblyName == k_EntitiesModuleAssemblyName &&
+                (assemblyName == k_CoreModuleAssemblyName || !assemblyName.StartsWith("UnityEngine.") && !assemblyName.StartsWith("UnityEditor.")));
 
         internal static void IsAssemblyReferencingEntitiesOrUnityEngine(Assembly assembly, out bool referencesEntities, out bool referencesUnityEngine)
         {
@@ -3208,6 +3215,18 @@ namespace Unity.Entities
                 if (!referencesUnityEngine && referencedAssemblyName.Contains(kUnityEngineAssemblyName))
                     referencesUnityEngine = true;
             }
+        }
+
+        // The same assemblies as CurrentAssemblies.GetLoadedAssemblies, which is in CoreModule, above this module
+        internal static List<Assembly> GetLoadedAssemblies()
+        {
+            using var handles = AssemblyHandle.GetAll(Allocator.Temp);
+            var assemblies = new List<Assembly>(handles.Length);
+            foreach (var handle in handles)
+            {
+                assemblies.Add(handle.GetManagedAssembly());
+            }
+            return assemblies;
         }
 
         static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
@@ -3429,7 +3448,7 @@ namespace Unity.Entities
             AddTypeInfoToTables(type, typeInfo, type.FullName);
             var ret = GetTypeIndex(type);
 
-            if (CoreModuleLightShim.Hooks.UnityObjectType.IsAssignableFrom(type.BaseType))
+            if (UnityEngineObjectType.IsAssignableFrom(type.BaseType))
             {
                 if (!TryGetTypeIndex(type.BaseType, out var parentIndex))
                 {
@@ -3655,7 +3674,7 @@ namespace Unity.Entities
             var isIEquatable = Array.Exists(type.GetInterfaces(), i => i.Name.Contains("IEquatable"));
             var isChunkSerializable = IsComponentChunkSerializable(type, category, hasEntityReferences, caches);
 
-            var typeIndex = CoreModuleLightShim.Hooks.GetComponentTypeId(type, category == TypeCategory.BufferData);
+            var typeIndex = UnityEngine.Internal.TypeManagerV2.GetComponentTypeId(type.TypeHandle, category == TypeCategory.BufferData);
             if (typeIndex < 0)
                 throw new ArgumentException($"Can't find RuntimeTypeIndex for type {type}");
 

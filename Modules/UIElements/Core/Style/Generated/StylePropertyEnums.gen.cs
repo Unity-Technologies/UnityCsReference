@@ -26,7 +26,7 @@ namespace UnityEngine.UIElements.StyleSheets
         Visual = 9
     }
 
-    [UnityEngine.Bindings.VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [UnityEngine.Bindings.VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     internal enum StyleEnumType
     {
         Align,
@@ -61,7 +61,7 @@ namespace UnityEngine.UIElements.StyleSheets
         Wrap
     }
 
-    [UnityEngine.Bindings.VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [UnityEngine.Bindings.VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     internal enum StylePropertyId
     {
         Unknown = 0,

@@ -36,16 +36,16 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                 var oldIndent = EditorGUI.indentLevel;
                 EditorGUI.indentLevel = 0;
 
-                m_OnlyCriticalIssues = EditorGUILayout.ToggleLeft(Contents.OnlyMajor, m_OnlyCriticalIssues, GUILayout.Width(180));
+                m_OnlyCriticalIssues = EditorGUILayout.ToggleLeft(Contents.OnlyMajor, m_OnlyCriticalIssues, GUILayout.ExpandWidth(true));
                 if (m_Desc.ShowQuickFixes)
-                    m_OnlyFixableIssues = EditorGUILayout.ToggleLeft(Contents.OnlyQuickFixes, m_OnlyFixableIssues, GUILayout.Width(180));
+                    m_OnlyFixableIssues = EditorGUILayout.ToggleLeft(Contents.OnlyQuickFixes, m_OnlyFixableIssues, GUILayout.ExpandWidth(true));
                 if (m_Desc.ShowPerformanceCritical)
-                    m_OnlyPerfCriticalIssues = EditorGUILayout.ToggleLeft(Contents.OnlyPerformanceCritical, m_OnlyPerfCriticalIssues, GUILayout.Width(180));
+                    m_OnlyPerfCriticalIssues = EditorGUILayout.ToggleLeft(Contents.OnlyPerformanceCritical, m_OnlyPerfCriticalIssues, GUILayout.ExpandWidth(true));
                 if (m_Desc.ShowGeneratedSource)
-                    m_IncludeGeneratedSource = EditorGUILayout.ToggleLeft(Contents.GeneratedSource, m_IncludeGeneratedSource, GUILayout.Width(180));
+                    m_IncludeGeneratedSource = EditorGUILayout.ToggleLeft(Contents.GeneratedSource, m_IncludeGeneratedSource, GUILayout.ExpandWidth(true));
 
                 EditorGUI.BeginChangeCheck();
-                m_Table.showIgnoredIssues = EditorGUILayout.ToggleLeft(SharedContents.ShowIgnoredIssues, m_Table.showIgnoredIssues, GUILayout.Width(180));
+                m_Table.showIgnoredIssues = EditorGUILayout.ToggleLeft(SharedContents.ShowIgnoredIssues, m_Table.showIgnoredIssues, GUILayout.ExpandWidth(true));
                 if (EditorGUI.EndChangeCheck())
                     m_ViewManager.OnIgnoredIssuesVisibilityChanged?.Invoke(m_Table.showIgnoredIssues);
 

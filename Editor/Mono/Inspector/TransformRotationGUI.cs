@@ -130,6 +130,7 @@ namespace UnityEditor
                 var previousCompositeStyling = EditorGUI.useCompositeStyling;
                 EditorGUI.useCompositeStyling = true;
 
+                var labelStyle = EditorGUI.defaultLabelStyle;
                 for (int i = 0; i < m_EulerFloats.Length; i++)
                 {
                     rotation.Next(true);
@@ -138,7 +139,10 @@ namespace UnityEditor
                     EditorGUIUtility.labelWidth = EditorGUI.GetLabelWidth(s_XYZLabels[i]);
                     EditorGUI.BeginChangeCheck();
                     EditorGUI.showMixedValue = (differentRotationMask & (1 << i)) != 0;
+                    var savedColor = labelStyle.normal.textColor;
+                    labelStyle.normal.textColor = EditorGUI.GetAxisSubLabelColor(s_XYZLabels[i], savedColor);
                     EditorGUI.FloatField(nr, s_XYZLabels[i], ref m_EulerFloats[i]);
+                    labelStyle.normal.textColor = savedColor;
                     if (EditorGUI.EndChangeCheck() && m_EulerFloats[i].hasResult)
                         eulerChangedMask |= 1 << i;
 

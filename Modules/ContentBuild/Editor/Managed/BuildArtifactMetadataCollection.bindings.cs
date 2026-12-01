@@ -50,7 +50,7 @@ namespace UnityEditor.Build.Content
 
             // Internal_Destroy releases native UDS handles through UDSInterface, which is not thread-safe and
             // must run on the main thread. The GC finalizer runs on its own thread (and may run after the
-            // storage reader has been torn down during shutdown/domain reload), so freeing there risks
+            // storage reader has been torn down during shutdown/code reload), so freeing there risks
             // deadlocks or use-after-free. Only free on an explicit Dispose; from the finalizer, warn about
             // the leak instead so the missing Dispose gets fixed.
             if (disposing)

@@ -48,7 +48,7 @@ public partial class PersistentVariablesSource : ISource, IDictionary<string, Va
     [AutoStaticsCleanupOnCodeReload] // mirrors ResetStatics(): a reload must not leave an update in progress
     internal static int s_IsUpdating;
 
-    // Used to mimic domain reload in the editor.
+    // Used to mimic code reload in the editor.
     internal static void ResetStatics()
     {
         s_IsUpdating = 0;

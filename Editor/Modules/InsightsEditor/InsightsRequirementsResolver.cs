@@ -17,7 +17,7 @@ namespace UnityEditor.InsightsEditor
         static void SyncOnStartupAndSubscribeToPackageRegistrationChanges()
         {
             // Resolved once per Editor session and kept current on package registration changes
-            // rather than rescanned on every domain reload; builds re-resolve at serialization
+            // rather than rescanned on every code reload; builds re-resolve at serialization
             // time (see InsightsSettings::Transfer).
             if (!SessionState.GetBool(k_StartupSyncDoneKey, false))
             {

@@ -974,7 +974,7 @@ namespace UnityEditor.EditorTools
                 {
                     if ((tool.typeAssociation.targetContext == null ||
                          tool.typeAssociation.targetContext == context.GetType())
-                        && tool.editorType != null // The editor type can be null on domain reload after renaming an EditorTool (UUM-113403)
+                        && tool.editorType != null // The editor type can be null on code reload after renaming an EditorTool (UUM-113403)
                         && !tool.lockedInspector
 #pragma warning disable UAC2006 // Avoid Linq
                         && !tools.Any(entry => entry.tools.Any(x => x == tool.editor)))

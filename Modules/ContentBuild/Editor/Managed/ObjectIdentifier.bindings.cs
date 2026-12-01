@@ -167,7 +167,9 @@ namespace UnityEditor.Build.Content
         }
 
         ///<summary>Tries to find, load, and return the Object that represents this ObjectIdentifier.</summary>
-        ///<remarks>Returns null if the Object cannot be found or loaded. This can happen if the asset that contains the Object identified was deleted or the ObjectIdentifier is invalid.</remarks>
+        ///<remarks>Returns null if the Object cannot be found or loaded. This can happen if the asset that contains the Object identified was deleted or the ObjectIdentifier is invalid.
+        ///
+        ///Also returns null if the ObjectIdentifier identifies a data component, because a data component isn't an Object. Use <see cref="ToEntityId" /> to get the data component's EntityId instead.</remarks>
         ///<param name="objectId">The object identifier to convert.</param>
         ///<returns>The object that the specified object identifier references.</returns>
         [FreeFunction("GetObjectFromObjectIdentifier")]
@@ -178,7 +180,9 @@ namespace UnityEditor.Build.Content
         [Obsolete("Deprecated, use ToEntityId instead.", true)]
         public static int ToInstanceID(ObjectIdentifier objectId) => ToEntityId(objectId);
         ///<summary>Tries to return the EntityId that represents this ObjectIdentifier.</summary>
-        ///<remarks>Returns EntityId.None if the ObjectIdentifier is invalid.</remarks>
+        ///<remarks>Returns EntityId.None if the ObjectIdentifier is invalid.
+        ///
+        ///If the ObjectIdentifier identifies a data component, returns the data component's EntityId, which Unity derives from the EntityId of the GameObject that owns it.</remarks>
         ///<param name="objectId">The object identifier to convert.</param>
         ///<returns>The <see cref="EntityId" /> that corresponds to the specified object identifier, or EntityId.None if the object identifier is invalid.</returns>
         [FreeFunction("GetEntityIdFromObjectIdentifier")]

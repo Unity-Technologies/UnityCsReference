@@ -28,7 +28,7 @@ namespace UnityEditor.AdaptivePerformance.Editor
         internal static readonly string[] s_DefaultSettingsPath = {"Settings", k_AdaptivePerformanceFolder, "Settings"};
 
         // SessionState keys used to suppress repeated prompts within a single editor session.
-        // SessionState survives domain reloads but resets when the editor is restarted, so the
+        // SessionState survives code reloads but resets when the editor is restarted, so the
         // user is asked at most once per session per dialog.
         const string k_SessionKey_PromptedFrameTiming = "AdaptivePerformance.PromptedFrameTiming";
         const string k_SessionKey_PromptedThermalState = "AdaptivePerformance.PromptedThermalState";
@@ -454,13 +454,13 @@ namespace UnityEditor.AdaptivePerformance.Editor
         }
 
         // Toggling Adaptive Performance adds or removes the built-in module package, which triggers an
-        // asynchronous package resolution and domain reload. Interacting with the settings or entering Play
+        // asynchronous package resolution and code reload. Interacting with the settings or entering Play
         // mode while that operation is in flight corrupts state (mismatched DefaultScenario state, duplicate
         // ScriptableSingletons, missing script references), so we track the pending operation to gate the
         // settings UI and to veto Play mode entry until it completes.
         // Resetting this on a Play mode transition would drop the gate while the operation is still resolving,
         // which is exactly what it exists to prevent. MonitorPackageRequest clears it on completion, and the
-        // package operation itself ends in a domain reload that discards it.
+        // package operation itself ends in a code reload that discards it.
         [NoAutoStaticsCleanup]
         static Func<bool> s_PendingPackageOperation;
 
@@ -479,13 +479,13 @@ namespace UnityEditor.AdaptivePerformance.Editor
             EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
         }
 
-        // True while an Adaptive Performance enable/disable package operation (and its domain reload) is still resolving.
+        // True while an Adaptive Performance enable/disable package operation (and its code reload) is still resolving.
         internal static bool IsPackageOperationInProgress => s_PendingPackageOperation?.Invoke() ?? false;
 
         static void OnPlayModeStateChanged(PlayModeStateChange state)
         {
             // ExitingEditMode is the last point at which Play mode entry can be cancelled. Block it while a
-            // package operation is still resolving to avoid entering Play mode mid domain reload.
+            // package operation is still resolving to avoid entering Play mode mid code reload.
             if (state != PlayModeStateChange.ExitingEditMode || !IsPackageOperationInProgress)
                 return;
 

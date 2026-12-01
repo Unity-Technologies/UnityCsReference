@@ -8,12 +8,14 @@ using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
+using UnityEngine.Bindings;
 using TransformChangeSystemMask = System.UInt64;
 
 namespace Unity.Transforms
 {
     // Mirrors TransformHierarchy in Runtime/Transform/TransformHierarchyTypes.h, so keep the two in sync.
     [StructLayout(LayoutKind.Sequential)]
+    [VisibleToOtherModules("UnityEngine.CoreModule")]
     internal unsafe struct TransformHierarchy
     {
         internal JobHandle fence;
@@ -28,7 +30,7 @@ namespace Unity.Transforms
 
         private IntPtr childIndices;
 
-        private IntPtr mainThreadOnlyTransformPointers;
+        internal IntPtr* mainThreadOnlyTransformPointers;
         internal EntityId* mainThreadOnlyEntityReferences;
 
         internal WorldUnmanaged ecsOwner;

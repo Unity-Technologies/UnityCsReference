@@ -8,7 +8,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
 {
     /// <summary>
     /// NodeExecutionScope contains the assigned Node Scheduler's Turn, and as well as
-    /// corresponding Domain Reload locks associated with the execution to be kept alive
+    /// corresponding Code Reload locks associated with the execution to be kept alive
     /// throughout the duration of a Node's operation.
     /// </summary>
     internal class NodeExecutionScope : IDisposable

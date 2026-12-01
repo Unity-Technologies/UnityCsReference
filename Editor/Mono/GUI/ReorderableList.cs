@@ -11,6 +11,7 @@ using System.Collections.ObjectModel;
 using Object = UnityEngine.Object;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using UnityEngine.Pool;
 using Unity.Scripting.LifecycleManagement;
@@ -564,24 +565,6 @@ namespace UnityEditorInternal
 
         bool useCulling => GUI.matrix.rotation == Quaternion.identity && GUI.matrix.lossyScale == Vector3.one;
 
-        int m_FocusedElementIndex = -1;
-        int m_FocusedElementControlID;
-        int m_FocusedElementPrecedingControlCount;
-
-        // A culled element stops consuming control ids, letting another element claim its focused id (UUM-150677).
-        void EndFocusedElementEditingBeforeCulling()
-        {
-            if (m_FocusedElementControlID != 0 && GUIUtility.keyboardControl == m_FocusedElementControlID)
-            {
-                // A delayed field's pending value cannot be applied here: the commit command is only
-                // consumed by the field's own OnGUI, which culling prevents from running.
-                EditorGUI.EndEditingActiveTextField();
-                GUIUtility.keyboardControl = 0;
-            }
-            m_FocusedElementIndex = -1;
-            m_FocusedElementControlID = 0;
-        }
-
         // draggable accessor
         public bool draggable
         {
@@ -897,6 +880,8 @@ namespace UnityEditorInternal
             if ((m_Elements != null && m_Elements.isArray || m_ElementList != null) && m_Count > 0 && !isOverMaxMultiEditLimit)
             {
                 EditorGUI.BeginChangeCheck();
+                // Element ids depend only on the element index, so culled elements cannot shift them.
+                using var listScope = GUIUtility.BeginControlIDScope(controlIDScopeKey);
                 // If there are elements, we need to draw them -- we will do this differently depending on if we are dragging or not
                 if (IsDragging() && Event.current.type == EventType.Repaint)
                 {
@@ -927,6 +912,7 @@ namespace UnityEditorInternal
                         var nonDragTargetIndex = m_NonDragTargetIndices[i];
                         if (nonDragTargetIndex != -1)
                         {
+                            using var elementScope = GUIUtility.BeginControlIDScope(nonDragTargetIndex);
                             elementRect.height = GetElementHeight(nonDragTargetIndex);
                             // update the position of the rect (based on element position and accounting for sliding)
                             elementRect.y = listRect.y + GetElementYOffset(nonDragTargetIndex, index);
@@ -967,6 +953,7 @@ namespace UnityEditorInternal
 
                     if (index >= 0)
                     {
+                        using var elementScope = GUIUtility.BeginControlIDScope(index);
                         // finally get the position of the active element
                         elementRect.y = GetClampedDragPosition(listRect) - m_DragOffset + listRect.y;
                         elementRect.height = GetElementHeight(index);
@@ -998,26 +985,15 @@ namespace UnityEditorInternal
                 else
                 {
                     // if we aren't dragging, we just draw all of the elements in order
-                    int listStartControlCount = GUIUtility.s_ControlCount;
                     for (int i = 0; i < m_Count; i++)
                     {
                         if (useCulling)
                         {
-                            if (visibleRect.y > GetElementYOffset(i) + GetElementHeight(i))
-                            {
-                                // The continue visits each index individually : only react on the target index
-                                if (i == m_FocusedElementIndex)
-                                    EndFocusedElementEditingBeforeCulling();
-                                continue;
-                            }
-                            if (visibleRect.y + visibleRect.height < GetElementYOffset(i > 0 ? i - 1 : i))
-                            {
-                                // The break skips every remaining element unvisited, so the focused element can be any of them;
-                                if (m_FocusedElementIndex >= i)
-                                    EndFocusedElementEditingBeforeCulling();
-                                break;
-                            }
+                            if (visibleRect.y > GetElementYOffset(i) + GetElementHeight(i)) continue;
+                            if (visibleRect.y + visibleRect.height < GetElementYOffset(i > 0 ? i - 1 : i)) break;
                         }
+
+                        using var elementScope = GUIUtility.BeginControlIDScope(i);
 
 #pragma warning disable UAC2001 // Avoid Linq
                         bool activeElement = m_Selection.Contains(i);
@@ -1038,14 +1014,6 @@ namespace UnityEditorInternal
                         elementContentRect = GetContentRect(elementRect);
                         int initialControlCount = GUIUtility.s_ControlCount;
 
-                        // When the ids consumed before the focused element change (a row with controls was
-                        // culled or unculled above), the focused field no longer draws with the id the
-                        // keyboard focus holds, and another element inherits it.
-                        if (i == m_FocusedElementIndex && initialControlCount - listStartControlCount != m_FocusedElementPrecedingControlCount)
-                            EndFocusedElementEditingBeforeCulling();
-
-                        int keyboardControlBefore = GUIUtility.keyboardControl;
-
                         // do the callback for the element
                         if (drawElementCallback == null)
                         {
@@ -1060,13 +1028,6 @@ namespace UnityEditorInternal
                         else
                         {
                             drawElementCallback(elementContentRect, i, activeElement, focusedElement);
-                        }
-
-                        if (GUIUtility.keyboardControl != keyboardControlBefore)
-                        {
-                            m_FocusedElementIndex = GUIUtility.keyboardControl != 0 ? i : -1;
-                            m_FocusedElementControlID = GUIUtility.keyboardControl;
-                            m_FocusedElementPrecedingControlCount = initialControlCount - listStartControlCount;
                         }
 
                         if (handlingInput && Event.current.type == EventType.Used)
@@ -1494,6 +1455,19 @@ namespace UnityEditorInternal
         private bool IsDragging()
         {
             return m_Dragging;
+        }
+
+        // Keyed by the data, not the instance: inspectors and custom editors often recreate the list for the same data.
+        int controlIDScopeKey
+        {
+            get
+            {
+                if (m_Elements != null)
+                    return HashCode.Combine(m_SerializedObject?.targetObject, m_PropertyPath);
+                if (m_ElementList != null)
+                    return RuntimeHelpers.GetHashCode(m_ElementList);
+                return id;
+            }
         }
 
         public void GrabKeyboardFocus()

@@ -224,7 +224,7 @@ namespace UnityEditor
                 m_WindowBackend = value;
                 m_WindowBackend?.OnCreate(this);
                 // When the native side has triggered OnBackingScaleFactorChanged, it will not send it again even if we are adding view to a hostView.
-                // (Docking, domain reload)
+                // (Docking, code reload)
                 // It also occurs that the event is sent when the backend is not yet set in the view
                 // lets trigger the sizeChanged and OnBackingScaleFactorChanged to remedy any scenario
                 windowBackend?.SizeChanged();

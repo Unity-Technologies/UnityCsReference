@@ -96,7 +96,18 @@ namespace Unity.Animations
         ///
         /// The function doesn't copy sockets, because sockets belong to the rig, not to the stream. To map sockets, use
         /// <see cref="RigRemapTable.SocketMappings"/>.
+        ///
+        /// The following example is a `MonoBehaviour` that animates two characters with different proportions with the
+        /// same clip. It remaps the rotation of every bone, and the translation of the hips scaled by the ratio of the
+        /// heights of the hips.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
         /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/RemapExample.cs#RemapPose}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         /// <param name="remapTable">Remap table from the rig of the source stream to the rig of the destination stream.</param>
         /// <param name="destinationStream">Stream that receives the remapped values. It must be a created stream.</param>
         /// <param name="sourceStream">Stream that provides the values. It must be a created stream.</param>

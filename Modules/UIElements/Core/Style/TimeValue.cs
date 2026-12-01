@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.UIElements.StyleSheets;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
@@ -147,6 +148,7 @@ namespace UnityEngine.UIElements
             return $"{valueStr}{unitStr}";
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static bool TryParseString(string str, out TimeValue timeValue)
         {
             timeValue = default;

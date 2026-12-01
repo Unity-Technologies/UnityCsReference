@@ -13,7 +13,7 @@ namespace UnityEditor.Build.Profile
 {
     /// <summary>
     /// Build profile initialization metadata. Serialized as part of the <see cref="BuildProfileContext"/>
-    /// when a build profile is created. Used to track initialization state across domain reloads.
+    /// when a build profile is created. Used to track initialization state across code reloads.
     /// </summary>
     [Serializable]
     [VisibleToOtherModules("UnityEditor.BuildProfileModule")]
@@ -47,7 +47,7 @@ namespace UnityEditor.Build.Profile
 
             /// <summary>
             /// Derived platform requires GUID activation via EditorPrefs before
-            /// the platform module can be used. Waits for the domain reload
+            /// the platform module can be used. Waits for the code reload
             /// triggered by <see cref="BuildProfileModuleUtil.RequestScriptCompilation"/>
             /// before proceeding to <see cref="InstallingPackages"/> or <see cref="Ready"/>.
             /// </summary>
@@ -112,7 +112,7 @@ namespace UnityEditor.Build.Profile
 
         /// <summary>
         /// Set to true when entering <see cref="State.AwaitingDomainReload"/> and automatically
-        /// cleared by the domain reload (non-serialized). Guards against advancing the state machine
+        /// cleared by the code reload (non-serialized). Guards against advancing the state machine
         /// on the synchronous OnState call that fires before the reload has occurred.
         /// </summary>
         [NonSerialized]
@@ -120,8 +120,8 @@ namespace UnityEditor.Build.Profile
 
         /// <summary>
         /// Set to true when entering <see cref="State.AwaitingExtension"/> if the profile is expecting
-        /// extensions to be loaded in the current editor session. Cleared on domain reload (non-serialized).
-        /// Determines whether the bootstrap spinner should be shown until the first post-install domain reload completes.
+        /// extensions to be loaded in the current editor session. Cleared on code reload (non-serialized).
+        /// Determines whether the bootstrap spinner should be shown until the first post-install code reload completes.
         /// </summary>
         [NonSerialized]
         bool m_EnteredAwaitingExtensionThisSession;
@@ -330,7 +330,7 @@ namespace UnityEditor.Build.Profile
         /// <summary>
         /// Returns true when the profile's platform is a derived platform that has not yet
         /// been activated via its EditorPrefs key. Activation must happen before the platform
-        /// module can load, which requires a domain reload.
+        /// module can load, which requires a code reload.
         /// </summary>
         static bool RequiresDerivedPlatformActivation(BuildProfile profile)
         {
@@ -400,7 +400,7 @@ namespace UnityEditor.Build.Profile
 
         /// <summary>
         /// Sets up the callbacks for package installation progress and completion.
-        /// On domain reload these callbacks should be re-attached to ensure proper notification.
+        /// On code reload these callbacks should be re-attached to ensure proper notification.
         /// </summary>
         /// <param name="profile">Profile instance as referenced by <see cref="assetGUID"/>.</param>
         void AddPackageInstallationCallbacks(BuildProfile profile)
@@ -419,7 +419,7 @@ namespace UnityEditor.Build.Profile
         /// <summary>
         /// Re-checks the package registration on editor updates, which resume once the editor has finished
         /// the refresh that registers, imports and compiles the packages, also after an editor restart.
-        /// On domain reload these callbacks should be re-attached to ensure proper notification.
+        /// On code reload these callbacks should be re-attached to ensure proper notification.
         /// </summary>
         void AddPackageRegistrationCallbacks(BuildProfile profile)
         {
@@ -454,7 +454,7 @@ namespace UnityEditor.Build.Profile
         }
 
         /// <summary>
-        /// Sets up the entitlement claim completion callback. Re-attached on domain reload.
+        /// Sets up the entitlement claim completion callback. Re-attached on code reload.
         /// </summary>
         void AddEntitlementClaimCallbacks(BuildProfile profile)
         {

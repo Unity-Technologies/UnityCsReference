@@ -384,7 +384,7 @@ namespace UnityEditor
         UnityObject[] m_Targets;
         // One per target. Data-component and entity editors have no m_Targets, so only these carry their targets.
         internal EntityId[] m_TargetEntityIds;
-        // AssemblyQualifiedName of m_NonObjectTargetType; unlike the Type, it survives a domain reload.
+        // AssemblyQualifiedName of m_NonObjectTargetType; unlike the Type, it survives a code reload.
         string m_NonObjectTargetTypeName;
         // The data-component struct or Entity for editors without Object targets; null otherwise.
         internal Type m_NonObjectTargetType;

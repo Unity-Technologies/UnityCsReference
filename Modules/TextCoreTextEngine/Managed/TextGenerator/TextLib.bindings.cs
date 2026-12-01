@@ -290,6 +290,13 @@ namespace UnityEngine.TextCore.Text
             return buffer != IntPtr.Zero && length > 0 ? new string((char*)buffer, 0, length) : string.Empty;
         }
 
+        public static int GetParsedTextLength(IntPtr ptr)
+        {
+            int length = 0;
+            GetParsedTextBuffer(ptr, ref length);
+            return length;
+        }
+
         // Used for testing purposes
         public static extern NativeTextInfo GetTextInfo(IntPtr ptr);
 
@@ -298,6 +305,8 @@ namespace UnityEngine.TextCore.Text
 
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         public static extern float GetLineAscender(IntPtr ptr, int lineNumber);
+
+        public static extern int GetLineStartIndex(IntPtr ptr, int lineNumber);
 
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         public static extern float GetLineBaselineY(IntPtr ptr, int lineNumber);

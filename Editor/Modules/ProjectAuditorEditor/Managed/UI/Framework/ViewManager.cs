@@ -256,6 +256,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             m_PendingCategories = null;
             m_PendingModuleNames = null;
             m_Report = report;
+            MarkViewColumnWidthsAsDirty();
 
             ClearSearch();
         }

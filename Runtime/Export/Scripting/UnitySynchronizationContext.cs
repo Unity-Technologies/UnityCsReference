@@ -96,7 +96,7 @@ namespace UnityEngine
         }
 
         // SynchronizationContext must be set before any user code is executed. This is done on
-        // Initial domain load and domain reload at MonoManager ReloadAssembly
+        // Initial domain load and code reload at MonoManager ReloadAssembly
         [RequiredByNativeCode]
         private static void InitializeSynchronizationContext()
         {

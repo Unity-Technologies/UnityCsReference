@@ -45,6 +45,9 @@ namespace UnityEditor.Scripting.ScriptCompilation
             EditorApplication.quitting += CancelAndWaitForActiveBuildOnQuit;
         }
 
+        // Under MSBU, whether the build that raised compilationStarted is for the Editor rather than a player.
+        public static bool IsMsBuildCompilingForEditor() => MsBuildCompilationInterface.Instance.IsCompilingForEditor;
+
         static void CancelAndWaitForActiveBuildOnQuit()
         {
             editorCompilation?.CancelAndWaitForActiveBuild();
@@ -287,13 +290,15 @@ namespace UnityEditor.Scripting.ScriptCompilation
 
         public static EditorCompilation.TargetAssemblyInfo GetTargetAssembly(string scriptPath)
         {
+            if (MsBuildCompilationInterface.IsEnabled())
+                return MsBuildCompilationInterface.Instance.GetTargetAssembly(scriptPath);
             return Instance.GetTargetAssembly(scriptPath);
         }
 
         [RequiredByNativeCode]
         private static void GetTargetAssemblyNameAndFlags(string scriptPath, out string name, out int flags)
         {
-            var info = Instance.GetTargetAssembly(scriptPath);
+            var info = GetTargetAssembly(scriptPath);
             name = info.Name;
             flags = (int)info.Flags;
         }

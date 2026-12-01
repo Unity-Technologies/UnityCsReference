@@ -20,6 +20,17 @@ namespace Unity.Animations
         /// <summary>
         /// 2-bone IK solver settings.
         /// </summary>
+        /// <remarks>
+        /// The following example is a `MonoBehaviour` that plays a clip and makes an arm reach for a target, which it
+        /// converts from world space to character space.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
+        /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/ArmReachExample.cs#ReachWithTwoBoneIK}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         [GenerateTestsForBurstCompatibility]
         public struct TwoBoneIKData
         {
@@ -32,30 +43,34 @@ namespace Unity.Animations
 
             /// <summary>Root index of the limb hierarchy.</summary>
             public int RootIndex;
-            /// <summary>Middle index of the limb hierarchy, it must be a child of the root.</summary>
+            /// <summary>Middle index of the limb hierarchy. It must be a child of the root bone.</summary>
             public int MidIndex;
-            /// <summary>Tip index of the limb hierarchy, it must be a child of the mid bone.</summary>
+            /// <summary>Tip index of the limb hierarchy. It must be a child of the mid bone.</summary>
             public int TipIndex;
 
             /// <summary>
-            /// The weight to apply for calculating the desired position when reaching for the Target.
-            /// If set to 1, the Root and Mid bones will extend as far as necessary to try to reach the specified Target position. As with the constraint's overall weight, intermediate values are interpolated linearly.
+            /// The weight to apply for calculating the desired position when reaching for the target.
+            /// If set to 1, the root and mid bones will extend as far as necessary to try to reach the specified target position. As with the constraint's overall weight, intermediate values are interpolated linearly.
             /// </summary>
             public float TargetPositionWeight; // [0, 1]
             /// <summary>
-            /// The weight of the rotation applied to the Tip.
-            /// If set to 1, the Tip aligns it rotation to the specified Target. As with the constraint's overall weight, intermediate values are interpolated linearly.
+            /// The weight of the rotation applied to the tip.
+            /// If set to 1, the tip aligns its rotation to the specified target. As with the constraint's overall weight, intermediate values are interpolated linearly.
             /// </summary>
             public float TargetRotationWeight; // [0, 1]
             /// <summary>
-            /// The amount of influence the Hint has on the configuration of the hierarchy.
-            /// When set to 1, the Hint fully influences the hierarchy configuration. Set to 0 if the hint should be ignored.
+            /// The amount of influence the hint has on the configuration of the hierarchy.
+            /// When set to 1, the hint fully influences the hierarchy configuration. Set to 0 if the hint should be ignored.
             /// </summary>
             public float HintWeight; // [0, 1]
 
             /// <summary>
             /// Returns a set of default values for the TwoBoneIK solver.
             /// </summary>
+            /// <remarks>
+            /// <see cref="RootIndex"/>, <see cref="MidIndex"/>, and <see cref="TipIndex"/> are -1, which isn't a valid
+            /// bone index. Set them before you pass the data to <see cref="SolveTwoBoneIK(ref AnimationStream, in TwoBoneIKData, float)"/>.
+            /// </remarks>
             /// <returns>Default 2-bone IK solver settings.</returns>
             public static TwoBoneIKData Default() => new TwoBoneIKData
             {
@@ -79,7 +94,23 @@ namespace Unity.Animations
         /// <param name="stream">The animation stream to apply the solver to.</param>
         /// <param name="data">The solver settings. See <see cref="TwoBoneIKData"/>.</param>
         /// <param name="weight">The overall weight of the solver. If set to 0, the solver has no influence on the limb elements. When set to 1, it applies full influence with the current settings.</param>
-        /// <remarks>This solver does not work on non-uniform scaled hierarchies.</remarks>
+        /// <remarks>
+        /// This solver does not work on non-uniform scaled hierarchies.
+        ///
+        /// The target and the hint are in character space. <see cref="TwoBoneIKData.Default"/> sets
+        /// <see cref="TwoBoneIKData.TargetRotationWeight"/> to 1, so the tip takes the rotation of the target. To keep
+        /// the rotation of the tip, set the rotation of the target to it, or set the weight to 0.
+        ///
+        /// The following example is a `MonoBehaviour` that plays a clip and makes an arm reach for a target, which it
+        /// converts from world space to character space.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
+        /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/ArmReachExample.cs#ReachWithTwoBoneIK}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and a bone index, the
         /// target rotation, or the target offset rotation is invalid.</exception>
         public static void SolveTwoBoneIK(ref AnimationStream stream, in TwoBoneIKData data, float weight)
@@ -138,7 +169,7 @@ namespace Unity.Animations
             tipPos = stream.GetLocalToCharacterTranslation(data.TipIndex);
             ac = tipPos - rootPos;
 
-            stream.SetLocalToCharacterRotation(data.RootIndex, math.mul(MathUtility.fromToRotationSafe(ac, at), rootRot));
+            stream.SetLocalToCharacterRotation(data.RootIndex, math.mul(quaternion.FromToRotationSafe(ac, at), rootRot));
 
             if (hasHint)
             {
@@ -238,7 +269,9 @@ namespace Unity.Animations
         /// </summary>
         /// <param name="stream">The animation stream to apply the solver to.</param>
         /// <param name="data">The solver settings. See <see cref="PositionConstraintData"/>.</param>
-        /// <param name="weight">The overall weight of the solver. If set to 0, the solver has no influence on the constrained bone. When set to 1, it applies full influence with the current settings. Intermediate values are interpolated linearly.</param>
+        /// <param name="weight">The overall weight of the solver, clamped to the range from 0 to 1. A weight of 0 leaves the
+        /// constrained bone unchanged, and a weight of 1 applies the full constraint. Intermediate values blend
+        /// linearly.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the constrained
         /// bone index is invalid, or if the source buffers don't all have the same length.</exception>
         public static void SolvePositionConstraint(ref AnimationStream stream, in PositionConstraintData data, float weight)
@@ -308,7 +341,7 @@ namespace Unity.Animations
         /// and ignores the source arrays.</param>
         /// <param name="sourcePosition">The source position, in character space. To follow a world-space target, convert it first with <c>math.transform(math.inverse(characterToWorld), worldPosition)</c>.</param>
         /// <param name="sourceOffset">The additional translation offset to apply on the source position.</param>
-        /// <param name="weight">The overall weight of the solver, clamped to the range 0 to 1. A weight of 0 leaves the
+        /// <param name="weight">The overall weight of the solver, clamped to the range from 0 to 1. A weight of 0 leaves the
         /// constrained bone unchanged, and a weight of 1 applies the full constraint. Intermediate values blend
         /// linearly.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the constrained
@@ -367,7 +400,9 @@ namespace Unity.Animations
         /// </summary>
         /// <param name="stream">The animation stream to apply the solver to.</param>
         /// <param name="data">The solver settings. See <see cref="RotationConstraintData"/>.</param>
-        /// <param name="weight">The overall weight of the solver. If set to 0, the solver has no influence on the constrained bone. When set to 1, it applies full influence with the current settings. Intermediate values are interpolated linearly.</param>
+        /// <param name="weight">The overall weight of the solver, clamped to the range from 0 to 1. A weight of 0 leaves the
+        /// constrained bone unchanged, and a weight of 1 applies the full constraint. Intermediate values blend the
+        /// rotation with a normalized linear interpolation.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the constrained
         /// bone index or a rotation is invalid, or if the source buffers don't all have the same length.</exception>
         public static void SolveRotationConstraint(ref AnimationStream stream, in RotationConstraintData data, float weight)
@@ -428,7 +463,7 @@ namespace Unity.Animations
         /// <param name="sourceRotation">The source rotation, in character space. To follow a world-space target, convert it first with <c>math.mul(math.inverse(characterToWorld.rot), worldRotation)</c>.</param>
         /// <param name="sourceOffset">The rotation offset in the local space of the source. The solver multiplies it
         /// after <paramref name="sourceRotation"/>.</param>
-        /// <param name="weight">The overall weight of the solver, clamped to the range 0 to 1. A weight of 0 leaves the
+        /// <param name="weight">The overall weight of the solver, clamped to the range from 0 to 1. A weight of 0 leaves the
         /// constrained bone unchanged, and a weight of 1 applies the full constraint. Intermediate values blend the
         /// rotation with a normalized linear interpolation.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the constrained
@@ -507,7 +542,9 @@ namespace Unity.Animations
         /// </summary>
         /// <param name="stream">The animation stream to apply the solver to.</param>
         /// <param name="data">The solver settings. See <see cref="ParentConstraintData"/>.</param>
-        /// <param name="weight">The overall weight of the solver. If set to 0, the solver has no influence on the constrained bone. When set to 1, it applies full influence with the current settings. Intermediate values are interpolated linearly.</param>
+        /// <param name="weight">The overall weight of the solver, clamped to the range from 0 to 1. A weight of 0 leaves the
+        /// constrained bone unchanged, and a weight of 1 applies the full constraint. Intermediate values blend the
+        /// position linearly and the rotation with a normalized linear interpolation.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the constrained
         /// bone index or a rotation is invalid, or if the source buffers don't all have the same length.</exception>
         public static void SolveParentConstraint(ref AnimationStream stream, in ParentConstraintData data, float weight)
@@ -568,9 +605,9 @@ namespace Unity.Animations
         /// <param name="sourceTransform">The source transform, in character space. To follow a world-space target, convert it first with <c>math.mul(math.inverse(characterToWorld), worldTx)</c>.</param>
         /// <param name="sourceOffset">The offset in the local space of the source transform. The solver multiplies it
         /// after <paramref name="sourceTransform"/>.</param>
-        /// <param name="weight">The overall weight of the solver, clamped to the range 0 to 1. A weight of 0 leaves the
+        /// <param name="weight">The overall weight of the solver, clamped to the range from 0 to 1. A weight of 0 leaves the
         /// constrained bone unchanged, and a weight of 1 applies the full constraint. Intermediate values blend the
-        /// rotation with a normalized linear interpolation.</param>
+        /// position linearly and the rotation with a normalized linear interpolation.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the constrained
         /// bone index or a rotation is invalid.</exception>
         public static void SolveParentConstraint(ref AnimationStream stream, in ParentConstraintData data, RigidTransform sourceTransform, RigidTransform sourceOffset, float weight)
@@ -626,6 +663,25 @@ namespace Unity.Animations
         /// <summary>
         /// AimConstraint solver settings.
         /// </summary>
+        /// <remarks>
+        /// <see cref="LocalAxesMask"/> selects the axes of the constrained bone, in the space of its parent, around
+        /// which the constraint can rotate it. For example, a mask of (false, true, false) only turns the bone around
+        /// its y-axis. <see cref="RootUpAxis"/> keeps <see cref="UpAxis"/> as close as possible to an up direction in
+        /// character space, so the bone doesn't roll around its aim axis.
+        ///
+        /// The solver adds the rotations towards the sources by their weights. If the weights add up to more than 1, it
+        /// divides them by their sum. If they add up to less than 1, the bone only turns part of the way.
+        ///
+        /// The following example is a `MonoBehaviour` that makes the chest and the head of a character look at weighted
+        /// points of interest.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
+        /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AimConstraintExample.cs#LookAtPointsOfInterest}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         [GenerateTestsForBurstCompatibility]
         public struct AimConstraintData
         {
@@ -675,9 +731,22 @@ namespace Unity.Animations
         /// <summary>
         /// Aim constraint solver rotates a constrained bone to face a target position specified by one or more source objects.
         /// </summary>
+        /// <remarks>
+        /// The following example is a `MonoBehaviour` that makes the chest and the head of a character look at weighted
+        /// points of interest.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
+        /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AimConstraintExample.cs#LookAtPointsOfInterest}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         /// <param name="stream">The animation stream to apply the solver to.</param>
         /// <param name="data">The solver settings. See <see cref="AimConstraintData"/>.</param>
-        /// <param name="weight">The overall weight of the solver. If set to 0, the solver has no influence on the constrained bone. When set to 1, it applies full influence with the current settings. Intermediate values are interpolated linearly.</param>
+        /// <param name="weight">The overall weight of the solver, clamped to the range from 0 to 1. A weight of 0 leaves the
+        /// constrained bone unchanged, and a weight of 1 applies the full constraint. Intermediate values blend the
+        /// rotation with a normalized linear interpolation.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the constrained
         /// bone index or a rotation offset is invalid, or if the source buffers don't all have the same
         /// length.</exception>
@@ -740,7 +809,7 @@ namespace Unity.Animations
         /// <param name="sourcePosition">The source position, in character space. To aim at a world-space target, convert it first with <c>math.transform(math.inverse(characterToWorld), worldPosition)</c>.</param>
         /// <param name="sourceOffset">The rotation offset for the source, in the parent space of the constrained bone.
         /// The solver applies it after the rotation that aims the bone at the source.</param>
-        /// <param name="weight">The overall weight of the solver, clamped to the range 0 to 1. A weight of 0 leaves the
+        /// <param name="weight">The overall weight of the solver, clamped to the range from 0 to 1. A weight of 0 leaves the
         /// constrained bone unchanged, and a weight of 1 applies the full constraint. Intermediate values blend the
         /// rotation with a normalized linear interpolation.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the constrained
@@ -807,8 +876,8 @@ namespace Unity.Animations
                 crossDir = math.normalizesafe(math.select(float3.zero, crossDir, data.LocalAxesMask), float3.zero);
                 if (math.lengthsq(crossDir) > k_Epsilon)
                 {
-                    fromLocalDir = MathUtility.projectonplane(currentLocalDir, crossDir);
-                    toLocalDir = MathUtility.projectonplane(toLocalDir, crossDir);
+                    fromLocalDir = math.projectonplane(currentLocalDir, crossDir);
+                    toLocalDir = math.projectonplane(toLocalDir, crossDir);
                 }
                 else
                 {
@@ -823,7 +892,7 @@ namespace Unity.Animations
 
             rotToSource = quaternion.AxisAngle(
                 crossDir,
-                MathUtility.angle(fromLocalDir, toLocalDir)
+                math.angle(fromLocalDir, toLocalDir)
             );
 
             if (context.HasUpAxisCorrection)
@@ -877,11 +946,17 @@ namespace Unity.Animations
             /// <summary>Specifies the local axis on the source object from which the rotation is extracted and then redistributed to the twist nodes.</summary>
             public float3 LocalTwistAxis;
             /// <summary>
-            /// The list of twist node indices that will be influenced by the source rotation. These nodes are expected to be leaf boens in the hierarchy
-            /// (i.e. they have a common parent and no children) and should have their twist axes oriented the same as the source in their initial pose.
+            /// The list of twist node indices that the source rotation influences.
             /// </summary>
+            /// <remarks>
+            /// Use leaf bones in the hierarchy, in other words bones that have a common parent and no children. In their
+            /// initial pose, orient their twist axes the same way as the source.
+            /// </remarks>
             public NativeArray<int> TwistIndices;
-            /// <summary>The list of twist node weights [-1, 1] representating the cumulative percentage of the source twist rotation that should be inherited.</summary>
+            /// <summary>The list of twist node weights, from -1 to 1.</summary>
+            /// <remarks>
+            /// Each weight is the cumulative percentage of the source twist rotation that the twist node inherits.
+            /// </remarks>
             public NativeArray<float> TwistWeights; // [-1f, 1f]
 
             /// <summary>
@@ -900,6 +975,22 @@ namespace Unity.Animations
         /// Twist correction solver redistributes a percentage of a source's rotation to one or more twist nodes in order to correct
         /// the twist deformation of a body part that rotates on multiple axes.
         /// </summary>
+        /// <remarks>
+        /// The solver extracts the twist of <see cref="TwistCorrectionData.SourceRotation"/> relative to the default
+        /// rotation of the source, around <see cref="TwistCorrectionData.LocalTwistAxis"/>. The axis must be the x-, y-,
+        /// or z-axis. The solver sets the local rotation of each twist node to its share of that twist, and replaces the
+        /// default rotation of the node, so use twist nodes whose default rotation is the identity rotation.
+        ///
+        /// The following example is a `MonoBehaviour` that plays a clip and spreads the twist of the hand over two
+        /// twist bones of the forearm.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
+        /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/TwistCorrectionExample.cs#DistributeForearmTwist}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         /// <param name="stream">The animation stream to apply the solver to.</param>
         /// <param name="data">The solver settings. See <see cref="TwistCorrectionData"/>.</param>
         /// <param name="weight">The overall weight of the solver. If set to 0, the solver has no influence on the twist nodes. When set to 1, it applies full influence with the current settings. Intermediate values are interpolated linearly.</param>
@@ -928,7 +1019,7 @@ namespace Unity.Animations
                 Core.ValidateGreater(data.TwistIndices[i], -1);
 
                 float twistWeight = math.clamp(data.TwistWeights[i], -1f, 1f);
-                quaternion rot = math.nlerp(quaternion.identity, MathUtility.select(twistRot, invTwistRot, math.sign(twistWeight) < 0f), math.abs(twistWeight));
+                quaternion rot = math.nlerp(quaternion.identity, math.select(twistRot, invTwistRot, math.sign(twistWeight) < 0f), math.abs(twistWeight));
 
                 stream.SetLocalToParentRotation(data.TwistIndices[i], math.nlerp(defaultStream.GetLocalToParentRotation(data.TwistIndices[i]), rot, weight));
             }

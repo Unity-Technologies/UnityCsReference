@@ -296,10 +296,11 @@ namespace UnityEngine.UIElements
                 return rx * rectSize.x;
             }
 
-            // The renderer's fraction-space t, not the CSS gradient line, so pixel stops land where the ramp is drawn.
-            float t0 = LinearUV(Vector2.zero, gradient.angle).x;
-            float tx = (LinearUV(new Vector2(1f, 0f), gradient.angle).x - t0) / rectSize.x;
-            float ty = (LinearUV(new Vector2(0f, 1f), gradient.angle).x - t0) / rectSize.y;
+            float angle = gradient.angle;
+            bool toCorner = gradient.angleIsToCorner;
+            float t0 = LinearUV(Vector2.zero, angle, toCorner, rectSize).x;
+            float tx = (LinearUV(new Vector2(1f, 0f), angle, toCorner, rectSize).x - t0) / rectSize.x;
+            float ty = (LinearUV(new Vector2(0f, 1f), angle, toCorner, rectSize).x - t0) / rectSize.y;
             float magnitude = Mathf.Sqrt(tx * tx + ty * ty);
             return magnitude > 1e-6f ? 1f / magnitude : 0f;
         }
@@ -342,7 +343,7 @@ namespace UnityEngine.UIElements
             {
                 Vector2 uv = gradient.type == GradientType.Radial
                     ? RadialUV(corners[i], gradient.position, gradient.size, gradient.shape, Vector2.one)
-                    : LinearUV(corners[i], gradient.angle);
+                    : LinearUV(corners[i], gradient.angle, gradient.angleIsToCorner, Vector2.one);
 
                 vertices[i] = new VectorImageVertex
                 {
@@ -359,19 +360,22 @@ namespace UnityEngine.UIElements
         }
 
         // Per-vertex UV math mirrors shader semantics in Shaders/Includes/Internal/UnityUIE.cginc:447-486.
-        // Computed in element-fraction space [0,1]²; circles need the element's pixel size to undo the aspect stretch.
+        // Computed in element-fraction space [0,1]²; linear angles and circles need the element's pixel size to undo the aspect stretch.
 
-        internal static Vector2 LinearUV(Vector2 corner, float angleRadians)
+        internal static Vector2 LinearUV(Vector2 corner, float angleRadians, bool angleIsToCorner, Vector2 rectSize)
         {
             // CSS: 0 rad = "to top", clockwise. Direction in vertex space (+y down): (sin θ, -cos θ).
-            float dx = Mathf.Sin(angleRadians);
-            float dy = -Mathf.Cos(angleRadians);
+            // The projection runs in pixels, so scaling the fraction-space terms by the element size keeps
+            // the angle under any aspect ratio. A corner angle stays in the [0,1]² box (see angleIsToCorner).
+            Vector2 scale = angleIsToCorner ? Vector2.one : rectSize;
+            float dx = Mathf.Sin(angleRadians) * scale.x;
+            float dy = -Mathf.Cos(angleRadians) * scale.y;
 
             float nx = corner.x - 0.5f;
             float ny = corner.y - 0.5f;
             float proj = nx * dx + ny * dy;
 
-            // Half-projection of the [0,1]² box onto dir — makes t=0 and t=1 land on the touching corners.
+            // Half-projection of the box onto dir — makes t=0 and t=1 land on the touching corners.
             float halfExtent = 0.5f * (Mathf.Abs(dx) + Mathf.Abs(dy));
             float invSpan = halfExtent > 1e-6f ? 1f / (2f * halfExtent) : 0f;
             float t = (proj + halfExtent) * invSpan;
@@ -410,7 +414,12 @@ namespace UnityEngine.UIElements
 
         internal static Color32 SampleLinearAt(in BackgroundGradient gradient, float u, float v)
         {
-            float t = LinearUV(new Vector2(u, v), gradient.angle).x;
+            return SampleLinearAt(gradient, u, v, Vector2.one);
+        }
+
+        internal static Color32 SampleLinearAt(in BackgroundGradient gradient, float u, float v, Vector2 rectSize)
+        {
+            float t = LinearUV(new Vector2(u, v), gradient.angle, gradient.angleIsToCorner, rectSize).x;
             return SampleStops(gradient, Mathf.Clamp01(t));
         }
 

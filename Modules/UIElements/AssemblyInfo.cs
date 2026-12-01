@@ -6,6 +6,8 @@ using System.Runtime.CompilerServices;
 
 // OK: "friend" and test assemblies from the same product area, evolving in lockstep with this module
 
+[assembly: InternalsVisibleTo("UnityEngine.UIElementsControlsModule")]
+
 [assembly: InternalsVisibleTo("Unity.UIElements.Tests")]
 [assembly: InternalsVisibleTo("Unity.UIElements.PlayModeTests")]
 [assembly: InternalsVisibleTo("Unity.CrossModule.UIElementsUGUI.Tests.Runtime")]
@@ -68,9 +70,9 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("UnityEngine.VectorGraphicsModule")] // VectorImage
 [assembly: InternalsVisibleTo("UnityEngine.LocalizationRuntimeModule")] // LocalizedReference overrides the CustomBinding hooks
 [assembly: InternalsVisibleTo("Unity.Modules.VectorGraphics.Tests.Editor")]
-[assembly: InternalsVisibleTo("Unity.RenderPipelines.Universal.Runtime")]
+[assembly: InternalsVisibleTo("Unity.InternalAPIEngineBridge.RenderPipelines.Core.Runtime")]
+[assembly: InternalsVisibleTo("Unity.InternalAPIEngineBridge.RenderPipelines.Core.Editor")]
 [assembly: InternalsVisibleTo("Unity.RenderPipelines.Universal.2D.Runtime")]
-[assembly: InternalsVisibleTo("Unity.RenderPipelines.Universal.Editor")]
 
 // XR integration
 [assembly: InternalsVisibleTo("Unity.XR.Interaction.Toolkit")]

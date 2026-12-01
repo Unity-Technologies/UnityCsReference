@@ -16,12 +16,14 @@ using UnityEngine.TextCore;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.TextCore.Text;
 using static UnityEngine.UIElements.MeshGenerationContext;
+using UnityEngine.Bindings;
 
 #pragma warning disable CS0618 // TextShaderUtilities, TextCoreShaderGUI, TextCoreShaderGUISDF, TextCoreShaderGUIBitmap are obsolete; handled natively by ATG
 
 namespace UnityEngine.UIElements.UIR
 {
     // For tests
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     interface IMeshGenerator
     {
         VisualElement currentElement { get; set; }
@@ -39,6 +41,7 @@ namespace UnityEngine.UIElements.UIR
         public void ScheduleJobs(MeshGenerationContext mgc);
     }
 
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     class MeshGenerator : IMeshGenerator, IDisposable
     {
         const string k_MemoryLabelName = $"Renderer.{nameof(MeshGenerator)}";
@@ -615,6 +618,28 @@ namespace UnityEngine.UIElements.UIR
             bottomLeft = ConvertBorderRadiusPercentToPoints(borderRectSize, computedStyle.borderBottomLeftRadius);
             topRight = ConvertBorderRadiusPercentToPoints(borderRectSize, computedStyle.borderTopRightRadius);
             bottomRight = ConvertBorderRadiusPercentToPoints(borderRectSize, computedStyle.borderBottomRightRadius);
+
+            ScaleRadiiToFit(borderRectSize, ref topLeft, ref topRight, ref bottomRight, ref bottomLeft);
+        }
+
+        static float ScaleToFit(float length, float radiiSum)
+        {
+            return radiiSum > length ? length / radiiSum : 1.0f;
+        }
+
+        // CSS backgrounds-3 overlapping curves: a single factor for all radii keeps circular corners circular
+        public static void ScaleRadiiToFit(Vector2 size, ref Vector2 topLeft, ref Vector2 topRight, ref Vector2 bottomRight, ref Vector2 bottomLeft)
+        {
+            float scale = Mathf.Min(
+                Mathf.Min(ScaleToFit(size.x, topLeft.x + topRight.x), ScaleToFit(size.x, bottomLeft.x + bottomRight.x)),
+                Mathf.Min(ScaleToFit(size.y, topLeft.y + bottomLeft.y), ScaleToFit(size.y, topRight.y + bottomRight.y)));
+            if (scale >= 1.0f)
+                return;
+
+            topLeft *= scale;
+            topRight *= scale;
+            bottomRight *= scale;
+            bottomLeft *= scale;
         }
 
         public static void AdjustBackgroundSizeForBorders(VisualElement visualElement, ref MeshGenerator.RectangleParams rectParams)
@@ -1851,6 +1876,7 @@ namespace UnityEngine.UIElements.UIR
         {
             public GradientType type;
             public float angle;
+            public bool angleIsToCorner;
             public Vector2 position;
             public BackgroundGradientShape shape;
             public BackgroundGradientSize size;
@@ -1861,6 +1887,7 @@ namespace UnityEngine.UIElements.UIR
             {
                 type = gradient.type;
                 angle = gradient.angle;
+                angleIsToCorner = gradient.angleIsToCorner;
                 position = gradient.position;
                 shape = gradient.shape;
                 size = gradient.size;
@@ -1876,7 +1903,7 @@ namespace UnityEngine.UIElements.UIR
                     return center + (BackgroundGradientBaker.RadialUV(frac, position, size, shape, rect.size) - center) * uvScale;
                 }
 
-                var uv = BackgroundGradientBaker.LinearUV(frac, angle);
+                var uv = BackgroundGradientBaker.LinearUV(frac, angle, angleIsToCorner, rect.size);
                 uv.x *= uvScale;
                 return uv;
             }

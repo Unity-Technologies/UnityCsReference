@@ -14,17 +14,13 @@ namespace Unity.Animations
     {
         UnityObjectRef<Avatar> m_Rig;
 
-        bool IsValid => Rig.IsCreated;
+        delegate T[] RigReader<T>(ref RigDefinition rig);
 
-        BlobAssetReference<RigDefinition> Rig
+        // Holds a reference to the rig while it is read
+        T[] Read<T>(RigReader<T> read)
         {
-            get
-            {
-                // Return reference that we dispose right away, the blob asset will be used immediately after, without
-                // giving room for the blob asset to be unloaded.
-                using var blobObjectReference = m_Rig.Value.ToRigReference();
-                return blobObjectReference.AsBlobAssetReference();
-            }
+            using var rig = m_Rig.Value.ToRigReference();
+            return rig.IsValid ? read(ref rig.Value) : Array.Empty<T>();
         }
 
         public RigDebugView(UnityObjectRef<Avatar> rig)
@@ -32,175 +28,92 @@ namespace Unity.Animations
             m_Rig = rig;
         }
 
-        public StringHash[] SkeletonIds
+        public StringHash[] SkeletonIds => Read((ref RigDefinition rig) => rig.Skeleton.Ids.ToArray());
+
+        public int[] SkeletonParentIndices => Read((ref RigDefinition rig) => rig.Skeleton.ParentIndexes.ToArray());
+
+        public StringHash[] TranslationBindings => Read((ref RigDefinition rig) => rig.Bindings.TranslationBindings.ToArray());
+
+        public StringHash[] RotationBindings => Read((ref RigDefinition rig) => rig.Bindings.RotationBindings.ToArray());
+
+        public StringHash[] ScaleBindings => Read((ref RigDefinition rig) => rig.Bindings.ScaleBindings.ToArray());
+
+        public StringHash[] FloatBindings => Read((ref RigDefinition rig) => rig.Bindings.FloatBindings.ToArray());
+
+        public StringHash[] IntBindings => Read((ref RigDefinition rig) => rig.Bindings.IntBindings.ToArray());
+
+        public unsafe float3[] TranslationDefaultValues => Read((ref RigDefinition rig) =>
         {
-            get
-            {
-                return IsValid ? Rig.Value.Skeleton.Ids.ToArray() : Array.Empty<StringHash>();
-            }
-        }
+            var count = rig.Bindings.TranslationCurveCount / BindingSet.TranslationKeyFloatCount;
 
-        public int[] SkeletonParentIndices
+            float* floatPtr = (float*)rig.DefaultValues.GetUnsafePtr();
+            var data = new Ptr<float3>((float3*)(floatPtr + rig.Bindings.TranslationSamplesOffset));
+
+            float3[] values = new float3[count];
+            for (int i = 0; i < count; i++)
+                values[i] = data.GetRO(i);
+
+            return values;
+        });
+
+        public unsafe quaternion[] RotationDefaultValues => Read((ref RigDefinition rig) =>
         {
-            get
+            var count = rig.Bindings.RotationCurveCount / BindingSet.RotationKeyFloatCount;
+
+            float* floatPtr = (float*)rig.DefaultValues.GetUnsafePtr();
+            var data = new Ptr<quaternion4>((quaternion4*)(floatPtr + rig.Bindings.RotationSamplesOffset));
+
+            quaternion[] values = new quaternion[count];
+            for (int i = 0; i < count; i++)
             {
-                return IsValid ? Rig.Value.Skeleton.ParentIndexes.ToArray() : Array.Empty<int>();
+                int idx = i & 0x3; // equivalent to % 4
+                ref readonly quaternion4 q4 = ref data.GetRO(i >> 2);
+                values[i] = math.quaternion(q4.x[idx], q4.y[idx], q4.z[idx], q4.w[idx]);
             }
-        }
 
+            return values;
+        });
 
-        public StringHash[] TranslationBindings
+        public unsafe float3[] ScaleDefaultValues => Read((ref RigDefinition rig) =>
         {
-            get
-            {
-                return IsValid ? Rig.Value.Bindings.TranslationBindings.ToArray() : Array.Empty<StringHash>();
-            }
-        }
+            var count = rig.Bindings.ScaleCurveCount / BindingSet.ScaleKeyFloatCount;
 
-        public StringHash[] RotationBindings
+            float* floatPtr = (float*)rig.DefaultValues.GetUnsafePtr();
+            var data = new Ptr<float3>((float3*)(floatPtr + rig.Bindings.ScaleSamplesOffset));
+
+            float3[] values = new float3[count];
+            for (int i = 0; i < count; i++)
+                values[i] = data.GetRO(i);
+
+            return values;
+        });
+
+        public unsafe float[] FloatDefaultValues => Read((ref RigDefinition rig) =>
         {
-            get
-            {
-                return IsValid ? Rig.Value.Bindings.RotationBindings.ToArray() : Array.Empty<StringHash>();
-            }
-        }
+            var count = rig.Bindings.FloatCurveCount / BindingSet.FloatKeyFloatCount;
 
-        public StringHash[] ScaleBindings
+            float* floatPtr = (float*)rig.DefaultValues.GetUnsafePtr();
+            var data = new Ptr<float>((float*)(floatPtr + rig.Bindings.FloatSamplesOffset));
+
+            float[] values = new float[count];
+            for (int i = 0; i < count; i++)
+                values[i] = data.GetRO(i);
+
+            return values;
+        });
+
+        public unsafe int[] IntDefaultValues => Read((ref RigDefinition rig) =>
         {
-            get
-            {
-                return IsValid ? Rig.Value.Bindings.ScaleBindings.ToArray() : Array.Empty<StringHash>();
-            }
-        }
+            var count = rig.Bindings.IntCurveCount / BindingSet.IntKeyFloatCount;
 
-        public StringHash[] FloatBindings
-        {
-            get
-            {
-                return IsValid ? Rig.Value.Bindings.FloatBindings.ToArray() : Array.Empty<StringHash>();
-            }
-        }
+            float* floatPtr = (float*)rig.DefaultValues.GetUnsafePtr();
+            var data = new Ptr<int>((int*)(floatPtr + rig.Bindings.IntSamplesOffset));
 
-        public StringHash[] IntBindings
-        {
-            get
-            {
-                return IsValid ? Rig.Value.Bindings.IntBindings.ToArray() : Array.Empty<StringHash>();
-            }
-        }
+            int[] values = new int[count];
+            for (int i = 0; i < count; i++)
+                values[i] = data.GetRO(i);
 
-        public unsafe float3[] TranslationDefaultValues
-        {
-            get
-            {
-                if (!IsValid)
-                {
-                    return Array.Empty<float3>();
-                }
-
-                var count = Rig.Value.Bindings.TranslationCurveCount / BindingSet.TranslationKeyFloatCount;
-
-                float* floatPtr = (float*)Rig.Value.DefaultValues.GetUnsafePtr();
-                var data = new Ptr<float3>((float3*)(floatPtr + Rig.Value.Bindings.TranslationSamplesOffset));
-
-                float3[] values = new float3[count];
-                for (int i = 0; i < count; i++)
-                    values[i] = data.GetRO(i);
-
-                return values;
-            }
-        }
-
-        public unsafe quaternion[] RotationDefaultValues
-        {
-            get
-            {
-                if (!IsValid)
-                {
-                    return Array.Empty<quaternion>();
-                }
-
-                var count = Rig.Value.Bindings.RotationCurveCount / BindingSet.RotationKeyFloatCount;
-
-                float* floatPtr = (float*)Rig.Value.DefaultValues.GetUnsafePtr();
-                var data = new Ptr<quaternion4>((quaternion4*)(floatPtr + Rig.Value.Bindings.RotationSamplesOffset));
-
-                quaternion[] values = new quaternion[count];
-                for (int i = 0; i < count; i++)
-                {
-                    int idx = i & 0x3; // equivalent to % 4
-                    ref readonly quaternion4 q4 = ref data.GetRO(i >> 2);
-                    values[i] = math.quaternion(q4.x[idx], q4.y[idx], q4.z[idx], q4.w[idx]);
-                }
-
-                return values;
-            }
-        }
-
-        public unsafe float3[] ScaleDefaultValues
-        {
-            get
-            {
-                if (!IsValid)
-                {
-                    return Array.Empty<float3>();
-                }
-
-                var count = Rig.Value.Bindings.ScaleCurveCount / BindingSet.ScaleKeyFloatCount;
-
-                float* floatPtr = (float*)Rig.Value.DefaultValues.GetUnsafePtr();
-                var data = new Ptr<float3>((float3*)(floatPtr + Rig.Value.Bindings.ScaleSamplesOffset));
-
-                float3[] values = new float3[count];
-                for (int i = 0; i < count; i++)
-                    values[i] = data.GetRO(i);
-
-                return values;
-            }
-        }
-
-        public unsafe float[] FloatDefaultValues
-        {
-            get
-            {
-                if (!IsValid)
-                {
-                    return Array.Empty<float>();
-                }
-
-                var count = Rig.Value.Bindings.FloatCurveCount / BindingSet.FloatKeyFloatCount;
-
-                float* floatPtr = (float*)Rig.Value.DefaultValues.GetUnsafePtr();
-                var data = new Ptr<float>((float*)(floatPtr + Rig.Value.Bindings.FloatSamplesOffset));
-
-                float[] values = new float[count];
-                for (int i = 0; i < count; i++)
-                    values[i] = data.GetRO(i);
-
-                return values;
-            }
-        }
-
-        public unsafe int[] IntDefaultValues
-        {
-            get
-            {
-                if (!IsValid)
-                {
-                    return Array.Empty<int>();
-                }
-
-                var count = Rig.Value.Bindings.IntCurveCount / BindingSet.IntKeyFloatCount;
-
-                float* floatPtr = (float*)Rig.Value.DefaultValues.GetUnsafePtr();
-                var data = new Ptr<int>((int*)(floatPtr + Rig.Value.Bindings.IntSamplesOffset));
-
-                int[] values = new int[count];
-                for (int i = 0; i < count; i++)
-                    values[i] = data.GetRO(i);
-
-                return values;
-            }
-        }
+            return values;
+        });
     }
 }

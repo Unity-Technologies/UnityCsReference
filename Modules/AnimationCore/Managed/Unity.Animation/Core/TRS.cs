@@ -65,7 +65,7 @@ namespace Unity.Animations
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static float3 inverseTransform(TRS x, float3 pos) =>
-            math.mul(math.conjugate(x.r), pos - x.t) * rcpsafe(x.s);
+            math.mul(math.conjugate(x.r), pos - x.t) * math.rcpsafe(x.s);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static float3 rotate(TRS x, float3 dir) =>
@@ -76,7 +76,7 @@ namespace Unity.Animations
         {
             AffineTransform a;
             a.rs = math.float3x3(math.conjugate(x.r));
-            a.rs = math.scaleMul(rcpsafe(x.s), a.rs);
+            a.rs = math.scaleMul(math.rcpsafe(x.s), a.rs);
             a.t = math.mul(a.rs, -x.t);
             return a;
         }

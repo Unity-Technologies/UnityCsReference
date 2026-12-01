@@ -16,7 +16,9 @@ internal class MinimumEditorVersionInfoCard : PackageInformationCard
         if (!isVisible)
             return;
 
-        var minimumUnityVersion = !string.IsNullOrEmpty(version.minimumUnityVersion) ? version.minimumUnityVersion : L10n.Tr("Not set", null);
+        var minimumUnityVersion = version.editorCompatibility.minimumUnityVersion;
+        if (string.IsNullOrEmpty(minimumUnityVersion))
+            minimumUnityVersion = L10n.Tr("Not set", null);
         contentText = minimumUnityVersion;
     }
 }

@@ -27,7 +27,7 @@ namespace Unity.Animations
         internal static void Bake(AvatarMask mask)
         {
             using var builder = WeightMaskBuilder.Create(mask, Allocator.Temp);
-            using var weightMask = builder.ToWeightMask(Allocator.Temp);
+            using var weightMask = builder.ToWeightMask();
             mask.SetBlobAsset(weightMask, WeightMask.BlobVersion);
         }
     }

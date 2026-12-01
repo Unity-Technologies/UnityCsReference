@@ -88,7 +88,8 @@ namespace UnityEngine.UIElements
         /// The position of the text cursor inside the element's <see cref="VisualElement.contentRect"/>.
         /// </summary>
         public Vector2 cursorPosition { get; }
-        internal float lineHeightAtCursorPosition  { get; }
+        internal float lineHeightAtCursorPosition  { [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")] get; }
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal float cursorWidth { get; set; }
 
 
@@ -206,6 +207,8 @@ namespace UnityEngine.UIElements
         public ITextSelection selection => this;
 
         TextSelectingManipulator m_SelectingManipulator;
+
+        internal void SyncSelectionStateFromNative() => m_SelectingManipulator?.m_SelectingUtilities.SyncStateFromNative();
 
         bool m_IsSelectable;
 
@@ -524,6 +527,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal Color selectionColor
         {
             get => m_SelectionColor;
@@ -548,6 +552,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal Color cursorColor
         {
             get => m_CursorColor;

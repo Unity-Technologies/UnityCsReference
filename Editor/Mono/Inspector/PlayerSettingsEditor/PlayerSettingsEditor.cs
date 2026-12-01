@@ -45,15 +45,6 @@ namespace UnityEditor
     [VisibleToOtherModules("UnityEditor.BuildProfileModule")]
     internal partial class PlayerSettingsEditor : Editor
     {
-        class Styles
-        {
-            public static readonly GUIStyle categoryBox = new GUIStyle(EditorStyles.frameBox);
-            static Styles()
-            {
-                categoryBox.padding.left = 4;
-            }
-        }
-
         class SettingsContentNonSearchable
         {
             public static readonly GUIContent[] memorylessModeNames = { L10n.TextContent("Unused", null, null, null), L10n.TextContent("Forced", null, null, null), L10n.TextContent("Automatic", null, null, null) };
@@ -177,6 +168,8 @@ namespace UnityEditor
             public static readonly GUIContent allowedAutoRotateToLandscapeRight = L10n.TextContent("Landscape Right", null, null, null);
             public static readonly GUIContent allowedAutoRotateToLandscapeLeft = L10n.TextContent("Landscape Left", null, null, null);
             public static readonly GUIContent UIRequiresFullScreen = L10n.TextContent("Requires Fullscreen", null, null, null);
+            public static readonly GUIContent iOSMinimumWindowWidth = L10n.TextContent("Minimum Window Width", "The minimum width in points to which the window can be resized on iPad. Set to 0 for no restriction.", null, null);
+            public static readonly GUIContent iOSMinimumWindowHeight = L10n.TextContent("Minimum Window Height", "The minimum height in points to which the window can be resized on iPad. Set to 0 for no restriction.", null, null);
             public static readonly GUIContent UIStatusBarHidden = L10n.TextContent("Status Bar Hidden", null, null, null);
             public static readonly GUIContent UIStatusBarStyle = L10n.TextContent("Status Bar Style", null, null, null);
             public static readonly GUIContent fullscreenMode = L10n.TextContent("Fullscreen Mode ", " Not all platforms support all modes", null, null);
@@ -400,6 +393,8 @@ namespace UnityEditor
         SerializedProperty m_UIRequiresPersistentWiFi;
         SerializedProperty m_UIStatusBarHidden;
         SerializedProperty m_UIRequiresFullScreen;
+        SerializedProperty m_IOSMinimumWindowWidth;
+        SerializedProperty m_IOSMinimumWindowHeight;
         SerializedProperty m_UIStatusBarStyle;
 
         SerializedProperty m_InsecureHttpOption;
@@ -563,6 +558,30 @@ namespace UnityEditor
         // Preset check
         bool isPresetWindowOpen = false;
         bool hasPresetWindowClosed = false;
+        // Values that change while the Preset window is open, or on the frame it closes, come from previews; the snapshot comparison on close decides the recompile
+        bool isPresetSelectorActive => isPresetWindowOpen || hasPresetWindowClosed;
+        ScriptCompilationSettings m_ScriptCompilationSettingsBeforePreset;
+
+        // The settings the Player Settings editor recompiles scripts for, see RecompileReason
+        struct ScriptCompilationSettings
+        {
+            public string scriptingDefines;
+            public string[] additionalCompilerArguments;
+            public ApiCompatibilityLevel apiCompatibilityLevel;
+            public EditorAssembliesCompatibilityLevel editorAssembliesCompatibilityLevel;
+            public bool suppressCommonWarnings;
+            public bool useDeterministicCompilation;
+
+            public bool Equals(ScriptCompilationSettings other)
+            {
+                return scriptingDefines == other.scriptingDefines
+                    && ArrayUtility.ArrayEquals(additionalCompilerArguments, other.additionalCompilerArguments)
+                    && apiCompatibilityLevel == other.apiCompatibilityLevel
+                    && editorAssembliesCompatibilityLevel == other.editorAssembliesCompatibilityLevel
+                    && suppressCommonWarnings == other.suppressCommonWarnings
+                    && useDeterministicCompilation == other.useDeterministicCompilation;
+            }
+        }
 
         // True when user has modified auto graphics API setting in the current session
         [AutoStaticsCleanupOnCodeReload] // session flag: persisting true would incorrectly trigger the restart prompt after reload
@@ -974,6 +993,8 @@ namespace UnityEditor
 
 
             m_UIRequiresFullScreen          = FindPropertyAssert("uIRequiresFullScreen");
+            m_IOSMinimumWindowWidth         = FindPropertyAssert("iosMinimumWindowWidth");
+            m_IOSMinimumWindowHeight        = FindPropertyAssert("iosMinimumWindowHeight");
 
             m_UIStatusBarHidden             = FindPropertyAssert("uIStatusBarHidden");
             m_UIStatusBarStyle              = FindPropertyAssert("uIStatusBarStyle");
@@ -1392,11 +1413,29 @@ namespace UnityEditor
                 return;
 
             bool isOpen = PresetEditorHelper.presetEditorOpen;
+            if (isOpen && !isPresetWindowOpen)
+                m_ScriptCompilationSettingsBeforePreset = GetScriptCompilationSettings();
+
             hasPresetWindowClosed = (isPresetWindowOpen && !isOpen);
             isPresetWindowOpen = isOpen;
 
             if (isPresetWindowOpen)
                 PlayerSettings.isHandlingScriptRecompile = false;
+        }
+
+        ScriptCompilationSettings GetScriptCompilationSettings()
+        {
+            var activeBuildTarget = NamedBuildTarget.FromActiveSettings(EditorUserBuildSettings.activeBuildTarget);
+            return new ScriptCompilationSettings
+            {
+                scriptingDefines = GetScriptingDefineSymbolsForGroup(activeBuildTarget),
+                additionalCompilerArguments = GetAdditionalCompilerArgumentsForGroup(activeBuildTarget),
+                apiCompatibilityLevel = GetApiCompatibilityLevelForTarget(activeBuildTarget),
+                // The level the editor assemblies compile with, which other platforms' API levels can override
+                editorAssembliesCompatibilityLevel = PlayerSettings.GetEditorAssembliesCompatibilityLevel(),
+                suppressCommonWarnings = m_SuppressCommonWarnings.boolValue,
+                useDeterministicCompilation = m_UseDeterministicCompilation.boolValue,
+            };
         }
 
         private void SetReason(string reason)
@@ -1545,11 +1584,13 @@ namespace UnityEditor
 
                 if (hasPresetWindowClosed)
                 {
-                    // We recompile after the window is closed just to make sure all the values are set/shown correctly.
-                    // There might be a smarter idea where you detect the values that have changed and only do it if it's required,
-                    // but the way the Preset window applies those changes as well as the way IMGUI works makes it difficult to track.
-                    SetReason(RecompileReason.presetChanged);
+                    if (!GetScriptCompilationSettings().Equals(m_ScriptCompilationSettingsBeforePreset))
+                        SetReason(RecompileReason.presetChanged);
 
+                    // The lists belong to the platform they were last drawn for, which can differ from the selected tab
+                    if (!string.IsNullOrEmpty(lastNamedBuildTarget.TargetName))
+                        ReloadScriptCompilationLists(lastNamedBuildTarget);
+                    ReloadCachedStateAfterPreset();
                     OnPresetSelectorClosed();
                 }
                 else if (HasReasonToCompile())
@@ -1610,7 +1651,7 @@ namespace UnityEditor
                 m_SectionAnimators.Add(new AnimBool());
             bool enabled = GUI.enabled;
             GUI.enabled = true; // we don't want to disable the expand behavior
-            EditorGUILayout.BeginVertical(Styles.categoryBox);
+            EditorGUILayout.BeginVertical();
             Rect r = GUILayoutUtility.GetRect(20, 21);
             EditorGUI.BeginChangeCheck();
             bool expanded = EditorGUI.FoldoutTitlebar(r, header, m_SelectedSection.value == nr, true, EditorStyles.inspectorTitlebarFlat, EditorStyles.inspectorTitlebarText);
@@ -1670,7 +1711,7 @@ namespace UnityEditor
                 }
                 else
                 {
-                    GUILayout.Label(SettingsContent.resolutionTitle, EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(SettingsContent.resolutionTitle, EditorStyles.boldLabel);
                     if (SupportsRunInBackground(namedBuildTarget))
                         EditorGUILayout.PropertyField(m_RunInBackground, SettingsContent.runInBackground);
 
@@ -1726,7 +1767,7 @@ namespace UnityEditor
 
                     if (settingsExtension != null && settingsExtension.SupportsOrientation())
                     {
-                        GUILayout.Label(SettingsContent.orientationTitle, EditorStyles.boldLabel);
+                        EditorGUILayout.LabelField(SettingsContent.orientationTitle, EditorStyles.boldLabel);
 
                         EditorGUILayout.PropertyField(m_DefaultScreenOrientation, SettingsContent.defaultScreenOrientation);
 
@@ -1737,7 +1778,7 @@ namespace UnityEditor
 
                             EditorGUI.indentLevel++;
 
-                            GUILayout.Label(SettingsContent.allowedOrientationTitle, EditorStyles.boldLabel);
+                            EditorGUILayout.LabelField(SettingsContent.allowedOrientationTitle, EditorStyles.boldLabel);
 
                             bool somethingAllowed = m_AllowedAutoRotateToPortrait.boolValue
                                 || m_AllowedAutoRotateToPortraitUpsideDown.boolValue
@@ -1761,11 +1802,13 @@ namespace UnityEditor
 
                     if (namedBuildTarget == NamedBuildTarget.iOS)
                     {
-                        GUILayout.Label(SettingsContent.multitaskingSupportTitle, EditorStyles.boldLabel);
+                        EditorGUILayout.LabelField(SettingsContent.multitaskingSupportTitle, EditorStyles.boldLabel);
                         EditorGUILayout.PropertyField(m_UIRequiresFullScreen, SettingsContent.UIRequiresFullScreen);
+                        EditorGUILayout.PropertyField(m_IOSMinimumWindowWidth, SettingsContent.iOSMinimumWindowWidth);
+                        EditorGUILayout.PropertyField(m_IOSMinimumWindowHeight, SettingsContent.iOSMinimumWindowHeight);
                         EditorGUILayout.Space();
 
-                        GUILayout.Label(SettingsContent.statusBarTitle, EditorStyles.boldLabel);
+                        EditorGUILayout.LabelField(SettingsContent.statusBarTitle, EditorStyles.boldLabel);
                         EditorGUILayout.PropertyField(m_UIStatusBarHidden, SettingsContent.UIStatusBarHidden);
                         EditorGUILayout.PropertyField(m_UIStatusBarStyle, SettingsContent.UIStatusBarStyle);
                         EditorGUILayout.Space();
@@ -1776,7 +1819,7 @@ namespace UnityEditor
                     // Standalone Player
                     if (namedBuildTarget == NamedBuildTarget.Standalone)
                     {
-                        GUILayout.Label(SettingsContent.standalonePlayerOptionsTitle, EditorStyles.boldLabel);
+                        EditorGUILayout.LabelField(SettingsContent.standalonePlayerOptionsTitle, EditorStyles.boldLabel);
 
                         EditorGUILayout.PropertyField(m_UsePlayerLog, SettingsContent.usePlayerLog);
 
@@ -2497,7 +2540,7 @@ namespace UnityEditor
                 EditorGUILayout.HelpBox(SettingsContentNonSearchable.appleSiliconOpenGLWarning.text, MessageType.Warning, true);
             }
 
-            deviceList.DoLayoutList();
+            DoLayoutListIndented(deviceList);
 
             // Entities Graphics does not support Web platforms, so no need to check
             if (targetPlatform != BuildTarget.WebGL)
@@ -2690,7 +2733,8 @@ namespace UnityEditor
             m_ColorGamutList.drawElementCallback = (rect, index, selected, focused) =>
                 DrawColorGamutElement(targetGroup, rect, index, selected, focused);
 
-            m_ColorGamutList.DoLayoutList();
+            EditorGUILayout.Space();
+            DoLayoutListIndented(m_ColorGamutList);
         }
 
         public void DebugAndCrashReportingGUI(BuildPlatform platform,
@@ -2705,7 +2749,7 @@ namespace UnityEditor
             {
                 {
                     // Crash reporting
-                    GUILayout.Label(SettingsContent.crashReportingTitle, EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(SettingsContent.crashReportingTitle, EditorStyles.boldLabel);
                     EditorGUILayout.PropertyField(m_LogObjCUncaughtExceptions, SettingsContent.logObjCUncaughtExceptions);
 
                     GUIContent crashReportApiContent = SettingsContent.enableCrashReportAPI;
@@ -2831,7 +2875,7 @@ namespace UnityEditor
 
         private void OtherSectionShaderSettingsGUI(BuildPlatform platform)
         {
-            GUILayout.Label(SettingsContent.shaderSectionTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.shaderSectionTitle, EditorStyles.boldLabel);
 
             using (new EditorGUI.DisabledScope(EditorApplication.isPlaying || EditorApplication.isCompiling))
             {
@@ -2858,7 +2902,7 @@ namespace UnityEditor
 
             EditorGUILayout.PropertyField(m_KeepLoadedShadersAlive, SettingsContent.keepLoadedShadersAlive);
 
-            GUILayout.Label(SettingsContent.shaderVariantLoadingTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.shaderVariantLoadingTitle, EditorStyles.boldLabel);
 
             EditorGUI.BeginChangeCheck();
             int defaultChunkSize = m_CurrentTarget.GetDefaultShaderChunkSizeInMB_Internal();
@@ -2915,7 +2959,7 @@ namespace UnityEditor
         private void OtherSectionRenderingGUI(BuildPlatform platform, ISettingEditorExtension settingsExtension)
         {
             // Rendering related settings
-            GUILayout.Label(SettingsContent.renderingTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.renderingTitle, EditorStyles.boldLabel);
 
             // Color space (supported by all non deprecated platforms)
             using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) // switching color spaces in play mode is not supported
@@ -3614,7 +3658,7 @@ namespace UnityEditor
             // Identification
             if (settingsExtension != null && settingsExtension.HasIdentificationGUI())
             {
-                GUILayout.Label(SettingsContent.identificationTitle, EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(SettingsContent.identificationTitle, EditorStyles.boldLabel);
                 settingsExtension.IdentificationSectionGUI();
 
                 EditorGUILayout.Space();
@@ -3627,7 +3671,7 @@ namespace UnityEditor
             if (settingsExtension != null && !settingsExtension.ShouldShowVulkanSettings())
                 return;
 
-            GUILayout.Label(SettingsContent.vulkanSettingsTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.vulkanSettingsTitle, EditorStyles.boldLabel);
             if (!IsPreset())
             {
                 EditorGUILayout.PropertyField(m_VulkanEnableSetSRGBWrite, SettingsContent.vulkanEnableSetSRGBWrite);
@@ -3661,7 +3705,7 @@ namespace UnityEditor
                 : BuildTargetDiscovery.BuildTargetSupportsRenderer(buildPlatform, GraphicsDeviceType.Direct3D12);
             if (!supportsD3D12) return;
 
-            GUILayout.Label(SettingsContent.d3d12SettingsTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.d3d12SettingsTitle, EditorStyles.boldLabel);
 
             EditorGUILayout.PropertyField(m_D3D12FilterListsAsset, SettingsContent.d3d12FilterLists);
 
@@ -3677,7 +3721,7 @@ namespace UnityEditor
         private void OtherSectionWebGPUSettingsGUI(BuildPlatform buildPlatform, ISettingEditorExtension settingsExtension)
         {
             if (buildPlatform.namedBuildTarget != NamedBuildTarget.WebGL) return;
-            GUILayout.Label(SettingsContent.webGPUSettingsTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.webGPUSettingsTitle, EditorStyles.boldLabel);
 
             EditorGUILayout.PropertyField(m_WebGPUFilterListAsset, SettingsContent.webGPUFilterLists);
 
@@ -3966,7 +4010,7 @@ namespace UnityEditor
         private void OtherSectionConfigurationGUI(BuildPlatform platform, ISettingEditorExtension settingsExtension)
         {
             // Configuration
-            GUILayout.Label(SettingsContent.configurationTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.configurationTitle, EditorStyles.boldLabel);
 
             // scripting runtime settings in play mode are not supported
             using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
@@ -4386,7 +4430,7 @@ namespace UnityEditor
         private void OtherSectionScriptCompilationGUI(BuildPlatform platform)
         {
             // Configuration
-            GUILayout.Label(SettingsContent.scriptCompilationTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.scriptCompilationTitle, EditorStyles.boldLabel);
 
             // User script defines
             using (new EditorGUI.DisabledScope(m_SerializedObject.isEditingMultipleObjects))
@@ -4400,7 +4444,7 @@ namespace UnityEditor
 
                     if (lastNamedBuildTarget.TargetName == platform.namedBuildTarget.TargetName)
                     {
-                        scriptingDefineSymbolsList.DoLayoutList();
+                        DoLayoutListIndented(scriptingDefineSymbolsList);
                     }
                     else
                     {
@@ -4469,7 +4513,7 @@ namespace UnityEditor
                     {
                         if (lastNamedBuildTarget.TargetName == platform.namedBuildTarget.TargetName)
                         {
-                            additionalCompilerArgumentsReorderableList.DoLayoutList();
+                            DoLayoutListIndented(additionalCompilerArgumentsReorderableList);
                         }
                         else
                         {
@@ -4517,7 +4561,8 @@ namespace UnityEditor
             if (serializedSuppressCommonWarnings != m_SuppressCommonWarnings.boolValue)
             {
                 serializedSuppressCommonWarnings = m_SuppressCommonWarnings.boolValue;
-                SetReason(RecompileReason.suppressCommonWarningsModified);
+                if (!isPresetSelectorActive)
+                    SetReason(RecompileReason.suppressCommonWarningsModified);
             }
 
             // Use deterministic compliation
@@ -4525,7 +4570,8 @@ namespace UnityEditor
             if (serializedUseDeterministicCompilation != m_UseDeterministicCompilation.boolValue)
             {
                 serializedUseDeterministicCompilation = m_UseDeterministicCompilation.boolValue;
-                SetReason(RecompileReason.useDeterministicCompilationModified);
+                if (!isPresetSelectorActive)
+                    SetReason(RecompileReason.useDeterministicCompilationModified);
             }
         }
 
@@ -4673,7 +4719,7 @@ namespace UnityEditor
         private void OtherSectionOptimizationGUI(BuildPlatform platform)
         {
             // Optimization
-            GUILayout.Label(SettingsContent.optimizationTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.optimizationTitle, EditorStyles.boldLabel);
 
             if (platform.namedBuildTarget == NamedBuildTarget.Server)
                 EditorGUILayout.PropertyField(m_DedicatedServerOptimizations, SettingsContent.dedicatedServerOptimizations);
@@ -4816,7 +4862,7 @@ namespace UnityEditor
 
         private void OtherSectionLoggingGUI()
         {
-            GUILayout.Label(SettingsContent.loggingTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.loggingTitle, EditorStyles.boldLabel);
 
             using (var vertical = new EditorGUILayout.VerticalScope())
             {
@@ -4866,7 +4912,7 @@ namespace UnityEditor
 
         private void OtherSectionLegacyGUI(BuildPlatform platform)
         {
-            GUILayout.Label(SettingsContent.legacyTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.legacyTitle, EditorStyles.boldLabel);
 
             EditorGUILayout.PropertyField(m_LegacyClampBlendShapeWeights, SettingsContent.legacyClampBlendShapeWeights);
 
@@ -4875,7 +4921,7 @@ namespace UnityEditor
 
         private void OtherSectionCaptureLogsGUI(NamedBuildTarget namedBuildTarget)
         {
-            GUILayout.Label(SettingsContent.captureLogsTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(SettingsContent.captureLogsTitle, EditorStyles.boldLabel);
 
             bool val = GetCaptureStartupLogsForTarget(namedBuildTarget);
             bool newVal = EditorGUILayout.Toggle(SettingsContent.captureStartupLogs, val);
@@ -5137,7 +5183,7 @@ namespace UnityEditor
         {
             scriptingDefinesList = new List<string>(m_SerializedScriptingDefinesArray);
             scriptingDefineSymbolsList.list = scriptingDefinesList;
-            scriptingDefineSymbolsList.DoLayoutList();
+            DoLayoutListIndented(scriptingDefineSymbolsList);
             hasScriptingDefinesBeenModified = false;
         }
 
@@ -5154,12 +5200,108 @@ namespace UnityEditor
             additionalCompilerArgumentsReorderableList.onChangedCallback = SetAdditionalCompilerArgumentListDirty;
         }
 
+        // Presets write the serialized settings directly. Reload the edited copies whose settings changed, so a later Apply doesn't write stale entries,
+        // and keep unapplied edits when their settings are unchanged.
+        void ReloadScriptCompilationLists(NamedBuildTarget namedBuildTarget)
+        {
+            var scriptingDefines = ScriptingDefinesHelper.ConvertScriptingDefineStringToArray(GetScriptingDefineSymbolsForGroup(namedBuildTarget));
+            if (!ArrayUtility.ArrayEquals(scriptingDefines, m_SerializedScriptingDefinesArray))
+            {
+                // Dialogs can't be shown while the inspector draws, macOS cancels them
+                if (hasScriptingDefinesBeenModified)
+                    EditorApplication.delayCall += () => ResolvePendingScriptingDefines(namedBuildTarget);
+                else
+                    ResetScriptingDefinesList(scriptingDefines);
+            }
+
+            var additionalCompilerArguments = GetAdditionalCompilerArgumentsForGroup(namedBuildTarget);
+            if (!ArrayUtility.ArrayEquals(additionalCompilerArguments, serializedAdditionalCompilerArguments))
+            {
+                if (hasAdditionalCompilerArgumentsBeenModified)
+                    EditorApplication.delayCall += () => ResolvePendingAdditionalCompilerArguments(namedBuildTarget);
+                else
+                    ResetAdditionalCompilerArgumentsList(additionalCompilerArguments);
+            }
+        }
+
+        void ResolvePendingScriptingDefines(NamedBuildTarget namedBuildTarget)
+        {
+            if (this == null || !hasScriptingDefinesBeenModified)
+                return;
+
+            serializedObject.UpdateIfRequiredOrScript();
+            if (EditorUtility.DisplayDialog("Scripting Define Symbols Have Been Modified", "Do you want to apply changes?", "Apply", "Revert"))
+            {
+                SetScriptingDefineSymbolsForGroup(namedBuildTarget, scriptingDefinesList.ToArray());
+                serializedObject.ApplyModifiedProperties();
+                if (IsActiveBuildTarget(namedBuildTarget))
+                {
+                    SetReason(RecompileReason.scriptingDefineSymbolsModified);
+                    RecompileScripts();
+                }
+            }
+
+            ResetScriptingDefinesList(ScriptingDefinesHelper.ConvertScriptingDefineStringToArray(GetScriptingDefineSymbolsForGroup(namedBuildTarget)));
+            Repaint();
+            SettingsService.RepaintAllSettingsWindow();
+        }
+
+        void ResolvePendingAdditionalCompilerArguments(NamedBuildTarget namedBuildTarget)
+        {
+            if (this == null || !hasAdditionalCompilerArgumentsBeenModified)
+                return;
+
+            serializedObject.UpdateIfRequiredOrScript();
+            if (EditorUtility.DisplayDialog("Additional Compiler Arguments Have Been Modified", "Do you want to apply changes?", "Apply", "Revert"))
+            {
+                SetAdditionalCompilerArgumentsForGroup(namedBuildTarget, additionalCompilerArgumentsList.ToArray());
+                serializedObject.ApplyModifiedProperties();
+                if (IsActiveBuildTarget(namedBuildTarget))
+                {
+                    SetReason(RecompileReason.additionalCompilerArgumentsModified);
+                    RecompileScripts();
+                }
+            }
+
+            ResetAdditionalCompilerArgumentsList(GetAdditionalCompilerArgumentsForGroup(namedBuildTarget));
+            Repaint();
+            SettingsService.RepaintAllSettingsWindow();
+        }
+
+        static bool IsActiveBuildTarget(NamedBuildTarget namedBuildTarget) =>
+            namedBuildTarget.TargetName == NamedBuildTarget.FromActiveSettings(EditorUserBuildSettings.activeBuildTarget).TargetName;
+
+        void ResetScriptingDefinesList(string[] scriptingDefines)
+        {
+            m_SerializedScriptingDefinesArray = scriptingDefines;
+            scriptingDefinesList = new List<string>(scriptingDefines);
+            if (scriptingDefineSymbolsList != null)
+                scriptingDefineSymbolsList.list = scriptingDefinesList;
+            hasScriptingDefinesBeenModified = false;
+        }
+
+        void ResetAdditionalCompilerArgumentsList(string[] additionalCompilerArguments)
+        {
+            serializedAdditionalCompilerArguments = additionalCompilerArguments;
+            additionalCompilerArgumentsList = new List<string>(additionalCompilerArguments);
+            if (additionalCompilerArgumentsReorderableList != null)
+                additionalCompilerArgumentsReorderableList.list = additionalCompilerArgumentsList;
+            hasAdditionalCompilerArgumentsBeenModified = false;
+        }
+
         void UpdateAdditionalCompilerArgumentsLists()
         {
             additionalCompilerArgumentsList = new List<string>(serializedAdditionalCompilerArguments);
             additionalCompilerArgumentsReorderableList.list = additionalCompilerArgumentsList;
-            additionalCompilerArgumentsReorderableList.DoLayoutList();
+            DoLayoutListIndented(additionalCompilerArgumentsReorderableList);
             hasAdditionalCompilerArgumentsBeenModified = false;
+        }
+
+        internal static void DoLayoutListIndented(ReorderableList list)
+        {
+            var rect = GUILayoutUtility.GetRect(0, list.GetHeight());
+            rect.xMin += EditorGUI.indent + 4;
+            list.DoList(rect);
         }
 
         private struct PlayerSettingsBox
@@ -5224,6 +5366,14 @@ namespace UnityEditor
             }
 
             m_boxes.Sort((a, b) => a.order.CompareTo(b.order));
+        }
+
+        // Presets change the settings without the domain reload that used to recreate this editor, so rebuild the lists cached from them that SerializedObjectUpdated doesn't refresh
+        void ReloadCachedStateAfterPreset()
+        {
+            // Rebuilt from the current settings when next drawn, as after OnEnable
+            m_GraphicsDeviceLists.Clear();
+            SyncColorGamuts();
         }
 
         void SyncColorGamuts()

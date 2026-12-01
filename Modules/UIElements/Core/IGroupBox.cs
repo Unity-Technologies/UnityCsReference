@@ -2,6 +2,7 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using UnityEngine.Bindings;
 namespace UnityEngine.UIElements
 {
     /// <summary>
@@ -10,6 +11,7 @@ namespace UnityEngine.UIElements
     /// Make sure to call <see cref="GroupBoxUtility.RegisterGroupBoxOption{T}"/> to register your option
     /// to panel events, and <see cref="GroupBoxUtility.OnOptionSelected"/> when it changes.
     /// </summary>
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal interface IGroupBoxOption
     {
         /// <summary>
@@ -26,6 +28,7 @@ namespace UnityEngine.UIElements
     /// If no <see cref="IGroupBox"/> is found in the hierarchy, the default container will be the panel.
     /// <seealso cref="IGroupBox{T}"/> if you want to override the default group manager for this group box.
     /// </summary>
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal interface IGroupBox
     {
         void OnOptionAdded(IGroupBoxOption option);

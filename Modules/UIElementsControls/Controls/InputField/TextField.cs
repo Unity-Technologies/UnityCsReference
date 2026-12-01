@@ -1,0 +1,231 @@
+// Unity C# reference source
+// Copyright (c) Unity Technologies. For terms of use, see
+// https://unity3d.com/legal/licenses/Unity_Reference_Only_License
+
+using System;
+using System.Collections.Generic;
+using Unity.Properties;
+using UnityEngine.Scripting.APIUpdating;
+
+namespace UnityEngine.UIElements
+{
+    /// <summary>
+    /// A TextField accepts and displays text input. For more information, refer to [[wiki:UIE-uxml-element-TextField|UXML element TextField]].
+    /// </summary>
+    [UxmlElement(libraryPath = "Controls")]
+    [Icon("UIToolkit/Icons/TextField.png")]
+    [MovedFrom(false, sourceAssembly: UpgradeConstants.UIElementsModuleAssembly)]
+    public partial class TextField : TextInputBaseField<string>
+    {
+        internal static readonly BindingId multilineProperty = nameof(multiline);
+
+        // This property to alleviate the fact we have to cast all the time
+        TextInput textInput => (TextInput)textInputBase;
+
+        // Added so we can add support for the "text" attribute.
+        [UxmlAttribute("value", "text")]
+        string valueOverride
+        {
+            get => value;
+            set => this.value = value;
+        }
+
+        /// <summary>
+        /// Set this to true to allow multiple lines in the textfield and false if otherwise.
+        /// </summary>
+        [MultilineDecorator]
+        [CreateProperty]
+        [UxmlAttribute]
+        public bool multiline
+        {
+            get { return textInput.multiline; }
+            set
+            {
+                var previous = multiline;
+                textInput.multiline = value;
+
+                if (previous != multiline)
+                    NotifyPropertyChanged(multilineProperty);
+            }
+        }
+
+        // We override the scroller visibility here so we can ensure that it gets set after multiline is set. (UIT-2027)
+        [UxmlAttribute("vertical-scroller-visibility"), UxmlAttributeBindingPath(nameof(verticalScrollerVisibility))]
+        internal ScrollerVisibility verticalScrollerVisibilityUXML
+        {
+            get => verticalScrollerVisibility;
+            set => verticalScrollerVisibility = value;
+        }
+
+        /// <summary>
+        /// USS class name of elements of this type.
+        /// </summary>
+        public new static readonly string ussClassName = "unity-text-field";
+        internal new static readonly UniqueStyleString ussClassNameUnique = new(ussClassName);
+
+        /// <summary>
+        /// USS class name of labels in elements of this type.
+        /// </summary>
+        public new static readonly string labelUssClassName = ussClassName + "__label";
+        internal new static readonly UniqueStyleString labelUssClassNameUnique = new(labelUssClassName);
+
+        /// <summary>
+        /// USS class name of input elements in elements of this type.
+        /// </summary>
+        public new static readonly string inputUssClassName = ussClassName + "__input";
+        internal new static readonly UniqueStyleString inputUssClassNameUnique = new(inputUssClassName);
+
+        /// <summary>
+        /// Creates a new textfield.
+        /// </summary>
+        public TextField()
+            : this(null) {}
+
+        /// <summary>
+        /// Creates a new textfield.
+        /// </summary>
+        /// <param name="maxLength">The maximum number of characters this textfield can hold. If -1, there is no limit.</param>
+        /// <param name="multiline">Set this to true to allow multiple lines in the textfield and false if otherwise.</param>
+        /// <param name="isPasswordField">Set this to true to mask the characters and false if otherwise.</param>
+        /// <param name="maskChar">The character used for masking in a password field.</param>
+        public TextField(int maxLength, bool multiline, bool isPasswordField, char maskChar)
+            : this(null, maxLength, multiline, isPasswordField, maskChar) {}
+
+        /// <summary>
+        /// Creates a new textfield.
+        /// </summary>
+        public TextField(string label)
+            : this(label, kMaxLengthNone, false, false, kMaskCharDefault) {}
+
+        /// <summary>
+        /// Creates a new textfield.
+        /// </summary>
+        /// <param name="maxLength">The maximum number of characters this textfield can hold. If -1, there is no limit.</param>
+        /// <param name="multiline">Set this to true to allow multiple lines in the textfield and false if otherwise.</param>
+        /// <param name="isPasswordField">Set this to true to mask the characters and false if otherwise.</param>
+        /// <param name="maskChar">The character used for masking in a password field.</param>
+        public TextField(string label, int maxLength, bool multiline, bool isPasswordField, char maskChar)
+            : base(label, maxLength, maskChar, new TextInput())
+        {
+            AddToClassList(ussClassNameUnique);
+            labelElement.AddToClassList(labelUssClassNameUnique);
+            visualInput.AddToClassList(inputUssClassNameUnique);
+
+            pickingMode = PickingMode.Ignore;
+            SetValueWithoutNotify("");
+            this.multiline = multiline;
+            textEdition.isPassword = isPasswordField;
+        }
+
+        /// <summary>
+        /// The string currently being exposed by the field.
+        /// </summary>
+        public override string value
+        {
+            get { return base.value; }
+            set
+            {
+                base.value = value;
+                textEdition.UpdateText(rawValue);
+            }
+        }
+
+        public override void SetValueWithoutNotify(string newValue)
+        {
+            base.SetValueWithoutNotify(newValue);
+
+            var textValue = rawValue;
+
+            if (!multiline && rawValue != null)
+                textValue = rawValue.Replace("\n", "");
+
+            ((INotifyValueChanged<string>)textInput.textElement).SetValueWithoutNotify(textValue);
+        }
+
+        internal override void UpdateTextFromValue()
+        {
+            SetValueWithoutNotify(rawValue);
+        }
+
+        [EventInterest(typeof(FocusOutEvent))]
+        protected override void HandleEventBubbleUp(EventBase evt)
+        {
+            base.HandleEventBubbleUp(evt);
+
+            if (isDelayed && evt?.eventTypeId == FocusOutEvent.TypeId())
+            {
+                var oldDispatchMode = dispatchMode;
+                try
+                {
+                    dispatchMode = DispatchMode.Immediate;
+                    value = text;
+                }
+                finally
+                {
+                    dispatchMode = oldDispatchMode;
+
+                }
+            }
+        }
+
+        internal override void OnViewDataReady()
+        {
+            base.OnViewDataReady();
+
+            string key = GetFullHierarchicalViewDataKey();
+
+            OverwriteFromViewData(this, key);
+
+            // Here we must make sure the value is restored on screen from the saved value !
+            text = rawValue;
+        }
+
+        protected override string ValueToString(string value) => value;
+
+        protected override string StringToValue(string str) => str;
+
+        class TextInput : TextInputBase
+        {
+            TextField parentTextField => (TextField)parent;
+
+            public bool multiline
+            {
+                get { return textEdition.multiline; }
+                set
+                {
+                    var textMatchesMultiline = !(!value && !string.IsNullOrEmpty(text) && text.Contains("\n"));
+
+                    if (textMatchesMultiline && textEdition.multiline == value)
+                        return;
+
+                    textEdition.multiline = value;
+                    if (value)
+                    {
+                        // resetting the input's text to raw value to ensure any removed new lines are added back
+                        text = parentTextField.rawValue;
+                        SetMultiline();
+                    }
+                    else
+                    {
+                        text = text.Replace("\n", "");
+                        SetSingleLine();
+                    }
+                }
+            }
+
+            // Password field (indirectly lossy behaviour when activated via multiline)
+            [Obsolete("isPasswordField is deprecated. Use textEdition.isPassword instead.")]
+            public override bool isPasswordField
+            {
+                set
+                {
+                    textEdition.isPassword = value;
+                    if (value)
+                        multiline = false;
+                }
+            }
+
+            protected override string StringToValue(string str) => str;
+        }
+    }
+}

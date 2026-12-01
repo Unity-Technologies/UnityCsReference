@@ -165,7 +165,7 @@ internal struct CustomPropertyListEnumerator
     public extern int GetCurrent(IntPtr valuePtr);
 }
 
-[VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+[VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
 internal readonly ref struct CustomPropertyListRef
 {
     private readonly CustomPropertyList m_Self;

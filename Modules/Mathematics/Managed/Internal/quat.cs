@@ -26,6 +26,20 @@ namespace Unity.Mathematics
             return mul(new quaternion(a), new quaternion(b)).value;
         }
 
+        // Mirrors math::quatNormalize(const float4&) in Modules/Mathematics/Include/Mathematics/Simd/vec-quat.h,
+        // bit for bit, so a value read back and written again compares equal on both paths. That is why it divides by
+        // sqrt rather than using rsqrt like normalizesafe, uses native's epsilon_normal() of 1e-30f, and sums the dot
+        // product pairwise the way native csum does on every SIMD path.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
+        internal static float4 quatNormalize(float4 q)
+        {
+            const float epsilonNormal = 1e-30f;
+            float4 sq = q * q;
+            float len = (sq.x + sq.y) + (sq.z + sq.w);
+            return select(new float4(0.0f, 0.0f, 0.0f, 1.0f), q / sqrt(len), len > epsilonNormal);
+        }
+
         // Mirrors math::scaleMulQuat(const float3&, const float4&) in
         // Modules/Mathematics/Include/Mathematics/Simd/vec-quat.h. Flips quaternion component signs to account for
         // negative scale. No Unity.Mathematics equivalent.

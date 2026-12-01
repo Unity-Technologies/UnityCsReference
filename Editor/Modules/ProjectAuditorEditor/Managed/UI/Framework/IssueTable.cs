@@ -25,6 +25,84 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         {
         }
 
+        GUIStyle m_LeftStyle;
+        GUIStyle m_CenterStyle;
+        GUIStyle m_RightStyle;
+
+        public override void OnGUI(Rect rect, float xScroll)
+        {
+            // Hover highlights only update on repaint, which the window doesn't request on mouse move
+            if (Event.current.type == EventType.MouseMove && rect.Contains(Event.current.mousePosition))
+                EditorWindow.mouseOverWindow?.Repaint();
+
+            base.OnGUI(rect, xScroll);
+
+            Utility.DrawHorizontalDivider(rect);
+        }
+
+        internal override void DrawBackground(Rect backgroundRect)
+        {
+            if (Event.current.type == EventType.Repaint)
+                EditorGUI.DrawRect(backgroundRect, SharedStyles.TableHeaderBackgroundColor);
+        }
+
+        protected override void ColumnHeaderGUI(MultiColumnHeaderState.Column column, Rect headerRect, int columnIndex)
+        {
+            if (Event.current.type == EventType.Repaint && headerRect.Contains(Event.current.mousePosition))
+                EditorGUI.DrawRect(headerRect, SharedStyles.ToolbarHoverColor);
+
+            SortingButton(column, headerRect, columnIndex);
+
+            GUI.Label(headerRect, column.headerContent, GetLabelStyle(column.headerTextAlignment));
+        }
+
+        GUIStyle GetLabelStyle(TextAlignment alignment)
+        {
+            switch (alignment)
+            {
+                case TextAlignment.Center:
+                    return m_CenterStyle ??= CreateLabelStyle(DefaultStyles.columnHeaderCenterAligned);
+                case TextAlignment.Right:
+                    return m_RightStyle ??= CreateLabelStyle(DefaultStyles.columnHeaderRightAligned);
+                default:
+                    return m_LeftStyle ??= CreateLabelStyle(DefaultStyles.columnHeader);
+            }
+        }
+
+        static GUIStyle CreateLabelStyle(GUIStyle source)
+        {
+            var style = new GUIStyle(source);
+            var labelColor = EditorStyles.label.normal.textColor;
+            style.normal.textColor = labelColor;
+            style.hover.textColor = labelColor;
+            style.active.textColor = labelColor;
+            style.alignment = ToBottomAlignment(source.alignment);
+            return style;
+        }
+
+        static TextAnchor ToBottomAlignment(TextAnchor alignment)
+        {
+            switch (alignment)
+            {
+                case TextAnchor.UpperCenter:
+                case TextAnchor.MiddleCenter:
+                    return TextAnchor.LowerCenter;
+                case TextAnchor.UpperRight:
+                case TextAnchor.MiddleRight:
+                    return TextAnchor.LowerRight;
+                case TextAnchor.UpperLeft:
+                case TextAnchor.MiddleLeft:
+                    return TextAnchor.LowerLeft;
+                default:
+                    return alignment;
+            }
+        }
+
+        internal override void DrawDivider(Rect dividerRect, MultiColumnHeaderState.Column column)
+        {
+            // No column dividers
+        }
+
         private void MyToggleVisibility(object userData)
         {
             ToggleVisibility((int)userData);
@@ -486,6 +564,14 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             return label;
         }
 
+        internal static bool TryGetGroupCountRect(Rect cellRect, float nameWidth, out Rect countRect)
+        {
+            countRect = cellRect;
+            countRect.xMin += nameWidth;
+            // A negative-width rect is not clipped, so the count would be drawn over the next columns
+            return countRect.width > 0;
+        }
+
         void CellGUI(Rect cellRect, TreeViewItem treeViewItem, int columnIndex, ref RowGUIArgs args)
         {
             var property = m_Layout.Properties[columnIndex];
@@ -522,26 +608,17 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                     var guiContent = new GUIContent(item.GetDisplayName());
                     EditorGUI.LabelField(cellRect, guiContent, labelStyle);
 
-                    cellRect.xMax -= labelStyle.CalcSize(guiContent).x;
-
-                    string itemString = item.NumVisibleChildren == 1 ? "Item" : "Items";
-                    itemString = $"{item.NumVisibleChildren} {itemString}";
-
-                    if (showIgnoredIssues)
+                    if (TryGetGroupCountRect(cellRect, labelStyle.CalcSize(guiContent).x, out var countRect))
                     {
-                        string label = item.NumIgnoredChildren > 0 ? $"({itemString}, including {item.NumIgnoredChildren} Ignored)" : $"({itemString})";
-                        EditorGUI.LabelField(new Rect(cellRect)
-                        {
-                            x = labelStyle.CalcSize(guiContent).x + contentIndent
-                        }, label, SharedStyles.LabelGrey);
-                    }
-                    else
-                    {
-                        string label = item.NumIgnoredChildren > 0 ? $"({itemString}, {item.NumIgnoredChildren} Ignored and hidden)" : $"({itemString})";
-                        EditorGUI.LabelField(new Rect(cellRect)
-                        {
-                            x = labelStyle.CalcSize(guiContent).x + contentIndent
-                        }, label, SharedStyles.LabelGrey);
+                        string itemString = item.NumVisibleChildren == 1 ? "Item" : "Items";
+                        itemString = $"{item.NumVisibleChildren} {itemString}";
+
+                        string label;
+                        if (showIgnoredIssues)
+                            label = item.NumIgnoredChildren > 0 ? $"({itemString}, including {item.NumIgnoredChildren} Ignored)" : $"({itemString})";
+                        else
+                            label = item.NumIgnoredChildren > 0 ? $"({itemString}, {item.NumIgnoredChildren} Ignored and hidden)" : $"({itemString})";
+                        EditorGUI.LabelField(countRect, label, SharedStyles.LabelGrey);
                     }
                 }
                 else if (PropertyTypeUtil.IsCustom(property.Type))

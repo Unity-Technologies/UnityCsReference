@@ -555,6 +555,7 @@ namespace UnityEngine.UIElements
             return CheckAccess(dimensions, StyleValueType.Dimension, handle);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool TryReadDimension(StyleValueHandle handle, out Dimension value)
         {
             if (TryCheckAccess(dimensions, StyleValueType.Dimension, handle, out value))

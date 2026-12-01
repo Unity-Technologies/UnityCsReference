@@ -22,7 +22,7 @@ namespace UnityEditor.Toolbars
             RegisterCallback<AttachToPanelEvent>(OnAttachedToPanel);
             RegisterCallback<DetachFromPanelEvent>(OnDetachFromPanel);
             #pragma warning disable UAL0015 // rebuilt/resubscribed wholesale on the next reload via this object's own lifecycle; a stale value in the interim is never observed
-            EditorApplication.delayCall += CheckAvailability; //Immediately after a domain reload, calling check availability sometimes returns the wrong value
+            EditorApplication.delayCall += CheckAvailability; //Immediately after a code reload, calling check availability sometimes returns the wrong value
             #pragma warning restore UAL0015
         }
 

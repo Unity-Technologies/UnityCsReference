@@ -357,6 +357,7 @@ namespace UnityEditor
             }
 
             serializedObject.Update();
+            using var axisColors = new EditorGUI.AxisSubLabelColorsScope();
 
             bool anyDriven = false;
             bool anyDrivenXPositionOrSize = false;

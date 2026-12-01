@@ -12,11 +12,12 @@ using UnityEngine.Bindings;
 namespace UnityEngine.UIElements
 {
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     internal static class UxmlUtility
     {
         const string s_CommaEncoded = "%2C";
         const int k_EulerAngleDecimals = 3;
+        const float k_ZeroAngleTolerance = 1e-6f;
 
         public static List<string> ParseStringListAttribute(string itemList)
         {
@@ -181,8 +182,28 @@ namespace UnityEngine.UIElements
         public static string ValueToString(Vector4 value) => FormattableString.Invariant($"{value.x},{value.y},{value.z},{value.w}");
         public static string ValueToString(Quaternion value)
         {
-            var eulerAngles = QuaternionEulerField.GetInspectorEulerAngles(value);
+            var eulerAngles = GetInspectorEulerAngles(value);
             return ValueToString(new Vector3(RoundEulerAngle(eulerAngles.x), RoundEulerAngle(eulerAngles.y), RoundEulerAngle(eulerAngles.z)));
+        }
+
+        // As in the Transform inspector: of the two euler triples for a rotation, the one closest to zero, in [-180, 180].
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal static Vector3 GetInspectorEulerAngles(Quaternion rotation)
+        {
+            var eulerAngles = WrapEulerAngles(rotation.eulerAngles);
+            var alternate = WrapEulerAngles(new Vector3(-180f - eulerAngles.x, eulerAngles.y + 180f, eulerAngles.z + 180f));
+            return alternate.sqrMagnitude < eulerAngles.sqrMagnitude ? alternate : eulerAngles;
+        }
+
+        static Vector3 WrapEulerAngles(Vector3 eulerAngles)
+        {
+            return new Vector3(WrapAngle(eulerAngles.x), WrapAngle(eulerAngles.y), WrapAngle(eulerAngles.z));
+        }
+
+        static float WrapAngle(float angle)
+        {
+            angle -= 360f * Mathf.Round(angle / 360f);
+            return Mathf.Abs(angle) < k_ZeroAngleTolerance ? 0f : angle;
         }
 
         // Drops the float noise of the euler decomposition, which would write 10 degrees as 10.000001.

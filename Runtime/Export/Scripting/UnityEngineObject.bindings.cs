@@ -183,6 +183,14 @@ namespace UnityEngine
             return UntagReleasedWrapperId(m_EntityId);
         }
 
+        // The id as stored, tagged if the wrapper has been released. Unlike GetEntityId, it calls no static method, so
+        // IL2CPP adds no class-init check for UnityEngine.Object.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal EntityId GetStoredEntityId()
+        {
+            return m_EntityId;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal EntityId GetEntityIdForSerializationUnchecked()
         {
@@ -345,7 +353,10 @@ namespace UnityEngine
         internal void ThrowIfDataComponentMissing()
         {
             if (!DoesDataComponentExist(m_EntityId))
-                MarshalledUnityObject.ThrowNullReferenceException(this);
+            {
+                MarshalledUnityObject.TryThrowEditorNullExceptionObject(this);
+                throw new NullReferenceException();
+            }
         }
 
         Type GetDataComponentType() => TypeManager.GetType((int)m_EntityId.TypeId);
@@ -361,13 +372,14 @@ namespace UnityEngine
         HideFlags GetDataComponentHideFlags()
         {
             ThrowIfDataComponentMissing();
-            return (HideFlags)GlobalEntityManager.GetComponentObjectState(DataComponentWrapperStore.GetOwnerId(m_EntityId), ComponentType.ReadWrite(GetDataComponentType())).HideFlags;
+            return (HideFlags)GlobalEntityManager.GetComponentObjectState(DataComponentWrapperStore.GetOwnerId(m_EntityId).GetEntity(), ComponentType.ReadWrite(GetDataComponentType())).HideFlags;
         }
 
         // Code holding an exclusive entity transaction expects nothing else to change its World.
         internal static void ThrowIfDataComponentWorldIsHeld(EntityId id)
         {
-            if (GlobalEntityManager.IsInExclusiveEntityTransaction(DataComponentWrapperStore.GetOwnerId(id)))
+            var ownerId = DataComponentWrapperStore.GetOwnerId(id);
+            if (GlobalEntityManager.IsInExclusiveEntityTransaction(UnsafeUtility.As<EntityId, Entity>(ref ownerId)))
                 throw new InvalidOperationException($"The data component with EntityId {id} cannot be changed because its World is in an exclusive entity transaction.");
         }
 
@@ -376,7 +388,7 @@ namespace UnityEngine
         {
             ThrowIfDataComponentWorldIsHeld(m_EntityId);
             ThrowIfDataComponentMissing();
-            Entity owner = DataComponentWrapperStore.GetOwnerId(m_EntityId);
+            Entity owner = DataComponentWrapperStore.GetOwnerId(m_EntityId).GetEntity();
             var type = ComponentType.ReadWrite(GetDataComponentType());
             var state = GlobalEntityManager.GetComponentObjectState(owner, type);
             state.HideFlags = (int)flags;
@@ -908,7 +920,7 @@ namespace UnityEngine
         // the other native layout offsets further down.
         //
         // -1 until first resolved; the offset is a constant of the C++ Object layout, so a
-        // benign race just recomputes the same value. Survives domain reloads (the native
+        // benign race just recomputes the same value. Survives code reloads (the native
         // layout is invariant); a runtime that resets statics anyway just re-fetches.
         [NoAutoStaticsCleanup]
         static int s_OffsetOfGCHandleInObject = -1;
@@ -1150,8 +1162,8 @@ namespace UnityEngine
         // Returns the name of the game object.
         public override string ToString()
         {
-            if (IsDataComponentWrapper() && DoesDataComponentExist(m_EntityId))
-                return GetDataComponentType().FullName;
+            if (IsDataComponentWrapper())
+                return DoesDataComponentExist(m_EntityId) ? GetDataComponentType().FullName : "null";
             return ToString(this);
         }
 
@@ -1347,16 +1359,36 @@ namespace UnityEngine
             // Marshalling in is a field read. A [NotNull] object that does not resolve is reported by native (see
             // ThrowPendingOrUnresolved); in the editor, script-derived objects are also checked here.
 
+            // Struct fields and array elements: native reads them in the function body, so a data component is rejected here.
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static unsafe EntityId MarshalId<T>(T obj) where T : Object
+            public static EntityId MarshalId<T>(T obj) where T : Object
+            {
+                return MarshalIdCore(obj, rejectDataComponent: true);
+            }
+
+            // Parameters: the bindings glue checks for a data component (Marshalling::AcceptsDataComponent).
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static EntityId MarshalParameterId<T>(T obj) where T : Object
+            {
+                return MarshalIdCore(obj, rejectDataComponent: false);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            static unsafe EntityId MarshalIdCore<T>(T obj, bool rejectDataComponent) where T : Object
             {
                 // Only a reference check: == null or Equals(null) on a UnityEngine.Object calls into native code.
                 if (ReferenceEquals(obj, null))
                     return EntityId.None;
 
                 var storedId = obj.m_EntityId;
-                if (EntityIdStore.WrapperLookup.GetRawNativeObject(storedId) != null)
+                if (EntityIdStore.WrapperLookup.GetRawNativeObjectExcludingDataComponents(storedId) != null)
                     return storedId;
+                if (IsDataComponentId(storedId))
+                {
+                    if (rejectDataComponent)
+                        ThrowDataComponentNotSupported(storedId, null);
+                    return storedId;
+                }
                 if (IsReleasedWrapperId(storedId))
                     return MarshalReleasedWrapperId(obj, storedId);
                 // Native loads an unloaded asset when it resolves the id; a script-derived instance that is not the
@@ -1364,6 +1396,13 @@ namespace UnityEngine
                 if (IsScriptDerivedClass(obj))
                     return EntityId.None;
                 return storedId;
+            }
+
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            static bool IsDataComponentId(EntityId id)
+            {
+                return (EntityId.ToULong(id) & EntityId.k_TypeIdMask) != 0;
             }
 
             // Native resolves ids with a lookup that accepts unpublished objects, so a released wrapper must only pass a published or unloaded one
@@ -1420,7 +1459,7 @@ namespace UnityEngine
             public static void ThrowPendingOrUnresolved(byte hasPendingException, Object firstObject, string firstParameterName)
             {
                 ThrowIfPending(hasPendingException);
-                ThrowUnresolved(firstObject, firstParameterName);
+                ThrowUnresolved(firstObject, firstParameterName, AcceptsDataComponent(hasPendingException));
             }
 
             [System.Diagnostics.CodeAnalysis.DoesNotReturn]
@@ -1429,9 +1468,11 @@ namespace UnityEngine
                 Object secondObject, string secondParameterName)
             {
                 ThrowIfPending(hasPendingException);
-                if (hasPendingException == k_NotNullObjectUnresolved)
-                    ThrowUnresolved(firstObject, firstParameterName);
-                ThrowUnresolved(secondObject, secondParameterName);
+                var acceptsDataComponent = AcceptsDataComponent(hasPendingException);
+                var index = UnresolvedIndex(hasPendingException);
+                if (index == 0)
+                    ThrowUnresolved(firstObject, firstParameterName, acceptsDataComponent);
+                ThrowUnresolved(secondObject, secondParameterName, acceptsDataComponent);
             }
 
             [System.Diagnostics.CodeAnalysis.DoesNotReturn]
@@ -1440,15 +1481,18 @@ namespace UnityEngine
                 Object secondObject, string secondParameterName, Object thirdObject, string thirdParameterName)
             {
                 ThrowIfPending(hasPendingException);
-                if (hasPendingException == k_NotNullObjectUnresolved)
-                    ThrowUnresolved(firstObject, firstParameterName);
-                if (hasPendingException == k_NotNullObjectUnresolved + 1)
-                    ThrowUnresolved(secondObject, secondParameterName);
-                ThrowUnresolved(thirdObject, thirdParameterName);
+                var acceptsDataComponent = AcceptsDataComponent(hasPendingException);
+                var index = UnresolvedIndex(hasPendingException);
+                if (index == 0)
+                    ThrowUnresolved(firstObject, firstParameterName, acceptsDataComponent);
+                if (index == 1)
+                    ThrowUnresolved(secondObject, secondParameterName, acceptsDataComponent);
+                ThrowUnresolved(thirdObject, thirdParameterName, acceptsDataComponent);
             }
 
-            // Must match Naming.NotNullObjectUnresolved in the bindings generator.
+            // Must match Naming.NotNullObjectUnresolved and Naming.NotNullDataComponentAccepted in the bindings generator.
             const byte k_NotNullObjectUnresolved = 2;
+            const byte k_NotNullDataComponentAccepted = 0x40;
 
             static void ThrowIfPending(byte hasPendingException)
             {
@@ -1456,11 +1500,30 @@ namespace UnityEngine
                     ExceptionMarshaller.ThrowPendingException();
             }
 
-            // An object that does not resolve here either gets the usual destroyed-object exception.
-            [System.Diagnostics.CodeAnalysis.DoesNotReturn]
-            static unsafe void ThrowUnresolved(Object obj, string parameterName)
+            static bool AcceptsDataComponent(byte hasPendingException)
             {
-                ThrowIfDataComponent(obj, parameterName);
+                return (hasPendingException & k_NotNullDataComponentAccepted) != 0;
+            }
+
+            static int UnresolvedIndex(byte hasPendingException)
+            {
+                return (hasPendingException & ~k_NotNullDataComponentAccepted) - k_NotNullObjectUnresolved;
+            }
+
+            // An object that does not resolve here either gets the usual destroyed-object exception. Where the native
+            // parameter accepts a data component, native only reports one that was removed, so it gets that exception too.
+            [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+            static unsafe void ThrowUnresolved(Object obj, string parameterName, bool acceptsDataComponent)
+            {
+                if (IsDataComponentId(obj.m_EntityId))
+                {
+                    if (!acceptsDataComponent)
+                        ThrowDataComponentNotSupported(obj.m_EntityId, parameterName);
+                    TryThrowEditorNullExceptionObject(obj, parameterName);
+                    if (parameterName == null)
+                        throw new NullReferenceException();
+                    throw new ArgumentNullException(parameterName);
+                }
                 var resolves = GetNativeObjectForWrapper(obj.m_EntityId) != null && CanResolveDirectly(obj);
                 if (!resolves)
                 {
@@ -1514,14 +1577,16 @@ namespace UnityEngine
                 return (obj is MonoBehaviour && type != typeof(MonoBehaviour)) || (obj is ScriptableObject && type != typeof(ScriptableObject));
             }
 
-            // A data component that no longer exists gets the usual destroyed-object exceptions.
+            // Whether the data component still exists is not checked: the Entities World is main thread only, and this runs on any thread.
             public static void ThrowIfDataComponent(Object unityObj, string parameterName = null)
             {
-                if (DataComponentWrapperStore.IsDataComponentId(unityObj.m_EntityId) && DoesDataComponentExist(unityObj.m_EntityId))
+                if (IsDataComponentId(unityObj.m_EntityId))
                     ThrowDataComponentNotSupported(unityObj.m_EntityId, parameterName);
             }
 
+            // parameterName is null for 'this', array elements and struct fields.
             [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+            [MethodImpl(MethodImplOptions.NoInlining)]
             static void ThrowDataComponentNotSupported(EntityId id, string parameterName)
             {
                 var what = parameterName == null ? "This member" : $"Parameter '{parameterName}'";

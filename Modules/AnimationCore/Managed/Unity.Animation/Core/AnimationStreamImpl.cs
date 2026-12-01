@@ -11,7 +11,7 @@ namespace Unity.Animations
     // This file contains the internal burst-compiled implementation of the AnimationStream API.
 
     [BurstCompile]
-    public partial struct AnimationStream
+    public ref partial struct AnimationStream
     {
         #region LocalToParent Skeleton Get/Set Methods
         [BurstCompile]
@@ -209,7 +209,7 @@ namespace Unity.Animations
                 float3x3 invRootRMat = math.float3x3(math.conjugate(math.mul(parentRootR, localR)));
 
                 float3x3 parentRootS = math.mul(invRootRMat, math.mul(parentRootRS, localRMat));
-                localS = MathUtility.rcpsafe(math.float3(parentRootS.c0.x, parentRootS.c1.y, parentRootS.c2.z)) * localS;
+                localS = math.rcpsafe(math.float3(parentRootS.c0.x, parentRootS.c1.y, parentRootS.c2.z)) * localS;
             }
 
             stream.SetLocalToParentScale(index, localS);
@@ -280,12 +280,12 @@ namespace Unity.Animations
 
                 localT = math.transform(parentRootInvTx, localT);
                 localR = math.mul(parentRootInvR, localR);
-                localR = math.normalize(MathUtility.scaleMulQuat(MathUtility.rcpsafe(parentRootInvScale), localR));
+                localR = math.normalize(MathUtility.scaleMulQuat(math.rcpsafe(parentRootInvScale), localR));
 
                 var invRootR = math.float3x3(math.conjugate(rotation));
                 var localRMat = math.float3x3(localR);
                 var parentRootS = math.mul(invRootR, math.mul(math.pseudoinverse(parentRootInvTx.rs), localRMat));
-                localS = MathUtility.rcpsafe(math.float3(parentRootS.c0.x, parentRootS.c1.y, parentRootS.c2.z)) * localS;
+                localS = math.rcpsafe(math.float3(parentRootS.c0.x, parentRootS.c1.y, parentRootS.c2.z)) * localS;
             }
 
             stream.SetLocalToParentTRS(index, localT, localR, localS);
@@ -382,7 +382,7 @@ namespace Unity.Animations
 
             position = math.transform(invTx, position);
             rotation = math.mul(invR, rotation);
-            rotation = math.normalize(MathUtility.scaleMulQuat(MathUtility.rcpsafe(invS), rotation));
+            rotation = math.normalize(MathUtility.scaleMulQuat(math.rcpsafe(invS), rotation));
         }
 
         [BurstCompile]
@@ -638,7 +638,7 @@ namespace Unity.Animations
         {
             quaternion rootR = stream.GetLocalToParentRotation(index);
             invRootRS = math.float3x3(math.conjugate(rootR));
-            invRootRS = math.scaleMul(MathUtility.rcpsafe(stream.GetLocalToParentScale(index)), invRootRS);
+            invRootRS = math.scaleMul(math.rcpsafe(stream.GetLocalToParentScale(index)), invRootRS);
 
             int parentIdx = stream.Rig.Skeleton.ParentIndexes[index];
             quaternion parentR;
@@ -650,7 +650,7 @@ namespace Unity.Animations
                 parentS = stream.GetLocalToParentScale(parentIdx);
 
                 invParentRS = math.float3x3(math.conjugate(parentR));
-                invParentRS = math.scaleMul(MathUtility.rcpsafe(parentS), invParentRS);
+                invParentRS = math.scaleMul(math.rcpsafe(parentS), invParentRS);
                 invRootRS = math.mul(invRootRS, invParentRS);
 
                 rootR = MathUtility.scaleMulQuat(parentS, rootR);

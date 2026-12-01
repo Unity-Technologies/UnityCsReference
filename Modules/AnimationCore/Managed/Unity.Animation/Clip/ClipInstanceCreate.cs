@@ -89,18 +89,18 @@ namespace Unity.Animations
 
         static readonly Profiling.ProfilerMarker s_CreateMarker = new Profiling.ProfilerMarker(nameof(ClipInstance) + "." + nameof(Create));
 
-        unsafe static void Build(ref BlobAssetReference<RigDefinition> rigDefinition, AnimationClip sourceClip, ref BlobAssetReference<ClipInstance> result, int allocator)
+        unsafe static void Build(ref RigDefinition rigDefinition, AnimationClip sourceClip, ref BlobAssetReference<ClipInstance> result, int allocator)
         {
             using var blobBuilder = new BlobBuilder(Allocator.Temp);
             ref var clipInstance = ref blobBuilder.ConstructRoot<ClipInstance>();
 
-            ref var rigBindings = ref rigDefinition.Value.Bindings;
+            ref var rigBindings = ref rigDefinition.Bindings;
             ref var info = ref clipInstance.m_BindingInfo;
 
             var clipBindings = GetGenericBindings(sourceClip, Allocator.Temp);
             var pptrIds = sourceClip.GetPPtrCurveMappingEntityIds(Allocator.Temp);
 
-            clipInstance.RigId = (ulong)rigDefinition.GetUnsafePtr();
+            clipInstance.RigId = (ulong)BlobReferenceUtility.AddressOf(ref rigDefinition);
 
             var translationBindings = new NativeList<ClipInstance.MappedBinding>(rigBindings.BindingCount, Allocator.Temp);
             var rotationBindings = new NativeList<ClipInstance.MappedBinding>(rigBindings.BindingCount, Allocator.Temp);
@@ -111,7 +111,7 @@ namespace Unity.Animations
             var eulerBindings = new NativeList<ClipInstance.MappedBinding>(rigBindings.BindingCount, Allocator.Temp);
             var eulerRotationOrders = new NativeList<math.RotationOrder>(rigBindings.BindingCount, Allocator.Temp);
 
-            var boneNodes = CreateRootMotionBoneNodes(rigDefinition, out var boneNodePositions, out var invBindRotation);
+            var boneNodes = CreateRootMotionBoneNodes(ref rigDefinition, out var boneNodePositions, out var invBindRotation);
 
             var curveIndex = 0;
             for (var i = 0; i < clipBindings.Length; ++i)
@@ -275,10 +275,14 @@ namespace Unity.Animations
             pptrIds.Dispose();
 
             using var muscleClipReference = sourceClip.ToClipReference();
-            var muscleClip = muscleClipReference.AsBlobAssetReference();
 
-            var source = SelectRootMotionSource(muscleClip, boneNodes);
-            var rootMotionNodes = source == RootMotionSource.Bone ? boneNodes : CreateRootMotionMuscleNodes(muscleClip, source);
+            var source = muscleClipReference.IsValid ? SelectRootMotionSource(ref muscleClipReference.Value, boneNodes) : RootMotionSource.None;
+            var rootMotionNodes = source switch
+            {
+                RootMotionSource.Bone => boneNodes,
+                RootMotionSource.None => new NativeList<RootMotionNode>(Allocator.Temp),
+                _ => CreateRootMotionMuscleNodes(ref muscleClipReference.Value, source),
+            };
             boneNodePositions.Dispose();
 
             var nodes = blobBuilder.Allocate(ref clipInstance.m_RootMotionNodes, rootMotionNodes.Length);
@@ -307,11 +311,12 @@ namespace Unity.Animations
             var samplingData = Core.CreateRootMotionSamplingData(source, invBindRotation);
             if (source != RootMotionSource.None)
             {
-                ComputeRootMotionSamplingDataBursted(ref muscleClip.Value, ref result.Value, ref samplingData);
+                ref var muscleClip = ref muscleClipReference.Value;
+                ComputeRootMotionSamplingDataBursted(ref muscleClip, ref result.Value, ref samplingData);
 
                 samplingData.ExtractsBone = AnimatesTranslationOrRotation(boneNodes) ? (byte)1 : (byte)0;
-                if (samplingData.ExtractsBone != 0 && muscleClip.Value.m_LoopBlend != 0)
-                    ComputeLoopPoseBones(rigDefinition, ref muscleClip.Value, boneNodes, ref samplingData);
+                if (samplingData.ExtractsBone != 0 && muscleClip.m_LoopBlend != 0)
+                    ComputeLoopPoseBones(ref rigDefinition, ref muscleClip, boneNodes, ref samplingData);
             }
 
             boneNodes.Dispose();
@@ -320,20 +325,20 @@ namespace Unity.Animations
         }
 
         // The root motion bone followed by its parents up to the root bone, with the default values of the rig
-        static NativeList<RootMotionNode> CreateRootMotionBoneNodes(BlobAssetReference<RigDefinition> rigDefinition, out NativeArray<int> nodePositions, out quaternion invBindRotation)
+        static NativeList<RootMotionNode> CreateRootMotionBoneNodes(ref RigDefinition rigDefinition, out NativeArray<int> nodePositions, out quaternion invBindRotation)
         {
-            ref var skeleton = ref rigDefinition.Value.Skeleton;
+            ref var skeleton = ref rigDefinition.Skeleton;
             var nodes = new NativeList<RootMotionNode>(Allocator.Temp);
             nodePositions = new NativeArray<int>(skeleton.BoneCount, Allocator.Temp);
             for (var i = 0; i < nodePositions.Length; i++)
                 nodePositions[i] = -1;
 
             invBindRotation = quaternion.identity;
-            var boneIndex = rigDefinition.Value.RootMotionBoneIndex;
+            var boneIndex = rigDefinition.RootMotionBoneIndex;
             if (boneIndex < 0 || boneIndex >= skeleton.BoneCount)
                 return nodes;
 
-            var defaultStream = AnimationStream.FromDefaultValues(rigDefinition);
+            var defaultStream = AnimationStream.FromDefaultValues(ref rigDefinition);
             for (var i = boneIndex; i != -1; i = skeleton.ParentIndexes[i])
             {
                 // Like Mecanim with the curves of the Animator transform, a missing curve of the root bone is identity
@@ -419,13 +424,13 @@ namespace Unity.Animations
 
         // The root motion bone extracted from the start and stop values of the clip, as Mecanim's ComputeRootMotionValues
         // does before it applies Loop Pose
-        static unsafe void ComputeLoopPoseBones(BlobAssetReference<RigDefinition> rigDefinition, ref Clip clip, NativeList<RootMotionNode> boneNodes, ref Core.ClipRootMotionSamplingData samplingData)
+        static unsafe void ComputeLoopPoseBones(ref RigDefinition rigDefinition, ref Clip clip, NativeList<RootMotionNode> boneNodes, ref Core.ClipRootMotionSamplingData samplingData)
         {
             var deltas = (ValueDelta*)clip.m_ValueArrayDelta.Get();
             if (deltas == null)
                 return;
 
-            var stream = AnimationStream.Create(rigDefinition, Allocator.Temp);
+            var stream = AnimationStream.Create(ref rigDefinition, Allocator.Temp);
             try
             {
                 samplingData.LoopStartBone = ExtractBoneFromClipValues(ref stream, deltas, boneNodes, samplingData.StartX, true);
@@ -494,15 +499,15 @@ namespace Unity.Animations
         static unsafe float LoadClipValue(ValueDelta* deltas, int curveIndex, bool start) =>
             start ? deltas[curveIndex].m_Start : deltas[curveIndex].m_Stop;
 
-        static RootMotionSource SelectRootMotionSource(BlobAssetReference<Clip> muscleClip, NativeList<RootMotionNode> boneNodes)
+        static RootMotionSource SelectRootMotionSource(ref Clip muscleClip, NativeList<RootMotionNode> boneNodes)
         {
-            if (!muscleClip.IsCreated || muscleClip.Value.m_Clip.IsNull)
+            if (muscleClip.m_Clip.IsNull)
                 return RootMotionSource.None;
 
-            if (HasMuscleTransformCurves(ref muscleClip.Value, k_MotionCurvesBegin))
+            if (HasMuscleTransformCurves(ref muscleClip, k_MotionCurvesBegin))
                 return RootMotionSource.Motion;
 
-            if (HasMuscleTransformCurves(ref muscleClip.Value, k_RootCurvesBegin))
+            if (HasMuscleTransformCurves(ref muscleClip, k_RootCurvesBegin))
                 return RootMotionSource.Root;
 
             if (AnimatesTranslationOrRotation(boneNodes))
@@ -512,7 +517,7 @@ namespace Unity.Animations
         }
 
         // Missing Motion or Root curves default to a zero translation and an identity rotation, as in GetClipX
-        static unsafe NativeList<RootMotionNode> CreateRootMotionMuscleNodes(BlobAssetReference<Clip> muscleClip, RootMotionSource source)
+        static unsafe NativeList<RootMotionNode> CreateRootMotionMuscleNodes(ref Clip clip, RootMotionSource source)
         {
             var nodes = new NativeList<RootMotionNode>(1, Allocator.Temp);
             if (source != RootMotionSource.Motion && source != RootMotionSource.Root)
@@ -520,7 +525,6 @@ namespace Unity.Animations
 
             var begin = source == RootMotionSource.Motion ? k_MotionCurvesBegin : k_RootCurvesBegin;
             var node = RootMotionNode.Create(float3.zero, quaternion.identity, new float3(1f));
-            ref var clip = ref muscleClip.Value;
             node.TranslationCurves = new int3(clip.m_IndexArray[begin], clip.m_IndexArray[begin + 1], clip.m_IndexArray[begin + 2]);
             node.RotationCurves = new int4(clip.m_IndexArray[begin + 3], clip.m_IndexArray[begin + 4], clip.m_IndexArray[begin + 5], clip.m_IndexArray[begin + 6]);
 
@@ -654,22 +658,15 @@ namespace Unity.Animations
             return true;
         }
 
-        /// <summary>
-        /// Creates a <see cref="ClipInstance"/> blob asset reference from specified BlobAssetReference{RigDefinition} and Animation Clip.
-        /// </summary>
-        /// <param name="rig">Rig definition</param>
-        /// <param name="clip">Animation Clip</param>
-        /// <param name="allocator">The type of memory to allocate. Unless the asset has a very short life span, use
-        /// <see cref="Allocator.Persistent"/>.</param>
-        /// <returns>Returns a new BlobAssetReference{ClipInstance}.</returns>
+        // Creates the bindings between a rig and a clip. The sampler that holds the result disposes it.
         [GenerateTestsForBurstCompatibility]
         public static BlobAssetReference<ClipInstance> Create(
-            BlobAssetReference<RigDefinition> rig,
+            ref RigDefinition rig,
             AnimationClip clip,
             Allocator allocator
         )
         {
-            if (clip == default || rig == default)
+            if (clip == default || BlobReferenceUtility.IsNull(ref rig))
                 return default;
 
             using var marker = s_CreateMarker.Auto();

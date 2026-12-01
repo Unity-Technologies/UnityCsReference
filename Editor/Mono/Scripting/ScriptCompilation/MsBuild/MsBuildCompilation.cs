@@ -60,6 +60,11 @@ partial class MsBuildCompilation
         public CompilationMessage[] Messages = Array.Empty<CompilationMessage>();
     }
 
+    // Match UnityOutputDir in Unity.EntryPoint.Sdk, and the root project in MSBuildCompilationBuildState.
+    private const string k_EditorScriptAssembliesDirectory = "Library/ScriptAssemblies";
+    private const string k_PlayerScriptAssembliesDirectory = "Library/PlayerScriptAssemblies";
+    private const string k_EntryPointProjectFileName = "Main.EntryPoint.csproj";
+
     [NoAutoStaticsCleanup] // singleton managing the external MSBuild host process; persists across reload, the compiler client reconnects
     private static readonly MSBuildHostProgram _hostProgram = new MSBuildHostProgram();
     private Task<BuildResultMessage> _currentBuildTask;
@@ -67,6 +72,10 @@ partial class MsBuildCompilation
     private MSBuildCompilationBuildState _currentBuildState;
     private MSBuildCompilationBuildState _analysisBuildState;
     private bool _shouldRestore = false;
+    private bool _shouldClean;
+    private bool _inflightClean;
+    private bool _inflightRestore;
+    private bool _compilationStartedRaised;
     private bool _requestedBuild = false;
     private string[] _playerExtraScriptingDefines = Array.Empty<string>();
     private bool _clearConsolePending;
@@ -146,14 +155,17 @@ partial class MsBuildCompilation
         }
     }
 
-    public void RequestMsBuildScriptCompilation(bool restore, string reason = null)
+    public void RequestMsBuildScriptCompilation(bool restore, string reason = null, RequestScriptCompilationOptions options = RequestScriptCompilationOptions.None)
     {
+        _shouldClean |= options == RequestScriptCompilationOptions.CleanBuildCache;
+
         // Matches EditorCompilation.RequestScriptCompilation; the always-on startup build passes no reason
         if (!string.IsNullOrEmpty(reason))
             Console.WriteLine($"[ScriptCompilation] Requested script compilation because: {reason}{(restore ? " (with restore)" : "")}");
 
-        // A package install or a plugin import changes the precompiled assemblies the props list.
+        // A package install or a plugin import changes the precompiled assemblies the props and CompilationPipeline list.
         UnityEditorMSBuildPropsTargetsGeneration.InvalidateCache();
+        EditorCompilationInterface.Instance.PrecompiledAssemblyProvider.Dirty();
 
         _currentBuildState?.CancellationTokenSource.Cancel();
         _analysisBuildState?.CancellationTokenSource.Cancel();
@@ -317,6 +329,8 @@ partial class MsBuildCompilation
             if (_currentBuildTask.IsCanceled && _requestedBuild && IsEditorTarget(target))
             {
                 Console.WriteLine("Build superseded by a newer request; starting the replacement build.");
+                _shouldClean |= _inflightClean;
+                _shouldRestore |= _inflightRestore;
                 _currentBuildTask = null;
                 _currentBuildState = null;
                 DispatchBuild(buildTarget, target, compilationOptions);
@@ -332,6 +346,9 @@ partial class MsBuildCompilation
             return status;
         }
     }
+
+    // Valid from compilationStarted until the build ends.
+    public bool IsCompilingForEditor => IsEditorTarget(_inflightCompileTarget);
 
     private bool IsInflightBuildFor(BuildTarget buildTarget, CompileTarget target, MSBuildCompilationOptions compilationOptions) =>
         _inflightBuildTarget == buildTarget && _inflightCompileTarget == target && _inflightCompilationOptions == compilationOptions;
@@ -396,9 +413,13 @@ partial class MsBuildCompilation
         var configuration = GetMsBuildConfiguration(target, buildTarget);
 
         BeginScriptUpdatingForBuild();
-        _currentBuildTask = _currentBuildState.BuildAsync(_shouldRestore, generateBinLog, configuration, !disableNugetRestore);
+        RaiseCompilationStarted();
+        _inflightClean = _shouldClean;
+        _inflightRestore = _shouldRestore;
+        _currentBuildTask = _currentBuildState.BuildAsync(_shouldRestore, _shouldClean, generateBinLog, configuration, !disableNugetRestore);
 
         _shouldRestore = false;
+        _shouldClean = false;
     }
 
     private EditorCompilation.CompileStatus CompleteBuild(CompileTarget target, string configuration, bool generateBinLog)
@@ -416,6 +437,7 @@ partial class MsBuildCompilation
         {
             if (isEditorTarget)
                 _editorAssembliesMightBeDirty = false;
+            RaiseCompilationFinished();
             return EditorCompilation.CompileStatus.CompilationFailed;
         }
 
@@ -423,6 +445,7 @@ partial class MsBuildCompilation
         {
             if (isEditorTarget)
                 _editorAssembliesMightBeDirty = false;
+            RaiseCompilationFinished();
             UnityMSBuildLogger.LogBuildFailedWithoutResult(buildTask.Exception, buildState?.Elapsed ?? TimeSpan.Zero,
                 buildState?.LastProgressText ?? "unknown", configuration, generateBinLog);
             return EditorCompilation.CompileStatus.CompilationFailed;
@@ -432,6 +455,8 @@ partial class MsBuildCompilation
         TranslateCircularDependencyErrors(buildResult);
         if (isEditorTarget)
             _editorAssembliesMightBeDirty = true;
+
+        UpdateProjectData(target, buildResult);
 
         // As with BeeDriver, upgradable warnings are updated too, so a successful build can have updates.
         // Diagnostics the script updater fixed are not reported; the rebuild reports its own.
@@ -445,28 +470,27 @@ partial class MsBuildCompilation
         }
 
         FirePerAssemblyCompilationEvents(target, buildResult);
+        RaiseCompilationFinished();
         ReportBuildFinished(target, buildResult);
         return GetCompileStatus(buildResult);
     }
 
-    // Fires the per-assembly CompilationPipeline events (compilationStarted, assemblyCompilationStarted,
-    // assemblyCompilationFinished, compilationFinished) for subscribers that would otherwise be Bee-only.
+    // Fires the per-assembly CompilationPipeline events (assemblyCompilationStarted, assemblyCompilationFinished,
+    // assemblyCompilationNotRequired) for subscribers that would otherwise be Bee-only.
     // Includes BurstLoader, which under MSBU previously consumed the whole-build buildFinished event and
     // had to re-notify Burst about every assembly in the solution; firing per-assembly events for just the
     // DLLs MSBuild actually (re)wrote drops that to Bee's steady-state cost.
     //
-    // Order: compilationStarted, then one round of assemblyCompilationStarted, then one round of
-    // assemblyCompilationFinished (raising the internal EditorCompilation event, which bubbles up to the
-    // public assemblyCompilationFinished), then compilationFinished. Rounds are not interleaved per-assembly
-    // — subscribers must treat the timing of these events as advisory. Bee streams them per-assembly during
-    // the build; MSBU batches them at build completion.
+    // Order: one round of assemblyCompilationStarted, then one round of assemblyCompilationFinished (raising
+    // the internal EditorCompilation event, which bubbles up to the public assemblyCompilationFinished) for the
+    // assemblies MSBuild rewrote or failed to build, then assemblyCompilationNotRequired for the others. Rounds are not interleaved
+    // per-assembly — subscribers must treat the timing of these events as advisory. Bee streams them
+    // per-assembly during the build; MSBU batches them at build completion.
     private void FirePerAssemblyCompilationEvents(CompileTarget target, BuildResultMessage buildResult)
     {
-        if (!IsEditorTarget(target))
-            return;
-
         var projectResults = buildResult.GetProjectResults();
         var perAssembly = new List<(ScriptAssembly asm, UnityEditor.Compilation.CompilerMessage[] messages)>();
+        var reportedAssemblyNames = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var path in buildResult.GetUpdatedOutputFiles())
         {
@@ -490,29 +514,40 @@ partial class MsBuildCompilation
                 continue;
             if (projectResult.IsILPostProcessor)
                 continue;
-
-            var defineConstants = projectResult.GetDefineConstants();
-            var defines = new string[defineConstants.Count];
-            for (int i = 0; i < defines.Length; i++)
-                defines[i] = defineConstants[i];
+            if (!reportedAssemblyNames.Add(assemblyName))
+                continue;
 
             var scriptAssembly = new ScriptAssembly
             {
                 Filename = Path.GetFileName(path),
                 OutputDirectory = Path.GetDirectoryName(path),
-                Defines = defines,
-                HasCompileErrors = projectResult.Result == ProjectBuildResultType.Failed,
+                Defines = ToArray(projectResult.GetDefineConstants()),
+                HasCompileErrors = HasFailed(projectResult),
             };
             perAssembly.Add((scriptAssembly, ConvertLogMessagesToCompilerMessages(projectResult.GetLogMessages(), projectFile)));
         }
 
-        if (perAssembly.Count == 0)
-            return;
+        // Like Bee, an assembly that failed to build is reported with its errors, though it was not written.
+        var outputDirectory = IsEditorTarget(target) ? k_EditorScriptAssembliesDirectory : k_PlayerScriptAssembliesDirectory;
+        foreach (var kv in projectResults)
+        {
+            var projectResult = kv.Value;
+            if (!HasFailed(projectResult)
+                || !IsScriptAssemblyProject(projectResult)
+                || !reportedAssemblyNames.Add(projectResult.AssemblyName))
+                continue;
+
+            var scriptAssembly = new ScriptAssembly
+            {
+                Filename = projectResult.AssemblyName + ".dll",
+                OutputDirectory = outputDirectory,
+                Defines = ToArray(projectResult.GetDefineConstants()),
+                HasCompileErrors = true,
+            };
+            perAssembly.Add((scriptAssembly, ConvertLogMessagesToCompilerMessages(projectResult.GetLogMessages(), kv.Key)));
+        }
 
         var editorCompilation = EditorCompilationInterface.Instance;
-
-        try { editorCompilation.RaiseCompilationStarted(null); }
-        catch (Exception e) { UnityEngine.Debug.LogException(e); }
 
         foreach (var (asm, _) in perAssembly)
             CompilationPipeline.RaiseAssemblyCompilationStarted(asm.FullPath);
@@ -523,7 +558,69 @@ partial class MsBuildCompilation
             catch (Exception e) { UnityEngine.Debug.LogException(e); }
         }
 
-        try { editorCompilation.RaiseCompilationFinished(null); }
+        foreach (var kv in projectResults)
+        {
+            var projectResult = kv.Value;
+            if (!IsScriptAssemblyProject(projectResult) || !reportedAssemblyNames.Add(projectResult.AssemblyName))
+                continue;
+
+            var scriptAssembly = new ScriptAssembly
+            {
+                Filename = projectResult.AssemblyName + ".dll",
+                OutputDirectory = outputDirectory,
+                Defines = ToArray(projectResult.GetDefineConstants()),
+            };
+            try { editorCompilation.RaiseAssemblyCompilationNotRequired(scriptAssembly); }
+            catch (Exception e) { UnityEngine.Debug.LogException(e); }
+        }
+    }
+
+    // The build host does not set ProjectBuildResultType.Failed for a compile error, only the project's error messages.
+    private static bool HasFailed(ProjectResultMessage projectResult)
+    {
+        if (projectResult.Result == ProjectBuildResultType.Failed)
+            return true;
+        foreach (var message in projectResult.GetLogMessages())
+        {
+            if (message.MessageType == LogMessageType.Error)
+                return true;
+        }
+        return false;
+    }
+
+    // IL post-processors and the entry point project are not script assemblies.
+    private static bool IsScriptAssemblyProject(ProjectResultMessage projectResult) =>
+        !projectResult.IsILPostProcessor
+        && !string.IsNullOrEmpty(projectResult.AssemblyName)
+        && !string.Equals(Path.GetFileName(projectResult.File), k_EntryPointProjectFileName, StringComparison.OrdinalIgnoreCase);
+
+    private static string[] ToArray(IReadOnlyList<string> values)
+    {
+        var array = new string[values.Count];
+        for (int i = 0; i < array.Length; i++)
+            array[i] = values[i];
+        return array;
+    }
+
+    // Bee raises compilationStarted when a compilation starts. A build superseded by a newer request, or rebuilt
+    // after the script updater changed sources, continues the same compilation.
+    private void RaiseCompilationStarted()
+    {
+        if (_compilationStartedRaised)
+            return;
+        _compilationStartedRaised = true;
+
+        try { EditorCompilationInterface.Instance.RaiseCompilationStarted(null); }
+        catch (Exception e) { UnityEngine.Debug.LogException(e); }
+    }
+
+    private void RaiseCompilationFinished()
+    {
+        if (!_compilationStartedRaised)
+            return;
+        _compilationStartedRaised = false;
+
+        try { EditorCompilationInterface.Instance.RaiseCompilationFinished(null); }
         catch (Exception e) { UnityEngine.Debug.LogException(e); }
     }
 
@@ -538,7 +635,7 @@ partial class MsBuildCompilation
             var m = logMessages[i];
             result[i] = new UnityEditor.Compilation.CompilerMessage
             {
-                message = m.Message,
+                message = UnityMSBuildLogger.GetMessageWithUnitySpecificAdvice(m),
                 file = UnityMSBuildLogger.GetReportedFilePath(m.File, projectFile),
                 line = m.LineNumber,
                 column = m.ColumnNumber,
@@ -800,6 +897,7 @@ partial class MsBuildCompilation
             roslynAnalyzerPaths = new PrecompiledAssemblyProvider().GetRoslynAnalyzerPaths(),
             designTimeExtensions = GetDesignTimeExtensions(),
             playModeTestRunnerEnabled = PlayerSettings.playModeTestRunnerEnabled,
+            precompiledAssemblyFileNames = UnityEditorMSBuildPropsTargetsGeneration.GetPrecompiledAssemblyFileNames(EditorUserBuildSettings.activeBuildTarget),
         };
 
         var conversionResult = _converter.Convert(context);
@@ -905,6 +1003,7 @@ partial class MsBuildCompilation
 
         var buildTask = buildState.BuildAsync(
             restore: false,
+            clean: false,
             generateBinLog: generateBinLog,
             configuration: configuration,
             useNugetRestore: false);
@@ -1186,6 +1285,16 @@ partial class MsBuildCompilation
     private bool TryGetTargetAssemblyFromName(string assemblyName, out TargetAssembly targetAssembly, out string asmdefPath)
     {
         targetAssembly = null;
+        if (!TryGetCustomScriptAssemblyFromName(assemblyName, out var csa, out asmdefPath))
+            return false;
+
+        var dict = EditorBuildRules.CreateTargetAssemblies(new[] { csa });
+        return dict != null && dict.TryGetValue(csa.Name + ".dll", out targetAssembly);
+    }
+
+    private bool TryGetCustomScriptAssemblyFromName(string assemblyName, out CustomScriptAssembly csa, out string asmdefPath)
+    {
+        csa = null;
         asmdefPath = null;
         if (string.IsNullOrEmpty(assemblyName)
             || m_AllAssemblyJsonPaths == null
@@ -1202,17 +1311,16 @@ partial class MsBuildCompilation
             return false;
 
         var guid = (m_AllAssemblyJsonGuids.Length > i) ? m_AllAssemblyJsonGuids[i] : string.Empty;
-        var csa = CustomScriptAssembly.FromCustomScriptAssemblyData(m_AllAssemblyJsonPaths[i], guid, m_AsmdefData[i]);
+        csa = CustomScriptAssembly.FromCustomScriptAssemblyData(m_AllAssemblyJsonPaths[i], guid, m_AsmdefData[i]);
         if (csa == null)
             return false;
 
         asmdefPath = m_AllAssemblyJsonPaths[i];
-        var dict = EditorBuildRules.CreateTargetAssemblies(new[] { csa });
-        return dict != null && dict.TryGetValue(key, out targetAssembly);
+        return true;
     }
 
-    // MSBU replacement for CompilationPipeline.GetDefinesFromAssemblyName. Supplies MsBuildCompilation's
-    // own versionMetaDatas rather than EditorCompilation's, which is empty under MSBU.
+    // Fallback for CompilationPipeline.GetDefinesFromAssemblyName when the last build has no project for the asmdef, such
+    // as a new one. Supplies MsBuildCompilation's own versionMetaDatas rather than EditorCompilation's, which is empty under MSBU.
     public string[] GetDefinesFromAssemblyName(string assemblyName, ScriptAssemblySettings settings)
     {
         if (!TryGetTargetAssemblyFromName(assemblyName, out var targetAssembly, out _))

@@ -85,7 +85,6 @@ namespace Unity.Entities
 
         int                                    m_UnmanagedMetaIndex;
         internal int                           m_FunctionTableIndex;
-        internal GCHandle                      m_World;
         // used by managed systems to store a reference to the actual system
         internal GCHandle                      m_ManagedSystem;
 
@@ -212,7 +211,7 @@ namespace Unity.Entities
         /// </summary>
         /// <value>The World of this system.</value>
         [ExcludeFromBurstCompatTesting("Returns managed World")]
-        public World World => (World)m_World.Target;
+        public World World => m_EntityManager.GetUncheckedEntityDataAccess()->ManagedEntityDataAccess.World;
 
         /// <summary>
         /// The unmanaged portion of the world in which this system exists.
@@ -254,8 +253,8 @@ namespace Unity.Entities
         internal ComponentSystemBase ManagedSystem => m_ManagedSystem.IsAllocated ? m_ManagedSystem.Target as ComponentSystemBase : null;
 
         // Managed systems call this function to initialize their backing system state
-        [ExcludeFromBurstCompatTesting("Takes managed World")]
-        internal void InitManaged(World world, SystemHandle handle, Type managedType, ComponentSystemBase system)
+        [ExcludeFromBurstCompatTesting("Takes managed system")]
+        internal void InitManaged(WorldUnmanaged world, SystemHandle handle, Type managedType, ComponentSystemBase system)
         {
             m_UnmanagedMetaIndex = -1;
             m_FunctionTableIndex = SystemBaseRegistry.ManagedSystemFunctionIndex;
@@ -280,13 +279,12 @@ namespace Unity.Entities
 
 
         // Initialization common to managed and unmanaged systems
-        private void CommonInit(World world, SystemHandle handle, int systemTypeIndex)
+        private void CommonInit(WorldUnmanaged world, SystemHandle handle, int systemTypeIndex)
         {
             Enabled = true;
             m_SystemTypeIndex = systemTypeIndex;
             m_SystemID = ++ms_SystemIDAllocator;
-            m_World = GCHandle.Alloc(world);
-            m_WorldUnmanaged = world.Unmanaged;
+            m_WorldUnmanaged = world;
             m_EntityManager = world.EntityManager;
             m_EntityComponentStore = m_EntityManager.GetCheckedEntityDataAccess()->EntityComponentStore;
             m_DependencyManager = m_EntityManager.GetCheckedEntityDataAccess()->DependencyManager;
@@ -302,8 +300,8 @@ namespace Unity.Entities
         }
 
         // Unmanaged systems call this function to initialize their backing system state
-        [ExcludeFromBurstCompatTesting("Takes managed World")]
-        internal void InitUnmanaged(World world, SystemHandle handle, int unmanagedMetaIndex, void* systemptr)
+        [ExcludeFromBurstCompatTesting("Builds managed strings")]
+        internal void InitUnmanaged(WorldUnmanaged world, SystemHandle handle, int unmanagedMetaIndex, void* systemptr)
         {
             Enabled = true;
             m_UnmanagedMetaIndex = unmanagedMetaIndex;
@@ -320,7 +318,7 @@ namespace Unity.Entities
             if (attrs.Length > 0)
                 RequireMatchingQueriesForUpdate = true;
 
-            var profilerName = GetProfilerMarkerName(world);
+            var profilerName = $"{world.Name} {m_DebugName}";
             m_ProfilerMarker = new EntitiesProfilerMarker(profilerName);
             m_ProfilerMarkerBurst = new EntitiesProfilerMarker(3, profilerName);
         }
@@ -341,11 +339,6 @@ namespace Unity.Entities
 
             RequiredEntityQueries.Dispose();
             RequiredEntityQueries = default;
-
-            if (m_World.IsAllocated)
-            {
-                m_World.Free();
-            }
 
             if (m_ManagedSystem.IsAllocated)
             {

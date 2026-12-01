@@ -191,7 +191,9 @@ namespace Unity.Entities
             var entities = (Entity*)chunk.Buffer + indexInChunk;
             RemoveComponentObjectStates(entities, batchCount, archetype, null);
 
-            if (archetype->HasGameObjectEntities)
+            if (archetype->HasSceneEntities)
+                s_entityStore.Data.DetachEntities(entities, batchCount);
+            else if (archetype->HasGameObjectEntities)
                 s_entityStore.Data.DeallocateOrDetachEntities(entities, batchCount);
             else
                 s_entityStore.Data.DeallocateEntities(entities, batchCount);

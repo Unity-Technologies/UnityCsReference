@@ -4,7 +4,7 @@
 
 // Test-only static field fixtures for the ALC leak detector suite
 // (Modules/Scripting/Tests/UTFTests/ALCLeakDetector). They live here, in a long-living module assembly
-// that survives domain reload, rather than in the reloadable test project itself - a static field
+// that survives code reload, rather than in the reloadable test project itself - a static field
 // declared in a reloadable assembly is wiped on reload along with the rest of that assembly's
 // statics, which would defeat the point of these fixtures.
 

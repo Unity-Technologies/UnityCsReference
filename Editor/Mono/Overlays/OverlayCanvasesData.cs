@@ -69,7 +69,7 @@ namespace UnityEditor.Overlays
         }
 
         // [SerializeField] for the list below is intentionally omitted.
-        // Since List is serializable, it will survive domain reload as a ScriptableSingleton field but not serialize to asset.
+        // Since List is serializable, it will survive code reload as a ScriptableSingleton field but not serialize to asset.
         // This allows to track last active canvas throughout a session and NOT have this data restored on next session.
         List<WindowToCanvasPair> m_WindowToLastActiveCanvasList = new();
 

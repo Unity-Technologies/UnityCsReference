@@ -9,6 +9,7 @@ using Unity.IL2CPP.CompilerServices;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine.Accessibility;
 using UnityEngine.Pool;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
@@ -39,6 +40,7 @@ namespace UnityEngine.UIElements
     /// hierarchy, and it only mutates nodes it created.
     /// </remarks>
     [Il2CppEagerStaticClassConstruction] // Skips IL2CPP's class initialization check on every member call.
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static partial class UITKAccessibilityBridge
     {
         [AutoStaticsCleanupOnCodeReload]
@@ -80,7 +82,7 @@ namespace UnityEngine.UIElements
         // field's node when the target is mapped; otherwise, it is appended after the component
         // segments at the root level (topmost content reads last).
         [AutoStaticsCleanupOnCodeReload]
-        static readonly Dictionary<GenericDropdownMenu, List<AccessibilityNode>> s_OpenDropdownMenus = new();
+        static readonly Dictionary<IAccessibleDropdownMenu, List<AccessibilityNode>> s_OpenDropdownMenus = new();
 
         // The open menus' top-level segment nodes, flattened: sweep-time membership checks walk
         // node ancestors against this set instead of scanning every segment list per ancestor.
@@ -408,7 +410,8 @@ namespace UnityEngine.UIElements
         /// The open dropdown menu targeting the element, if any — the lookup behind collapsing a
         /// dropdown field by activating it again.
         /// </summary>
-        internal static bool TryGetOpenDropdownMenu(VisualElement targetElement, out GenericDropdownMenu openMenu)
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal static bool TryGetOpenDropdownMenu(VisualElement targetElement, out IAccessibleDropdownMenu openMenu)
         {
             foreach (var menu in s_OpenDropdownMenus.Keys)
             {
@@ -424,13 +427,14 @@ namespace UnityEngine.UIElements
         }
 
         /// <summary>
-        /// Called by <see cref="GenericDropdownMenu"/> when its container attaches to a panel.
+        /// Called by the dropdown menu when its container attaches to a panel.
         /// The menu mounts at the panel root, so the bridge places its nodes explicitly: under
         /// the field's node when the menu's target is mapped, else appended at the root level.
         /// Dropdowns are light-dismiss, not modal — the rest of the UI stays active — and the
         /// cursor stays on the field until the user walks into the menu.
         /// </summary>
-        internal static void OnDropdownMenuOpened(GenericDropdownMenu menu)
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal static void OnDropdownMenuOpened(IAccessibleDropdownMenu menu)
         {
             if (!s_IsLive || s_OpenDropdownMenus.ContainsKey(menu))
                 return;
@@ -478,10 +482,11 @@ namespace UnityEngine.UIElements
         }
 
         /// <summary>
-        /// Called by <see cref="GenericDropdownMenu"/> when it hides; the menu's segment is
+        /// Called by the dropdown menu when it hides; the menu's segment is
         /// removed in place.
         /// </summary>
-        internal static void OnDropdownMenuClosed(GenericDropdownMenu menu)
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal static void OnDropdownMenuClosed(IAccessibleDropdownMenu menu)
         {
             if (!s_OpenDropdownMenus.Remove(menu, out var segment) || s_Hierarchy == null)
                 return;
@@ -652,7 +657,7 @@ namespace UnityEngine.UIElements
 
             // Menus still open across the rebuild re-register their segments afterwards;
             // ClearSyncState is about to forget them.
-            var openMenus = new List<GenericDropdownMenu>(s_OpenDropdownMenus.Keys);
+            var openMenus = new List<IAccessibleDropdownMenu>(s_OpenDropdownMenus.Keys);
 
             s_Generation++;
             ClearSyncState();
@@ -976,6 +981,8 @@ namespace UnityEngine.UIElements
 
         // Leaf data changes (value, text, caption) never bump version bits; they arrive through
         // this per-mapped-element hook and apply immediately.
+        static readonly BindingId k_LabelProperty = "label";
+
         static void OnElementPropertyChanged(PropertyChangedEvent evt)
         {
             if (!s_IsLive || evt.target is not VisualElement element)
@@ -987,21 +994,30 @@ namespace UnityEngine.UIElements
             // TextElement notifies both "value" and "text" for the same change; the state and
             // value derivations are cheap enough that distinguishing is not worth it. The node
             // setters no-op when nothing changed.
-            if (evt.property == BaseField<bool>.valueProperty)
+            // Value and label notifications share their binding ids, whatever the element type.
+            AccessibilityPropertyImpact impact;
+            if (evt.property == TextElement.valueProperty)
+                impact = AccessibilityPropertyImpact.StateAndValue;
+            else if (evt.property == TextElement.textProperty || evt.property == k_LabelProperty)
+                impact = AccessibilityPropertyImpact.Label;
+            else if (AccessibilityRoleRegistry.TryGetAdapter(element, out var adapter))
+                impact = adapter.GetPropertyImpact(evt.property);
+            else
+                impact = AccessibilityPropertyImpact.None;
+
+            if (impact == AccessibilityPropertyImpact.StateAndValue)
             {
                 node.state = AccessibilityTreeGenerator.DeriveState(element, node.state);
                 node.value = AccessibilityTreeGenerator.DeriveValue(element);
             }
-            else if (evt.property == TextElement.textProperty || evt.property == AbstractBaseField.labelProperty)
+            else if (impact == AccessibilityPropertyImpact.Label)
             {
                 RelabelNode(element, node);
             }
-            else if (evt.property == ScrollView.scrollOffsetProperty)
+            else if (impact == AccessibilityPropertyImpact.Value)
             {
-                // Every interactive scroll path (scroller drags and buttons, the wheel, touch)
-                // funnels through the scrollOffset setter, so this keeps the percentage current —
-                // per frame during drags, hence the check (see ScrollPercentageIsCurrent).
-                if (!AccessibilityTreeGenerator.ScrollPercentageIsCurrent(node.value, element))
+                // Value-only changes can arrive per frame (a scroll offset during drags), hence the check.
+                if (!AccessibilityTreeGenerator.ValueIsCurrent(node.value, element))
                     node.value = AccessibilityTreeGenerator.DeriveValue(element);
             }
         }
@@ -1641,10 +1657,10 @@ namespace UnityEngine.UIElements
 
                 // A content host's content is mapped, so the walk continues through the content
                 // container. The scroll percentage depends on the same geometry, so it refreshes
-                // here too — guarded, since this runs per frame (see ScrollPercentageIsCurrent).
+                // here too — guarded, since this runs per frame (see ValueIsCurrent).
                 if (AccessibilityTreeGenerator.TryGetContentHost(element, out var content, out var viewport))
                 {
-                    if (!AccessibilityTreeGenerator.ScrollPercentageIsCurrent(node.value, element))
+                    if (!AccessibilityTreeGenerator.ValueIsCurrent(node.value, element))
                         node.value = AccessibilityTreeGenerator.DeriveValue(element);
 
                     RefreshSubtreeFrames(content,

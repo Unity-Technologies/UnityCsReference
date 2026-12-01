@@ -238,7 +238,7 @@ namespace UnityEngine.UIElements
     /// executes a <see cref="DropdownMenuAction"/> based on its status.
     ///
     /// Use this class to create OS-like dropdown menus in the Unity Editor. For more generic
-    /// dropdown menus designed for both Editor and Runtime use, use <see cref="GenericDropdownMenu"/>.
+    /// dropdown menus designed for both Editor and Runtime use, use <see cref="T:UnityEngine.UIElements.GenericDropdownMenu"/>.
     /// </remarks>
     /// <example>
     /// The following example shows how to create a dropdown menu with submenus and conditional actions.

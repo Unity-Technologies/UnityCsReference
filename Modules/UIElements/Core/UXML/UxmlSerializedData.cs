@@ -12,6 +12,7 @@ using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal interface IUxmlSerializedDataCustomAttributeHandler
     {
         void SerializeCustomAttributes(UxmlAsset bag, HashSet<string> handledAttributes);

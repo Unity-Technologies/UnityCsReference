@@ -535,7 +535,7 @@ namespace UnityEngine.UIElements.UIR
 
 
                 rectParams.color = style.unityBackgroundImageTintColor;
-                rectParams.colorId = ColorId.Init(m_RenderTreeManager, ve.renderData.tintColorID);
+                rectParams.colorId = ColorId.Init(m_RenderTreeManager, renderData.tintColorID);
 
                 MeshGenerator.AdjustBackgroundSizeForBorders(ve, ref rectParams);
 

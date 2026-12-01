@@ -88,7 +88,7 @@ static partial class AddressablesReferenceMode
                 SetPending(false);
                 Debug.LogError($"Localization: failed to add {k_PackageId}: {error}");
             }
-            // On success the package import triggers a domain reload; CompletePendingSetup finishes registration.
+            // On success the package import triggers a code reload; CompletePendingSetup finishes registration.
         }
     }
 

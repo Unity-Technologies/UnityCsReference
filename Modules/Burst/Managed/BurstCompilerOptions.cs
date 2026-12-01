@@ -247,7 +247,7 @@ namespace Unity.Burst
         private static readonly bool ForceBurstCompilationSynchronously;
 
         [VisibleToOtherModules("UnityEditor.BurstModule")]
-        [NoAutoStaticsCleanup] // recomputed unconditionally from process level in BurstLoader.InitBurstLoader on every domain reload
+        [NoAutoStaticsCleanup] // recomputed unconditionally from process level in BurstLoader.InitBurstLoader on every code reload
         internal static bool IsSecondaryUnityProcess;
 
         internal static bool ForceDisableBurstCompilation

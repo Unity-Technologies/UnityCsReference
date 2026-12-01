@@ -105,6 +105,18 @@ namespace Unity.Hierarchy.Editor
         public HierarchyNode GetOrCreateNode(Scene scene) => GetOrCreateNodeFromScene(scene);
 
         /// <summary>
+        /// Gets the existing <see cref="HierarchyNode"/> for the specified subscene, without creating it.
+        /// </summary>
+        /// <param name="scene">The <see cref="Scene"/> associated with the subscene.</param>
+        /// <param name="node">The <see cref="HierarchyNode"/> for the subscene, or <see cref="HierarchyNode.Null"/> if it has no node.</param>
+        /// <returns><see langword="true"/> if the subscene has a node, <see langword="false"/> otherwise.</returns>
+        internal bool TryGetNode(Scene scene, out HierarchyNode node)
+        {
+            node = GetNodeFromScene(scene);
+            return node != HierarchyNode.Null;
+        }
+
+        /// <summary>
         /// Gets the <see cref="EntityId"/> of the <see cref="GameObject"/> that represents the subscene for the specified <see cref="HierarchyNode"/>.
         /// </summary>
         /// <param name="node">The <see cref="HierarchyNode"/> to get the <see cref="EntityId"/> for.</param>
@@ -366,8 +378,7 @@ namespace Unity.Hierarchy.Editor
                     if (!scene.IsValid() || !scene.isSubScene)
                         continue;
 
-                    var sceneNode = GetOrCreateNode(scene);
-                    if (sceneNode != HierarchyNode.Null)
+                    if (TryGetNode(scene, out var sceneNode))
                         CommandList.SetName(in sceneNode, scene.name);
                 }
             }
@@ -389,8 +400,7 @@ namespace Unity.Hierarchy.Editor
             // Force an update even if nothing has changed.
             CommandList.SetDirty();
 
-            var sceneNode = GetOrCreateNode(scene);
-            if (sceneNode != HierarchyNode.Null)
+            if (TryGetNode(scene, out var sceneNode))
             {
                 // Name might have changed
                 CommandList.SetName(in sceneNode, scene.name);
@@ -416,6 +426,9 @@ namespace Unity.Hierarchy.Editor
 
         [FreeFunction("HierarchySubSceneAuthoringHandlerBindings::GetOrCreateNodeFromScene", HasExplicitThis = true, IsThreadSafe = true)]
         extern HierarchyNode GetOrCreateNodeFromScene(Scene scene);
+
+        [FreeFunction("HierarchySubSceneAuthoringHandlerBindings::GetNodeFromScene", HasExplicitThis = true, IsThreadSafe = true)]
+        extern HierarchyNode GetNodeFromScene(Scene scene);
 
         #region Called from native
         [RequiredByNativeCode(Optional = true)]

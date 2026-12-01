@@ -4,6 +4,7 @@
 
 using System;
 using Unity.Collections.LowLevel.Unsafe;
+using UnityEngine;
 using UnityEngine.Bindings;
 
 namespace Unity.Entities
@@ -17,16 +18,24 @@ namespace Unity.Entities
         [FreeFunction("EntityComponentStoreBindings::RegisterChunkStore", IsThreadSafe = true)]
         static extern void RegisterChunkStore(void* chunkStore);
 
+        [FreeFunction("EntityComponentStoreBindings::RegisterPerChunkArray", IsThreadSafe = true)]
+        static extern void RegisterPerChunkArray(void* perChunkArray);
+
+        [FreeFunction("EntityComponentStoreBindings::RegisterTypeInfos", IsThreadSafe = true)]
+        static extern void RegisterTypeInfos(void* sharedTypeInfos);
+
         internal static void Register()
         {
             RegisterChunkStore(UnsafeUtility.AddressOf(ref EntityComponentStore.s_chunkStore.Data));
+            RegisterPerChunkArray(EntityComponentStore.PerChunkArray.GetSharedStaticAddress());
+            RegisterTypeInfos(TypeManager.GetSharedTypeInfosAddress());
         }
 
         // Sends the values in the order EntityComponentStoreBindings::CheckManagedLayout compares them, and returns the
         // index of the first one that differs, or -1. NativeLayoutTests calls it.
         internal static int FindLayoutMismatch()
         {
-            Span<int> values = stackalloc int[32];
+            Span<int> values = stackalloc int[64];
             var i = 0;
 
             values[i++] = sizeof(ArchetypeChunkData);
@@ -57,6 +66,36 @@ namespace Unity.Entities
             values[i++] = EntityComponentStore.ChunkStore.Log2MegachunksInUniverse;
             values[i++] = EntityComponentStore.ChunkStore.Log2ChunkSize;
             values[i++] = Chunk.kBufferOffset;
+            values[i++] = (int)((byte*)&archetype.EntityComponentStore - archetypeStart);
+            values[i++] = (int)((byte*)&archetype.EntityCount - archetypeStart);
+
+            var perChunkData = default(EntityComponentStore.PerChunkArray.PerChunkData);
+            var perChunkDataStart = (byte*)&perChunkData;
+            values[i++] = sizeof(EntityComponentStore.PerChunkArray.PerChunkData);
+            values[i++] = (int)((byte*)&perChunkData.Archetype - perChunkDataStart);
+            values[i++] = (int)((byte*)&perChunkData.EntityCount - perChunkDataStart);
+            values[i++] = (int)((byte*)&perChunkData.ListIndex - perChunkDataStart);
+            values[i++] = EntityComponentStore.PerChunkArray.GetPerChunkDataOffsetForStructMatchCheck();
+
+            var map = default(HashMapHelper<int>);
+            var mapStart = (byte*)&map;
+            values[i++] = (int)((byte*)&map.Ptr - mapStart);
+            values[i++] = (int)((byte*)&map.Keys - mapStart);
+            values[i++] = (int)((byte*)&map.Next - mapStart);
+            values[i++] = (int)((byte*)&map.Buckets - mapStart);
+            values[i++] = (int)((byte*)&map.Capacity - mapStart);
+            values[i++] = (int)((byte*)&map.BucketCapacity - mapStart);
+            values[i++] = (int)((byte*)&map.AllocatedIndex - mapStart);
+            values[i++] = sizeof(TypeManager.TypeInfo);
+            var typeInfo = default(TypeManager.TypeInfo);
+            values[i++] = (int)((byte*)UnsafeUtility.AddressOf(ref UnsafeUtilityExtensions.AsRef(in typeInfo.TypeIndex)) - (byte*)&typeInfo);
+
+            values[i++] = EntityIdStore.k_IndexInChunkShift;
+            values[i++] = EntityIdStore.k_ChunkIndexShift;
+            values[i++] = TypeManager.EnableableComponentFlag;
+            values[i++] = Entity.kIndexBits;
+            values[i++] = Entity.kTypeIdBits;
+            values[i++] = Entity.kVersionBits;
 
             fixed (int* pointer = values)
             {

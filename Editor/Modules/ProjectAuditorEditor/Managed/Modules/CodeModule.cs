@@ -636,7 +636,9 @@ namespace Unity.ProjectAuditor.Editor.Modules
             // .NET reference assemblies go first so they win over the same-named .NET Framework facades
             var assemblyDirectories = new List<string>();
             if (UsesNetReferences(analysisParams))
+#pragma warning disable CS0618 // GetSystemAssemblyDirectories is obsolete; it still returns the .NET reference assemblies the scan resolves against
                 assemblyDirectories.AddRange(UnityEditor.Compilation.CompilationPipeline.GetSystemAssemblyDirectories(ApiCompatibilityLevel.NET));
+#pragma warning restore CS0618
             assemblyDirectories.AddRange(AssemblyInfoProvider.GetPrecompiledAssemblyDirectories(PrecompiledAssemblyTypes.UserAssembly | PrecompiledAssemblyTypes.UnityEngine | PrecompiledAssemblyTypes.SystemAssembly | PrecompiledAssemblyTypes.UnityEditor));
 
             // An assembly shared by the Editor and Player builds is compiled once per build, with different defines

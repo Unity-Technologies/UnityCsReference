@@ -36,12 +36,12 @@ namespace Unity.Animations
 
         // time is a playback time from the start of the clip, mapped with Clip.ToTimerState(DiscreteTime)
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal unsafe static void SampleAnimationClipOverwrite(BlobAssetReference<Clip> clip, BlobAssetReference<ClipInstance> clipInstance,
+        internal unsafe static void SampleAnimationClipOverwrite(ref Clip clip, ref ClipInstance clipInstance,
             ref ClipSamplingCache cache,
             DiscreteTime time, ref AnimationStream stream)
         {
-            var timer = clip.Value.ToTimerState(time);
-            SampleAnimationClipOverwrite(clip, clipInstance, ref cache.Memory, in timer, ref stream);
+            var timer = clip.ToTimerState(time);
+            SampleAnimationClipOverwrite(ref clip, ref clipInstance, ref cache.Memory, in timer, ref stream);
         }
 
         // The clip curves are sampled at TimerState.Time as it is, because a clip timer from
@@ -49,42 +49,42 @@ namespace Unity.Animations
         // Pose correction applies when the wrap mode of the timer is Loop (Default resolves to the Loop Time of the
         // clip), and uses the position of TimerState.Time in TimerState.Range.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal unsafe static void SampleAnimationClipOverwrite(BlobAssetReference<Clip> clip, BlobAssetReference<ClipInstance> clipInstance,
+        internal unsafe static void SampleAnimationClipOverwrite(ref Clip clip, ref ClipInstance clipInstance,
             ref ClipSamplingCache cache,
             in TimerState timer, ref AnimationStream stream)
         {
-            SampleAnimationClipOverwrite(clip, clipInstance, ref cache.Memory, in timer, ref stream);
+            SampleAnimationClipOverwrite(ref clip, ref clipInstance, ref cache.Memory, in timer, ref stream);
         }
 
         // Returns false if the clip has no curve data or the cache is too small, and then writes nothing to the stream
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal unsafe static bool SampleAnimationClipOverwrite(BlobAssetReference<Clip> clip, BlobAssetReference<ClipInstance> clipInstance,
+        internal unsafe static bool SampleAnimationClipOverwrite(ref Clip clip, ref ClipInstance clipInstance,
             ref StreamedClipMemory memory,
             in TimerState timer, ref AnimationStream stream)
         {
-            return SampleAnimationClipOverwrite(clip, clipInstance, ref memory, in timer, ref stream, false);
+            return SampleAnimationClipOverwrite(ref clip, ref clipInstance, ref memory, in timer, ref stream, false);
         }
 
         // Removes the root motion from the root motion bone before Loop Pose, as AnimationClipPlayable::EvaluateValues
         // calls ComputeRootMotionValues before ValueArrayLoop
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal unsafe static void SampleAnimationClipExtractingRootMotion(BlobAssetReference<Clip> clip, BlobAssetReference<ClipInstance> clipInstance,
+        internal unsafe static void SampleAnimationClipExtractingRootMotion(ref Clip clip, ref ClipInstance clipInstance,
             ref StreamedClipMemory memory,
             in TimerState timer, ref AnimationStream stream)
         {
-            SampleAnimationClipOverwrite(clip, clipInstance, ref memory, in timer, ref stream, true);
+            SampleAnimationClipOverwrite(ref clip, ref clipInstance, ref memory, in timer, ref stream, true);
         }
 
-        static unsafe bool SampleAnimationClipOverwrite(BlobAssetReference<Clip> clip, BlobAssetReference<ClipInstance> clipInstance,
+        static unsafe bool SampleAnimationClipOverwrite(ref Clip clip, ref ClipInstance clipInstance,
             ref StreamedClipMemory memory,
             in TimerState timer, ref AnimationStream stream, bool extractRootMotionBone)
         {
             stream.ValidateIsNotNull();
             stream.ValidateIsWritable();
-            stream.ValidateCompatibility(clipInstance);
+            stream.ValidateCompatibility(ref clipInstance);
 
             // Resolve the ClipCurves* via the blob's OffsetPtr — zero copy.
-            var muscleClipPtr = (Clip*)clip.GetUnsafePtr();
+            var muscleClipPtr = BlobReferenceUtility.AddressOf(ref clip);
             if (muscleClipPtr->m_Clip.IsNull)
                 return false;
 
@@ -107,34 +107,34 @@ namespace Unity.Animations
                 (ValueDelta*)muscleClipPtr->m_ValueArrayDelta.Get() :
                 null;
 
-            if (!extractRootMotionBone || clipInstance.Value.RootMotionSamplingData.ExtractsBone == 0)
+            if (!extractRootMotionBone || clipInstance.RootMotionSamplingData.ExtractsBone == 0)
             {
-                SampleAnimationClip(curves, ref clipInstance.Value, (float)timer.Time, loopDeltas, normalizedTime, ref memory, ref stream);
+                SampleAnimationClip(curves, ref clipInstance, (float)timer.Time, loopDeltas, normalizedTime, ref memory, ref stream);
                 return true;
             }
 
             // The previous extraction rewrote the whole bone. Its channels that the clip doesn't animate restart from the
             // rig default, which the root transform assumes, or each sample would move the bone further
             var boneIndex = stream.Rig.RootMotionBoneIndex;
-            var defaults = AnimationStream.FromDefaultValues(stream.RigDefinition);
+            var defaults = AnimationStream.FromDefaultValues(ref stream.RigDefinition);
             stream.SetLocalToParentTranslation(boneIndex, defaults.GetLocalToParentTranslation(boneIndex));
             stream.SetLocalToParentRotation(boneIndex, defaults.GetLocalToParentRotation(boneIndex));
             stream.SetLocalToParentScale(boneIndex, defaults.GetLocalToParentScale(boneIndex));
 
-            SampleAnimationClip(curves, ref clipInstance.Value, (float)timer.Time, null, normalizedTime, ref memory, ref stream);
+            SampleAnimationClip(curves, ref clipInstance, (float)timer.Time, null, normalizedTime, ref memory, ref stream);
 
-            var rootX = SampleRootMotionTransform(ref *muscleClipPtr, ref clipInstance.Value, ref memory, (float)timer.Time);
+            var rootX = SampleRootMotionTransform(ref clip, ref clipInstance, ref memory, (float)timer.Time);
             stream.ExtractRootMotionBone(rootX.pos, rootX.rot);
 
             if (loopDeltas != null)
-                ApplyLoopPose(ref clipInstance.Value, loopDeltas, normalizedTime, ref stream);
+                ApplyLoopPose(ref clipInstance, loopDeltas, normalizedTime, ref stream);
 
             return true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal unsafe static RigidTransform SampleAnimationClipRootTransform(
-            BlobAssetReference<Clip> clip,
+            ref Clip clip,
             int rootTranslationIndex,
             int rootRotationIndex,
             ref ClipSamplingCache cache,
@@ -143,7 +143,7 @@ namespace Unity.Animations
             int rootRotationEulerOrder = -1)
         {
             var root = defaultX;
-            SampleAnimationClipRootTransformBursted(ref clip.Value, rootTranslationIndex, rootRotationIndex, rootRotationEulerOrder, ref cache.Memory, time, ref root);
+            SampleAnimationClipRootTransformBursted(ref clip, rootTranslationIndex, rootRotationIndex, rootRotationEulerOrder, ref cache.Memory, time, ref root);
             return root;
         }
 
@@ -196,8 +196,8 @@ namespace Unity.Animations
         // gets no cycle offset, because the timer already folds the time.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal unsafe static RigidTransform SampleAnimationClipRootMotion(
-            BlobAssetReference<Clip> clip,
-            BlobAssetReference<ClipInstance> clipInstance,
+            ref Clip clip,
+            ref ClipInstance clipInstance,
             ref ClipSamplingCache prevSamplingCache,
             ref ClipSamplingCache curSamplingCache,
             DiscreteTime previousTime,
@@ -206,19 +206,19 @@ namespace Unity.Animations
             int loopCount)
         {
             var output = MotionOutput.Identity;
-            SampleAnimationClipRootMotionBursted(ref clip.Value, ref clipInstance.Value, ref prevSamplingCache.Memory, ref curSamplingCache.Memory, ref previousTime, ref currentTime, wrapMode, loopCount, ref output);
+            SampleAnimationClipRootMotionBursted(ref clip, ref clipInstance, ref prevSamplingCache.Memory, ref curSamplingCache.Memory, ref previousTime, ref currentTime, wrapMode, loopCount, ref output);
             return output.RootMotion;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal unsafe static RigidTransform SampleAnimationClipRootMotion(
-            BlobAssetReference<Clip> clip,
-            BlobAssetReference<ClipInstance> clipInstance,
+            ref Clip clip,
+            ref ClipInstance clipInstance,
             ref ClipSamplingCache prevSamplingCache,
             ref ClipSamplingCache curSamplingCache,
             in TimerState timer)
         {
-            return SampleAnimationClipMotion(clip, clipInstance, ref prevSamplingCache.Memory, ref curSamplingCache.Memory, in timer).RootMotion;
+            return SampleAnimationClipMotion(ref clip, ref clipInstance, ref prevSamplingCache.Memory, ref curSamplingCache.Memory, in timer).RootMotion;
         }
 
         // TimerState.PreviousTime and TimerState.Time are sampled as they are, because a clip timer from
@@ -227,15 +227,15 @@ namespace Unity.Animations
         // one samples Time. Each only reads forward, so they can't share one.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal unsafe static MotionOutput SampleAnimationClipMotion(
-            BlobAssetReference<Clip> clip,
-            BlobAssetReference<ClipInstance> clipInstance,
+            ref Clip clip,
+            ref ClipInstance clipInstance,
             ref StreamedClipMemory prevMemory,
             ref StreamedClipMemory curMemory,
             in TimerState timer)
         {
             var output = MotionOutput.Identity;
             var timerCopy = timer;
-            SampleAnimationClipRootMotionTimerBursted(ref clip.Value, ref clipInstance.Value, ref prevMemory, ref curMemory, ref timerCopy, ref output);
+            SampleAnimationClipRootMotionTimerBursted(ref clip, ref clipInstance, ref prevMemory, ref curMemory, ref timerCopy, ref output);
             return output;
         }
 

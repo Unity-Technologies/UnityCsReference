@@ -45,7 +45,7 @@ namespace UnityEditor.Build.Profile
 
         /// <summary>
         /// Collection of all build profile initilization metadata.
-        /// Kept in order to track progress across domain reloads or
+        /// Kept in order to track progress across code reloads or
         /// editor restarts.
         /// </summary>
         [SerializeField]
@@ -310,7 +310,7 @@ namespace UnityEditor.Build.Profile
         }
 
         // Note: this has to be a serializable type such as List<T>, so that
-        // the references to classic build profiles survive domain reloads
+        // the references to classic build profiles survive code reloads
         internal List<BuildProfile> classicPlatformProfiles
         {
             [VisibleToOtherModules]
@@ -339,7 +339,7 @@ namespace UnityEditor.Build.Profile
             };
         }
 
-        // On domain reload ScriptableObject objects gets reconstructed from a backup. We therefore set the s_Instance here
+        // On code reload ScriptableObject objects gets reconstructed from a backup. We therefore set the s_Instance here
         private BuildProfileContext()
         {
             if (s_Instance != null)
@@ -350,7 +350,7 @@ namespace UnityEditor.Build.Profile
             {
                 s_Instance = this;
 
-                // this can become null due to DestroyImmediate() or domain reload.
+                // this can become null due to DestroyImmediate() or code reload.
                 System.Diagnostics.Debug.Assert(s_Instance != null);
             }
         }

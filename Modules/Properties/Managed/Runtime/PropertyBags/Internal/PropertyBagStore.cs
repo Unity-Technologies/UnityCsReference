@@ -71,7 +71,7 @@ namespace Unity.Properties.Internal
         [NoAutoStaticsCleanup]
         static ReflectedPropertyBagProvider s_PropertyBagProvider = null;
 
-        // The reflected property bag provider is created inside of a job to lessen the impact on domain reload.
+        // The reflected property bag provider is created inside of a job to lessen the impact on code reload.
         // If it is queried before the job finishes, we go through the slower path.
         static ReflectedPropertyBagProvider ReflectedPropertyBagProvider => s_PropertyBagProvider ??= new ReflectedPropertyBagProvider();
 

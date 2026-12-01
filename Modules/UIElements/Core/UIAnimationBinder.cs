@@ -925,7 +925,9 @@ namespace UnityEngine.UIElements
                     g.type = (GradientType)BitConverter.SingleToInt32Bits(value);
                     return;
                 case kBackgroundGradientAngleChannel:
+                    // An animated angle is explicit, as when BackgroundGradient.angle is set.
                     g.angle = value;
+                    g.angleFlags &= ~UnmanagedBackgroundGradient.ToCornerFlag;
                     return;
                 case kBackgroundGradientShapeChannel:
                     g.shape = (BackgroundGradientShape)BitConverter.SingleToInt32Bits(value);

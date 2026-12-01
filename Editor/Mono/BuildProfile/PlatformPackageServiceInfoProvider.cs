@@ -41,6 +41,8 @@ internal class PlatformPackageServiceInfoProvider : IPackageServiceInfoProvider
 
     Task<string> m_InFlightOrganizationIdWait;
 
+    string m_UserId;
+
     IMarketplaceEditorApiClient m_ApiClient;
     IMarketplaceEditorApiClient apiClient => m_ApiClient ??= new MarketplaceEditorApiClient();
 
@@ -97,6 +99,17 @@ internal class PlatformPackageServiceInfoProvider : IPackageServiceInfoProvider
 
     void OnStateChanged(ConnectInfo state)
     {
+        // Package info, including entitlements, belongs to the signed-in user, so a different user needs a fresh fetch.
+        var userId = UnityConnect.instance.userInfo.userId;
+        if (userId != m_UserId)
+        {
+            m_UserId = userId;
+            foreach (var packageInfo in m_PackageServiceInfos.Values)
+                packageInfo.Dispose();
+            m_PackageServiceInfos.Clear();
+            currentRequestState = RequestState.Pending;
+        }
+
         OnUserLoginStateChanged?.Invoke();
     }
 
@@ -159,6 +172,14 @@ internal class PlatformPackageServiceInfoProvider : IPackageServiceInfoProvider
     public bool IsAssetStorePackage(string packageName)
     {
         return GetPackageInfo(packageName)?.entitlements?.licensingModel == EntitlementLicensingModel.AssetStore;
+    }
+
+    /// <summary>
+    /// True when Package Manager returned the package and the Licensing Client allows the user to use it.
+    /// </summary>
+    public bool HasPackageAccess(string packageName)
+    {
+        return GetPackageInfo(packageName)?.entitlements?.isAllowed == true;
     }
 
     public Task<MarketplacePackageInfo> GetOrFetchProductInfoAsync(string packageName)
@@ -277,11 +298,11 @@ internal class PlatformPackageServiceInfoProvider : IPackageServiceInfoProvider
     async void FetchPackageServiceInfo()
     {
         var packageInfoSearchTasks = new List<Task<bool>>();
-        var packageNames = BuildProfileModuleUtil.GetAllPlatformPackageNames();
+        var packages = BuildProfileModuleUtil.GetAllPlatformPackages();
 
-        foreach (var name in packageNames)
+        foreach (var package in packages)
         {
-            var packageInfo = PackageManager.PackageInfo.FindForPackageName(name);
+            var packageInfo = PackageManager.PackageInfo.FindForPackageName(package.qualifiedName);
             if (packageInfo != null)
             {
                 var packageServiceInfo = Store(packageInfo);
@@ -290,7 +311,7 @@ internal class PlatformPackageServiceInfoProvider : IPackageServiceInfoProvider
                     packageInfoSearchTasks.Add(FetchProductInfoAsync(packageServiceInfo.name));
             }
             else
-                packageInfoSearchTasks.Add(FetchPackageServiceInfoFromServerAsync(name));
+                packageInfoSearchTasks.Add(FetchPackageServiceInfoFromServerAsync(package));
         }
 
         if (packageInfoSearchTasks.Count == 0)
@@ -328,10 +349,10 @@ internal class PlatformPackageServiceInfoProvider : IPackageServiceInfoProvider
         OnPackageInfoUpdated?.Invoke();
     }
 
-    Task<bool> FetchPackageServiceInfoFromServerAsync(string packageName)
+    Task<bool> FetchPackageServiceInfoFromServerAsync(BuildTargetDiscovery.PlatformPackageInfo package)
     {
         var tcs = new TaskCompletionSource<bool>();
-        var request = Client.Search(packageName);
+        var request = Client.Search(package.qualifiedName);
 
         async void OnUpdate()
         {
@@ -369,8 +390,9 @@ internal class PlatformPackageServiceInfoProvider : IPackageServiceInfoProvider
 
                 tcs.SetResult(true);
             }
+            // The registry returns not found for NDA packages to users without the entitlement, so it means no access, not a failed fetch.
             else
-                tcs.SetResult(false);
+                tcs.SetResult(package.isNDA && request.Error?.errorCode == ErrorCode.NotFound);
         }
 
         EditorApplication.update += OnUpdate;

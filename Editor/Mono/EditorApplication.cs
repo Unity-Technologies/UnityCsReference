@@ -478,9 +478,13 @@ namespace UnityEditor
                 ? L10n.Tr("Untitled", null)
                 : Path.GetFileNameWithoutExtension(SceneManager.GetActiveScene().path);
 
-            var unityVersion = Unsupported.IsSourceBuild() || Unsupported.IsDeveloperMode()
-                ? InternalEditorUtility.GetUnityDisplayVersion()
-                : Application.unityVersion;
+            string unityVersion;
+            if (Unsupported.IsSourceBuild())
+                unityVersion = GetSourceBuildDisplayVersion();
+            else if (Unsupported.IsDeveloperMode())
+                unityVersion = InternalEditorUtility.GetUnityDisplayVersion();
+            else
+                unityVersion = Application.unityVersion;
 
             var projectString = PreferencesProvider.useProjectPathInTitle
                 ? Path.GetFullPath(Path.Combine(Application.dataPath, ".."))
@@ -498,6 +502,16 @@ namespace UnityEditor
             desc.title = GetDefaultMainWindowTitle(desc);
 
             return desc;
+        }
+
+        // Official branches omit the hash and branch from the display version; local builds always show both
+        static string GetSourceBuildDisplayVersion()
+        {
+            var version = InternalEditorUtility.GetUnityDisplayVersionVerbose();
+            var branch = InternalEditorUtility.GetUnityBuildBranch();
+            if (!string.IsNullOrEmpty(branch) && !version.EndsWith(branch, StringComparison.Ordinal))
+                version += "_" + branch;
+            return version;
         }
 
         internal static string GetDefaultProjectName()
@@ -629,7 +643,7 @@ namespace UnityEditor
             // with "Script Changes While Playing" set to "Recompile After Finished Playing",
             // a script edited during play mode is compiled while the assembly reload is locked.
             // On stop, ExitPlayMode() unlocks the reload and runs AutoRefresh(), which performs
-            // the pending domain reload synchronously before the EnteredEditMode notification
+            // the pending code reload synchronously before the EnteredEditMode notification
             // fires. After that reload EditModeScopePostprocessor.OnPostprocessAllAssets has
             // already re-entered EditModeScope, so entering it here again must be skipped.
             if (Unity.Scripting.LifecycleManagement.LifecycleController.Instance.IsScopePresent<UnityEditor.Scripting.LifecycleManagement.EditModeScope>())

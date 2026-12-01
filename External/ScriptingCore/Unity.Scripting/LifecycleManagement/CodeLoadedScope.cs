@@ -9,12 +9,14 @@ namespace Unity.Scripting.LifecycleManagement
     public sealed class OnCodeLoadedAttribute : LifecycleAttributeBase
     {
         public OnCodeLoadedAttribute() { }
+        internal OnCodeLoadedAttribute(bool allowsBindingsCalls) { AllowsBindingsCalls = allowsBindingsCalls; }
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
     public sealed class OnCodeUnloadingAttribute : LifecycleAttributeBase
     {
         public OnCodeUnloadingAttribute() { }
+        internal OnCodeUnloadingAttribute(bool allowsBindingsCalls) { AllowsBindingsCalls = allowsBindingsCalls; }
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]

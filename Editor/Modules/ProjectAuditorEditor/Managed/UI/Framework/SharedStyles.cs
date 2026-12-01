@@ -2,9 +2,11 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using System;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.Experimental;
+using UnityEditor.StyleSheets;
 using UnityEngine;
 
 namespace Unity.ProjectAuditor.Editor.UI.Framework
@@ -12,6 +14,14 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
     internal static partial class SharedStyles
     {
         const int k_RowSize = 22;
+        const int k_PaneTopPadding = 20;
+        const float k_ToolbarHoverAlpha = 0.06f;
+
+        public const int PanePadding = 28;
+        public const int DividerSize = 1;
+        public const int SectionSpacing = 8;
+        public const int StatusBarPadding = 8;
+        public const int DropDownArrowSize = 12;
 
         [NoAutoStaticsCleanup] // Lazily wraps EditorStyles; style survives code reload
         static GUIStyle s_Foldout;
@@ -49,20 +59,30 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         static GUIStyle s_LargeLabel;
         [NoAutoStaticsCleanup] // Lazily wraps EditorStyles; style survives code reload
         static GUIStyle s_DetailsTitleLabel;
-        [NoAutoStaticsCleanup] // Lazily wraps the built-in box style; style survives code reload
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
         static GUIStyle s_DetailsPanel;
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        static GUIStyle s_ContentPane;
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        static GUIStyle s_SummaryBox;
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        static GUIStyle s_TableToolbar;
+        [AutoStaticsCleanupOnCodeReload] // Embeds MakeColorTexture Texture2D overlays
+        static GUIStyle s_TableToolbarButton;
+        [AutoStaticsCleanupOnCodeReload] // Embeds MakeColorTexture Texture2D overlays
+        static GUIStyle s_TableToolbarDropDown;
         [NoAutoStaticsCleanup] // Lazily wraps EditorStyles; style survives code reload
         static GUIStyle s_WhiteLargeLabel;
 
-        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on code reload
         static GUIStyle s_RowDark;
-        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on code reload
         static GUIStyle s_RowAlternateDark;
         [NoAutoStaticsCleanup] // No embedded Texture2D; pure style settings survive code reload
         static GUIStyle s_RowLight;
-        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on code reload
         static GUIStyle s_RowAlternateLight;
-        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on code reload
         static GUIStyle s_RowSelected;
 
         [NoAutoStaticsCleanup] // Background loaded by fixed name via EditorGUIUtility.LoadIcon; survives code reload
@@ -81,9 +101,9 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         static GUIStyle s_TabButtonDark;
         [NoAutoStaticsCleanup] // Background loaded from asset database by fixed path; survives code reload
         static GUIStyle s_TabButtonLight;
-        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on code reload
         static GUIStyle s_TabBackgroundDark;
-        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on code reload
         static GUIStyle s_TabBackgroundLight;
 
         [NoAutoStaticsCleanup] // Lazily wraps EditorStyles; style survives code reload
@@ -91,7 +111,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         [NoAutoStaticsCleanup] // No embedded Texture2D; pure style settings survive code reload
         static GUIStyle s_OpenSearchWindowButton;
 
-        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on domain reload
+        [AutoStaticsCleanupOnCodeReload] // Embeds a MakeColorTexture Texture2D which is destroyed on code reload
         public static GUIStyle s_DarkTextBoxBackground;
         [NoAutoStaticsCleanup] // No embedded Texture2D; pure style settings survive code reload
         public static GUIStyle s_LightTextBoxBackground;
@@ -586,15 +606,158 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             }
         }
 
+        [NoAutoStaticsCleanup] // theme-defined style value; SVC is self-managing and safe to keep
+        static readonly SVC<Color> k_PaneBackgroundColor = new SVC<Color>("--background-panel-secondary");
+        [NoAutoStaticsCleanup] // theme-defined style value; SVC is self-managing and safe to keep
+        static readonly SVC<Color> k_SidePanelBackgroundColor = new SVC<Color>("--background-panel-primary");
+        [NoAutoStaticsCleanup] // theme-defined style value; SVC is self-managing and safe to keep
+        static readonly SVC<Color> k_TableHeaderBackgroundColor = new SVC<Color>("--unity-colors-headerbar_column-background");
+        [NoAutoStaticsCleanup] // theme-defined style value; SVC is self-managing and safe to keep
+        static readonly SVC<Color> k_DividerColor = new SVC<Color>("--border-panel-inset");
+
+        public static Color PaneBackgroundColor => k_PaneBackgroundColor;
+
+        public static Color SidePanelBackgroundColor => k_SidePanelBackgroundColor;
+
+        public static Color TableBackgroundColor => SidePanelBackgroundColor;
+
+        public static Color DetailsPanelBackgroundColor => SidePanelBackgroundColor;
+
+        public static Color SidebarBackgroundColor => SidePanelBackgroundColor;
+
+        public static Color TableHeaderBackgroundColor => k_TableHeaderBackgroundColor;
+
+        public static Color ToolbarHoverColor => new Color(1.0f, 1.0f, 1.0f, k_ToolbarHoverAlpha);
+
+        public static Color DividerColor => k_DividerColor;
+
+        public static GUIStyle TableToolbar
+        {
+            get
+            {
+                if (s_TableToolbar == null || s_TableToolbar.normal.background == null)
+                {
+                    s_TableToolbar = new GUIStyle(EditorStyles.toolbar)
+                    {
+                        normal =
+                        {
+                            background = Utility.MakeColorTexture(TableHeaderBackgroundColor),
+                            scaledBackgrounds = Array.Empty<Texture2D>()
+                        },
+                        border = new RectOffset(0, 0, 0, 0),
+                        padding = new RectOffset(0, 0, 0, 0),
+                        margin = new RectOffset(0, 0, 0, 0)
+                    };
+                }
+
+                return s_TableToolbar;
+            }
+        }
+
+        public static GUIStyle TableToolbarButton
+        {
+            get
+            {
+                if (s_TableToolbarButton == null || s_TableToolbarButton.hover.background == null)
+                    s_TableToolbarButton = CreateTransparentToolbarStyle(EditorStyles.toolbarButton, TextAnchor.MiddleCenter);
+
+                return s_TableToolbarButton;
+            }
+        }
+
+        public static GUIStyle TableToolbarDropDown
+        {
+            get
+            {
+                if (s_TableToolbarDropDown == null || s_TableToolbarDropDown.hover.background == null)
+                {
+                    s_TableToolbarDropDown = CreateTransparentToolbarStyle(EditorStyles.toolbarDropDown, TextAnchor.MiddleLeft);
+                    s_TableToolbarDropDown.padding.right = DropDownArrowSize + 6;
+                }
+
+                return s_TableToolbarDropDown;
+            }
+        }
+
+        static GUIStyle CreateTransparentToolbarStyle(GUIStyle source, TextAnchor alignment)
+        {
+            var hoverTexture = Utility.MakeColorTexture(ToolbarHoverColor);
+            var activeTexture = Utility.MakeColorTexture(new Color(1.0f, 1.0f, 1.0f, 0.12f));
+
+            // Built from GUIStyle.none so none of the source style's backgrounds can be drawn
+            var style = new GUIStyle(GUIStyle.none)
+            {
+                font = source.font,
+                fontSize = source.fontSize,
+                fontStyle = source.fontStyle,
+                alignment = alignment,
+                clipping = source.clipping,
+                imagePosition = source.imagePosition,
+                padding = new RectOffset(source.padding.left, source.padding.right, 0, 0),
+                margin = new RectOffset(0, 0, 0, 0),
+                fixedHeight = 0,
+                stretchHeight = true,
+                normal = { textColor = source.normal.textColor },
+                onNormal = { textColor = source.onNormal.textColor, background = activeTexture },
+                hover = { textColor = source.hover.textColor, background = hoverTexture },
+                onHover = { textColor = source.onHover.textColor, background = activeTexture },
+                active = { textColor = source.active.textColor, background = activeTexture },
+                onActive = { textColor = source.onActive.textColor, background = activeTexture },
+                focused = { textColor = source.focused.textColor },
+                onFocused = { textColor = source.onFocused.textColor, background = activeTexture },
+            };
+
+            return style;
+        }
+
+        public static GUIStyle ContentPane
+        {
+            get
+            {
+                if (s_ContentPane == null || s_ContentPane.normal.background == null)
+                {
+                    s_ContentPane = new GUIStyle(GUIStyle.none)
+                    {
+                        normal = { background = Utility.MakeColorTexture(PaneBackgroundColor) },
+                        padding = new RectOffset(PanePadding, PanePadding, k_PaneTopPadding, 0)
+                    };
+                }
+
+                return s_ContentPane;
+            }
+        }
+
+        public static GUIStyle SummaryBox
+        {
+            get
+            {
+                if (s_SummaryBox == null || s_SummaryBox.normal.background == null)
+                {
+                    s_SummaryBox = new GUIStyle(GUIStyle.none)
+                    {
+                        normal = { background = Utility.MakeColorTexture(DetailsPanelBackgroundColor) },
+                        padding = new RectOffset(8, 8, 8, 8),
+                        margin = new RectOffset(0, 0, 4, 4)
+                    };
+                }
+
+                return s_SummaryBox;
+            }
+        }
+
         public static GUIStyle DetailsPanel
         {
             get
             {
-                if (s_DetailsPanel == null)
-                    s_DetailsPanel = new GUIStyle(GUI.skin.box)
+                if (s_DetailsPanel == null || s_DetailsPanel.normal.background == null)
+                {
+                    s_DetailsPanel = new GUIStyle(GUIStyle.none)
                     {
-                        padding = new RectOffset(16, 16, 16, 16)
+                        normal = { background = Utility.MakeColorTexture(DetailsPanelBackgroundColor) },
+                        padding = new RectOffset(16 + DividerSize, 16, 16, 16)
                     };
+                }
+
                 return s_DetailsPanel;
             }
         }

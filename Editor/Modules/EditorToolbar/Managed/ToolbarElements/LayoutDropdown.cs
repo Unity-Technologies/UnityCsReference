@@ -17,7 +17,7 @@ namespace UnityEditor.Toolbars
         [OnCodeLoaded]
         static void Initialize()
         {
-            EditorApplication.delayCall += RebuildContent; //Immediately after a domain reload, calling check availability sometimes returns the wrong value
+            EditorApplication.delayCall += RebuildContent; //Immediately after a code reload, calling check availability sometimes returns the wrong value
             ModeService.modeChanged += OnModeChanged;
             WindowLayout.lastLoadedLayoutChanged += RebuildContent;
         }

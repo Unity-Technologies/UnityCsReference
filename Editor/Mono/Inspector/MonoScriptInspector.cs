@@ -276,7 +276,7 @@ namespace UnityEditor
 
                     EditorGUILayout.LabelField("Filename", assemblyName);
 
-                    var assemblyDefinitionFile = Compilation.CompilationPipeline.GetAssemblyDefinitionFilePathFromScriptPath(assetPath);
+                    var assemblyDefinitionFile = Compilation.CompilationPipeline.FindAssemblyDefinitionFilePathFromScriptPath(assetPath);
 
                     if (assemblyDefinitionFile != null)
                     {

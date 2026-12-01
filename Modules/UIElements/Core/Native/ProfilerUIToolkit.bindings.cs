@@ -299,7 +299,7 @@ namespace UnityEngine.UIElements
         const ushort k_InternedStringNone = 0;
         const ushort k_InternedStringOverflow = ushort.MaxValue;     // 0xFFFF
         const int k_InternedStringPoolMax = ushort.MaxValue - 1;     // 0xFFFE distinct strings/session
-        // Wiped on code reload (mirrors the old domain-reload behavior): the Type keys and pooled
+        // Wiped on code reload (mirrors the old code-reload behavior): the Type keys and pooled
         // strings would otherwise pin the unloaded ALC, and a fresh session re-interns from scratch.
         [AutoStaticsCleanupOnCodeReload]
         // Interning happens lazily per capture session; the cleared table re-interns from scratch.

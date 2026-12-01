@@ -49,22 +49,11 @@ namespace Unity.Entities
 
     internal static class CompanionComponentTypeIndices
     {
-        [NoAutoStaticsCleanup] // TypeManager.Shutdown disposes it through CoreModuleLightShim.
-        static UnsafeHashSet<TypeIndex> s_Set;
-
-        internal static void RegisterIfWrapper(Type type, TypeIndex typeIndex)
+        public static bool Contains(TypeIndex typeIndex)
         {
-            if (!type.IsGenericType || type.IsGenericTypeDefinition)
-                return;
-            if (type.GetGenericTypeDefinition() != typeof(CompanionComponent<>))
-                return;
-            if (!s_Set.IsCreated)
-                s_Set = new UnsafeHashSet<TypeIndex>(16, Allocator.Persistent);
-            s_Set.Add(typeIndex);
+            var type = TypeManager.GetType(typeIndex);
+            return type is { IsGenericType: true, IsGenericTypeDefinition: false }
+                && type.GetGenericTypeDefinition() == typeof(CompanionComponent<>);
         }
-
-        internal static void Clear() => s_Set.Dispose();
-
-        public static bool Contains(TypeIndex typeIndex) => s_Set.IsCreated && s_Set.Contains(typeIndex);
     }
 }

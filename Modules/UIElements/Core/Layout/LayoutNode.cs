@@ -6,11 +6,13 @@ using System;
 using System.Runtime.InteropServices;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine.Assertions;
+using UnityEngine.Bindings;
 using UnityEngine.UIElements.Unmanaged;
 
 namespace UnityEngine.UIElements.Layout;
 
 [StructLayout(LayoutKind.Sequential)]
+[VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
 partial struct LayoutNode : IEquatable<LayoutNode>
 {
     public static LayoutNode Undefined => new(default, UnmanagedDataHandle.Undefined);

@@ -50,7 +50,7 @@ namespace UnityEngine.UIElements
         // Unmanaged types only: a managed component is released through its box, not through a handle.
         public unsafe bool ReleaseSlot(in UnmanagedDataHandle handle)
         {
-            // The slot may already be gone if the store was disposed (domain reload); guard with Exists.
+            // The slot may already be gone if the store was disposed (code reload); guard with Exists.
             if (!store.IsValid || !store.Exists(handle))
                 return false;
 

@@ -19,6 +19,7 @@ using System.Runtime.CompilerServices;
 
 // needed for External/CSSLayout (this probably should not live in Core module!)
 [assembly: InternalsVisibleTo("UnityEngine.UIElementsModule")]
+[assembly: InternalsVisibleTo("UnityEngine.UIElementsControlsModule")]
 
 // needed for UnityEngine.UnsafeUtility (this probably should not live in Core module!)
 [assembly: InternalsVisibleTo("UnityEngine.InputModule")]

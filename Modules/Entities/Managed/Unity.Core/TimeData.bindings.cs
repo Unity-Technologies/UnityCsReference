@@ -7,7 +7,7 @@ using UnityEngine.Bindings;
 namespace Unity.Core
 {
     // UnityEngine.Time.fixedDeltaTime, which the Entities module sits below. An icall, because Burst can call one but
-    // not the CoreModuleLightShim interface.
+    // not a managed call into CoreModule.
     [NativeHeader("Modules/Entities/Public/EntitiesTimeData.bindings.h")]
     static class TimeDataBindings
     {

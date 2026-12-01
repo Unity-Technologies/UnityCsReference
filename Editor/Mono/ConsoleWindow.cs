@@ -1461,7 +1461,7 @@ namespace UnityEditor
             }
             else
             {
-                // if we have an active selection before domain reload, we need to restore it. So it shouldn't set active entry to null.
+                // if we have an active selection before code reload, we need to restore it. So it shouldn't set active entry to null.
                 if (m_LastActiveEntryIndex == -1)
                 {
                     SetActiveEntry(null);

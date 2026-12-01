@@ -20,9 +20,9 @@ using Debug = Unity.Scripting.LowLevel.Debug;
 
 namespace Unity.Entities
 {
-    readonly struct ManagedEntityDataAccess
+    struct ManagedEntityDataAccess
     {
-        [NoAutoStaticsCleanup] // World.Dispose frees its slot.
+        [NoAutoStaticsCleanup] // EntityDataAccess.Dispose frees its slot.
         volatile static ManagedEntityDataAccess[] s_Instances = { default, default, default, default };
 
         // AllocHandle and FreeHandle must be called from the main thread
@@ -31,7 +31,7 @@ namespace Unity.Entities
             var count = s_Instances.Length;
             for (int i = 0; i < count; ++i)
             {
-                if (s_Instances[i].World == null)
+                if (s_Instances[i].CompanionComponentStore == null)
                 {
                     s_Instances[i] = instance;
                     return i;
@@ -67,13 +67,13 @@ namespace Unity.Entities
                 return default;
         }
 
-        public ManagedEntityDataAccess(World world, CompanionComponentStore store)
+        public ManagedEntityDataAccess(CompanionComponentStore store)
         {
-            World = world;
+            World = null;
             CompanionComponentStore = store;
         }
 
-        readonly public World                 World;
+        public World                 World;
         readonly public CompanionComponentStore CompanionComponentStore;
     }
 
@@ -199,6 +199,10 @@ namespace Unity.Entities
 
         internal bool IsInExclusiveTransaction => m_DependencyManager.IsInTransaction;
 
+        // GameObjects are only changed on the main thread, so a transaction's changes wait for the transaction to end
+        bool IsGameObjectComponentListSyncPending =>
+            !IsInExclusiveTransaction && !m_EntityComponentStore.m_GameObjectComponentListChanges.IsEmpty;
+
         internal ref StructuralChangesProfiler.Recorder StructuralChangesRecorder => ref m_EntityComponentStore.StructuralChangesRecorder;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -213,8 +217,8 @@ namespace Unity.Entities
             return 2;
         }
 
-        [ExcludeFromBurstCompatTesting("Takes managed World")]
-        public static void Initialize(EntityDataAccess* self, World world)
+        [ExcludeFromBurstCompatTesting("Creates the managed CompanionComponentStore")]
+        public static void Initialize(EntityDataAccess* self, WorldUnmanaged world)
         {
             Assert.IsTrue(FromEntityComponentStore(&self->m_EntityComponentStore) == self);
 
@@ -226,15 +230,15 @@ namespace Unity.Entities
 
             self->AliveEntityQueries = new UnsafeParallelHashMap<ulong, byte>(32, Allocator.Persistent);
             self->CachedEntityGUIDToEntityIndex = new UnsafeParallelMultiHashMap<EntityId, Entity>(32, Allocator.Persistent);
-            self->m_DependencyManager.OnCreate(world.Unmanaged);
+            self->m_DependencyManager.OnCreate(world);
             Entities.EntityComponentStore.Create(&self->m_EntityComponentStore, world.SequenceNumber);
             Unity.Entities.EntityQueryManager.Create(&self->m_EntityQueryManager, &self->m_DependencyManager);
 
-            self->m_WorldUnmanaged = world.Unmanaged;
+            self->m_WorldUnmanaged = world;
             self->m_DependencyManager.QueryProfilerStore = &self->m_EntityComponentStore;
             TransformDependencyBridge.RegisterWorld(self);
 
-            var managedGuts = new ManagedEntityDataAccess(world, new CompanionComponentStore(self->EntityComponentStore));
+            var managedGuts = new ManagedEntityDataAccess(new CompanionComponentStore(self->EntityComponentStore));
             self->m_ManagedAccessHandle = ManagedEntityDataAccess.AllocHandle(managedGuts);
             self->m_EntityComponentStore.m_DebugOnlyManagedAccess = self->m_ManagedAccessHandle;
 
@@ -287,7 +291,7 @@ namespace Unity.Entities
         {
             try
             {
-                ((EntityDataAccess*) target.ToPointer())->PlaybackCompanionChanges();
+                ((EntityDataAccess*) target.ToPointer())->PlaybackManagedChanges();
             }
             catch (Exception ex)
             {
@@ -495,7 +499,7 @@ namespace Unity.Entities
         public void EndStructuralChanges(ref EntityComponentStore.ArchetypeChanges changes)
         {
             if (EntityComponentStore->CompanionChangesTracker.CommandBuffer.Length > 0)
-                PlaybackCompanionChanges();
+                PlaybackManagedChanges();
 
             if (!m_SharedComponentReferenceIndexList.IsEmpty)
                 ResetSharedComponentReferences();
@@ -503,7 +507,7 @@ namespace Unity.Entities
             if (EntityComponentStore->m_Archetypes.Length - changes.StartIndex != 0)
                 EntityComponentStore->EndArchetypeChangeTracking(changes, EntityQueryManager);
 
-            PlaybackCompanionChanges();
+            PlaybackManagedChanges();
         }
 
         internal void ResetSharedComponentReferences()
@@ -1755,6 +1759,75 @@ namespace Unity.Entities
             return map;
         }
 
+        struct MoveSource
+        {
+            public EntityDataAccess* Access;
+            public EntityComponentStore.ArchetypeChanges Changes;
+        }
+
+        /// <summary>
+        /// Moves entities from the Worlds that hold them into this World. Entities keep their identity, so references
+        /// to them stay valid and nothing is remapped. Entities already in this World are skipped.
+        /// </summary>
+        [ExcludeFromBurstCompatTesting("Accesses managed component store")]
+        public void MoveEntitiesIntoThisWorld(Entity* entities, int count)
+        {
+            AssertMainThread();
+            EntityComponentStore->AssertEntitiesExist(entities, count);
+            AssertCanMoveEntitiesIntoThisWorld(entities, count);
+
+            // Usually all entities come from one World.
+            var sources = new UnsafeList<MoveSource>(1, Allocator.Temp);
+            for (var i = 0; i < count; i++)
+            {
+                var src = Unity.Entities.EntityComponentStore.GetEntityDataAccess(entities[i]);
+                if (src == null || src->EntityComponentStore == EntityComponentStore)
+                    continue;
+                var known = false;
+                for (var s = 0; s < sources.Length && !known; s++)
+                    known = sources[s].Access == src;
+                if (!known)
+                {
+                    // Throws if the source World is in an exclusive transaction.
+                    src->m_WorldUnmanaged.EntityManager.GetCheckedEntityDataAccess();
+                    sources.Add(new MoveSource { Access = src });
+                }
+            }
+            // Begun only once every source has passed its checks, so a throw leaves no World mid change.
+            for (var s = 0; s < sources.Length; s++)
+                sources.ElementAt(s).Changes = sources[s].Access->BeginStructuralChanges();
+
+            if (!sources.IsEmpty)
+            {
+                var changes = BeginStructuralChanges();
+                fixed (UnsafeList<int>* sharedComponentReferences = &m_SharedComponentReferenceIndexList)
+                {
+                    StructuralChange.MoveEntitiesFromOtherWorlds(EntityComponentStore, entities, count, sharedComponentReferences,
+                        TypeManager.GetTypeIndex<TransformRef>(), TransformDependencyBridge.GetOwner(EntityComponentStore));
+                }
+                EndStructuralChanges(ref changes);
+
+                for (var s = 0; s < sources.Length; s++)
+                    sources[s].Access->EndStructuralChanges(ref sources.ElementAt(s).Changes);
+            }
+            sources.Dispose();
+        }
+
+        [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS"), Conditional("UNITY_DOTS_DEBUG")]
+        void AssertCanMoveEntitiesIntoThisWorld(Entity* entities, int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var archetype = Unity.Entities.EntityComponentStore.GetArchetypeOrNull(EntityComponentStore->GetEntityInChunk(entities[i]));
+                if (archetype == null)
+                    throw new ArgumentException($"{entities[i]} has no chunk in any World, so it can't be moved.");
+                if (archetype->HasSystemInstanceComponents)
+                    throw new ArgumentException($"{entities[i]} is a system entity, which can't be moved between Worlds.");
+                if (archetype->HasChunkHeader)
+                    throw new ArgumentException($"{entities[i]} holds the chunk components of a chunk, so it can't be moved between Worlds.");
+            }
+        }
+
         [ExcludeFromBurstCompatTesting("Accesses managed component store")]
         public int InsertSharedComponentAssumeNonDefault(TypeIndex typeIndex, int hashCode, object sharedComponent)
         {
@@ -1974,8 +2047,10 @@ namespace Unity.Entities
             };
         }
 
-        private void PlaybackCompanionChangesMono()
+        private void PlaybackManagedChangesMono()
         {
+            if (IsGameObjectComponentListSyncPending)
+                GameObjectComponentStoreBridge.SyncComponentLists(EntityComponentStore);
             if (EntityComponentStore->CompanionChangesTracker.Empty)
                 CompanionComponentStore.DestroyPendingCompanionGameObjects(ref EntityComponentStore->CompanionChangesTracker);
             else
@@ -1986,12 +2061,15 @@ namespace Unity.Entities
         private void PlaybackManagedDirectly(ref bool didTheThing)
         {
             didTheThing = true;
-            PlaybackCompanionChangesMono();
+            PlaybackManagedChangesMono();
         }
 
-        internal void PlaybackCompanionChanges()
+        // Runs the managed work a structural change leaves for the main thread: companion GameObject changes, and syncing
+        // the component list of the GameObjects whose entity changed archetype
+        internal void PlaybackManagedChanges()
         {
-            if (EntityComponentStore->CompanionChangesTracker.Empty && EntityComponentStore->CompanionChangesTracker.PendingDestroyIds.IsEmpty)
+            if (EntityComponentStore->CompanionChangesTracker.Empty && EntityComponentStore->CompanionChangesTracker.PendingDestroyIds.IsEmpty
+                && !IsGameObjectComponentListSyncPending)
                 return;
 
             bool monoDidIt = false;

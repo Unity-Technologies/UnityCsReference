@@ -84,7 +84,7 @@ namespace UnityEditor
         }
 
         // UUM-145914: managed-only backup used by the native re-entrancy path (GUIState::SaveReentrantState).
-        [AutoStaticsCleanupOnCodeReload] // cleared on reload so no captured layout state survives a domain reload
+        [AutoStaticsCleanupOnCodeReload] // cleared on reload so no captured layout state survives a code reload
         static readonly Stack<(SavedGUIState guiState, SavedEditorGUIState editorState, Event currentEvent)> s_ReentrantLayoutStates = new();
 
         [RequiredByNativeCode]

@@ -108,7 +108,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
             m_DisabledHelpBox.style.flexShrink = 0;
 
             ScenarioManagerProvider.instance.ConfigAssetChanged += OnScenarioConfigChanged;
-            // handles domain reload for narrow window UI
+            // handles code reload for narrow window UI
             ApplyNarrowWindowClass(position.width, true);
 
             // listen for window size changes to handle narrow window UI

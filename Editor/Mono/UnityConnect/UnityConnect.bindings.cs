@@ -589,6 +589,9 @@ namespace UnityEditor.Connect
             return string.Empty;
         }
 
+        [AutoStaticsCleanupOnCodeReload]
+        static bool s_ServiceTokenFailureLogged;
+
         internal static async Task RequestNewServiceTokenAsync(Func<string> getUserId, Func<Task<string>> getServiceToken, Action<string> setServiceToken)
         {
             var userId = getUserId();
@@ -596,6 +599,18 @@ namespace UnityEditor.Connect
             try
             {
                 serviceToken = await getServiceToken();
+                // No token, as when offline, does not end the outage
+                if (!string.IsNullOrEmpty(serviceToken))
+                    s_ServiceTokenFailureLogged = false;
+            }
+            catch (UnityConnectWebRequestException e)
+            {
+                // Native code keeps retrying, so only the first failure of an outage is logged
+                if (!s_ServiceTokenFailureLogged)
+                {
+                    s_ServiceTokenFailureLogged = true;
+                    Debug.LogWarning("Could not get a Unity service token: " + e.Message);
+                }
             }
             finally
             {

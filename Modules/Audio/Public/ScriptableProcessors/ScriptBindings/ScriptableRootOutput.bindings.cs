@@ -32,7 +32,7 @@ namespace UnityEngine.Audio
         /// keeps it symmetric with <see cref="GeneratorInstance.CreationParameters"/> and leaves room to add them later.
         /// The implicit conversion from <see cref="ProcessorInstance.CreationParameters"/> keeps existing call sites working.
         /// </remarks>
-        public struct CreationParameters
+        public ref struct CreationParameters
         {
             /// <summary>
             /// Control under what circumstances <see cref="ProcessorInstance.IControl{TRealtime}.Update"/> will be called.

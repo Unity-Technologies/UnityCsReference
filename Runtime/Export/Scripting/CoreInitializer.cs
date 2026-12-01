@@ -37,6 +37,10 @@ namespace UnityEngine
             if (runOnceOnly)
                 Object.MarshalledUnityObject.Initialize();
 
+            // Cache data needed for C# transform accessors
+            if (runOnceOnly)
+                Transform.InitializeScriptingAccess();
+
             // 1. EntityIdStore FIRST: every UnityEngine.Object resolves its native object through the store's
             //    native tables, which this also hands to EntityIdStore.WrapperLookup for wrapper lookups.
             //    Runs every reload: Burst zeroes its SharedStatic on each one, whatever the ALC layout.

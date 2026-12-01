@@ -354,7 +354,7 @@ namespace Unity.Animations
         /// <remarks>
         /// The cache then holds the sampling state of the root curves only: 3 for the translation and 4 for the
         /// rotation. It cannot sample the full clip:
-        /// <see cref="Core.SampleAnimationClipOverwrite(BlobAssetReference{Clip}, BlobAssetReference{ClipInstance}, ref ClipSamplingCache, Unity.IntegerTime.DiscreteTime, ref AnimationStream)"/>
+        /// <see cref="Core.SampleAnimationClipOverwrite(ref Clip, ref ClipInstance, ref ClipSamplingCache, Unity.IntegerTime.DiscreteTime, ref AnimationStream)"/>
         /// throws an <see cref="InvalidOperationException"/> if safety checks are enabled. Call
         /// <see cref="Initialize(ref Clip)"/> to go back to sampling the full clip.
         ///
@@ -555,11 +555,11 @@ namespace Unity.Animations
 
     /// <summary>Extension methods for animation clips that give access to the clip data used for sampling.</summary>
     /// <remarks>
-    /// Call <see cref="ToClipSampler(AnimationClip, BlobAssetReference{RigDefinition}, Allocator)"/> to sample an
+    /// Call <see cref="ToClipSampler(AnimationClip, ref RigDefinition, Allocator)"/> to sample an
     /// animation clip into an <see cref="AnimationStream"/>. Call <see cref="ToClipReference(AnimationClip)"/> to get a
     /// reference to the clip data of an animation clip. Use the reference, for example, to read the length of the clip
-    /// or to store the reference in a component. Convert the reference with
-    /// <see cref="BlobObjectReference{T}.AsBlobAssetReference"/> to read the data from jobs.
+    /// or to store the reference in a component. Read the data
+    /// through <see cref="BlobObjectReference{T}.Value"/>, also from jobs.
     ///
     /// The following example uses the `Unity.Animations`, `Unity.Collections`, `Unity.Entities`, `Unity.IntegerTime`,
     /// and `UnityEngine` namespaces. It builds a rig that has one float channel and creates a
@@ -604,8 +604,8 @@ namespace Unity.Animations
         ///
         /// Dispose the sampler when you finish with it.
         ///
-        /// Humanoid animation isn't supported yet. If <paramref name="clip"/> is a Humanoid clip, this method logs a
-        /// warning and returns a sampler that isn't created.
+        /// Only Generic clips are supported. If <paramref name="clip"/> is a Humanoid clip, this method logs a
+        /// warning once for the clip and returns a sampler that isn't created.
         /// </remarks>
         /// <param name="clip">The animation clip to sample. Can be null.</param>
         /// <param name="rig">The rig of the animation streams to sample into. The sampler samples only the channels
@@ -614,32 +614,29 @@ namespace Unity.Animations
         /// <see cref="Allocator.Invalid"/> and <see cref="Allocator.None"/> aren't allowed.</param>
         /// <returns>The new sampler. Dispose it when you finish with it. <see cref="ClipSampler.IsCreated"/> is
         /// `false` if <paramref name="clip"/> is `null`, is a Humanoid clip, has no data, or stores data with another
-        /// layout version, or if `rig.IsCreated` is `false`.</returns>
+        /// layout version, or if <paramref name="rig"/> is a null reference.</returns>
         /// <exception cref="ArgumentException">Thrown if safety checks are enabled and <paramref name="allocator"/>
         /// isn't a valid allocator.</exception>
         /// <exception cref="InvalidOperationException">Thrown if <paramref name="clip"/> is a legacy clip. A legacy
         /// clip is animated by the Animation component and can't be sampled by a <see cref="ClipSampler"/>.</exception>
-        public static ClipSampler ToClipSampler(this AnimationClip clip, BlobAssetReference<RigDefinition> rig, Allocator allocator)
+        public static ClipSampler ToClipSampler(this AnimationClip clip, ref RigDefinition rig, Allocator allocator)
         {
             ClipSampler.ValidateAllocator(allocator);
 
             if (clip != null && clip.legacy)
                 throw new InvalidOperationException($"The AnimationClip '{clip.name}' is a legacy clip, which can't be sampled. Clear AnimationClip.legacy to use the clip with Unity.Animations.");
 
-            if (clip == null || !rig.IsCreated)
+            if (clip == null || BlobReferenceUtility.IsNull(ref rig))
                 return default;
 
-            if (clip.humanMotion)
-            {
-                UnityEngine.Debug.LogWarning($"The AnimationClip '{clip.name}' is a Humanoid clip, which can't be sampled. Humanoid animation isn't supported by Unity.Animations.", clip);
+            if (HumanoidWarnings.WarnIfHumanoid(clip, "The clip can't be sampled."))
                 return default;
-            }
 
             var clipReference = clip.ToClipReference();
             if (!clipReference.IsValid)
                 return default;
 
-            var clipInstance = ClipInstance.Create(rig, clip, allocator);
+            var clipInstance = ClipInstance.Create(ref rig, clip, allocator);
             if (!clipInstance.IsCreated)
             {
                 clipReference.Dispose();
@@ -807,7 +804,7 @@ namespace Unity.Animations
         /// <summary>The number of chunks of translation bindings in the translation binding map.</summary>
         /// <remarks>
         /// A chunk is a group of 4 bindings that can be sampled together. The chunks are at the start of the binding
-        /// map, and the bindings after them are sampled one by one. <see cref="Create(BlobAssetReference{RigDefinition}, AnimationClip, Allocator)"/> does not group bindings into
+        /// map, and the bindings after them are sampled one by one. <see cref="Create(ref RigDefinition, AnimationClip, Allocator)"/> does not group bindings into
         /// chunks, so the value is 0 for the clip instances that it creates.
         /// </remarks>
         public readonly ushort TranslationBindingChunkCount
@@ -819,7 +816,7 @@ namespace Unity.Animations
         /// <summary>The number of chunks of scale bindings in the scale binding map.</summary>
         /// <remarks>
         /// A chunk is a group of 4 bindings that can be sampled together. The chunks are at the start of the binding
-        /// map, and the bindings after them are sampled one by one. <see cref="Create(BlobAssetReference{RigDefinition}, AnimationClip, Allocator)"/> does not group bindings into
+        /// map, and the bindings after them are sampled one by one. <see cref="Create(ref RigDefinition, AnimationClip, Allocator)"/> does not group bindings into
         /// chunks, so the value is 0 for the clip instances that it creates.
         /// </remarks>
         public readonly ushort ScaleBindingChunkCount
@@ -830,7 +827,7 @@ namespace Unity.Animations
         /// <summary>The number of chunks of float bindings in the float binding map.</summary>
         /// <remarks>
         /// A chunk is a group of 4 bindings that can be sampled together. The chunks are at the start of the binding
-        /// map, and the bindings after them are sampled one by one. <see cref="Create(BlobAssetReference{RigDefinition}, AnimationClip, Allocator)"/> does not group bindings into
+        /// map, and the bindings after them are sampled one by one. <see cref="Create(ref RigDefinition, AnimationClip, Allocator)"/> does not group bindings into
         /// chunks, so the value is 0 for the clip instances that it creates.
         /// </remarks>
         public readonly ushort FloatBindingChunkCount
@@ -842,7 +839,7 @@ namespace Unity.Animations
         /// <summary>The number of chunks of int bindings in the int binding map.</summary>
         /// <remarks>
         /// A chunk is a group of 4 bindings that can be sampled together. The chunks are at the start of the binding
-        /// map, and the bindings after them are sampled one by one. <see cref="Create(BlobAssetReference{RigDefinition}, AnimationClip, Allocator)"/> does not group bindings into
+        /// map, and the bindings after them are sampled one by one. <see cref="Create(ref RigDefinition, AnimationClip, Allocator)"/> does not group bindings into
         /// chunks, so the value is 0 for the clip instances that it creates.
         /// </remarks>
         public readonly ushort IntBindingChunkCount
@@ -854,7 +851,7 @@ namespace Unity.Animations
         /// <summary>The number of chunks of entity ID bindings in the entity ID binding map.</summary>
         /// <remarks>
         /// A chunk is a group of 4 bindings that can be sampled together. The chunks are at the start of the binding
-        /// map, and the bindings after them are sampled one by one. <see cref="Create(BlobAssetReference{RigDefinition}, AnimationClip, Allocator)"/> does not group bindings into
+        /// map, and the bindings after them are sampled one by one. <see cref="Create(ref RigDefinition, AnimationClip, Allocator)"/> does not group bindings into
         /// chunks, so the value is 0 for the clip instances that it creates.
         /// </remarks>
         public readonly ushort EntityIdBindingChunkCount
@@ -866,7 +863,7 @@ namespace Unity.Animations
         /// <summary>The number of chunks of rotation bindings in the rotation binding map.</summary>
         /// <remarks>
         /// A chunk is a group of 4 bindings that can be sampled together. The chunks are at the start of the binding
-        /// map, and the bindings after them are sampled one by one. <see cref="Create(BlobAssetReference{RigDefinition}, AnimationClip, Allocator)"/> does not group bindings into
+        /// map, and the bindings after them are sampled one by one. <see cref="Create(ref RigDefinition, AnimationClip, Allocator)"/> does not group bindings into
         /// chunks, so the value is 0 for the clip instances that it creates.
         /// </remarks>
         public readonly ushort RotationBindingChunkCount

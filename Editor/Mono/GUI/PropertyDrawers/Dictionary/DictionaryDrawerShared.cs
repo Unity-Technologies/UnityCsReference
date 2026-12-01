@@ -603,7 +603,7 @@ internal partial class DictionaryDrawer
     // an extension style dictionaries over its own types everywhere they appear, while stopping a rule
     // for a shape it has no stake in (e.g. Dictionary<int,int>) from hijacking every such dictionary in
     // a project. The key is the closed Dictionary<K,V> targetType.
-    // Statics reset on domain reload, so the cache rebuilds automatically when assemblies change.
+    // Statics reset on code reload, so the cache rebuilds automatically when assemblies change.
     [AutoStaticsCleanupOnCodeReload]
     // Lazy registry: GetAssemblyLayoutRegistry rescans the loaded assemblies whenever this is null, so
     // the mapping cleared on reload is rebuilt from the assemblies that are actually loaded now.

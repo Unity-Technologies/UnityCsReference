@@ -39,7 +39,7 @@ namespace Unity.Animations
     /// time, and writes that value to the matching channel of an animation stream. It also reports how far the root of
     /// the clip moved.
     ///
-    /// Call <see cref="AnimationClipExtensions.ToClipSampler(AnimationClip, BlobAssetReference{RigDefinition}, Allocator)"/>
+    /// Call <see cref="AnimationClipExtensions.ToClipSampler(AnimationClip, ref RigDefinition, Allocator)"/>
     /// from the main thread to create a sampler for a clip and a rig. Call <see cref="Dispose"/> when you finish with
     /// it. Then use the sampler as follows:
     ///
@@ -81,11 +81,18 @@ namespace Unity.Animations
     /// namespaces. The first example samples the `intensity` field of the `SampleClipExampleTarget` component at a
     /// given time into an animation stream. To run it, add a `MonoBehaviour` named `SampleClipExampleTarget` that has
     /// a `float` field named `intensity`, or replace the component and the field with the ones that your animation
-    /// clip animates. The second example samples one clip for several characters in a Burst-compiled job.
+    /// clip animates. The second example samples one clip for several characters in a Burst-compiled job. The third
+    /// example animates a character in Burst-compiled jobs each frame: it samples and blends two clips, solves foot
+    /// IK, and writes the pose to the transforms.
+    ///
+    /// The last code block is the job that writes the pose to the transforms. The job isn't part of the API, so
+    /// copy it into your project.
     /// </remarks>
     /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipExample.cs#SampleClip}]]></code>
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipCharactersExample.cs#SampleClipCharacters}]]></code>
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/CharacterAnimationExample.cs#AnimateCharacterInJobs}]]></code>
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsJob.cs#WriteTransformsJob}]]></code>
     /// </example>
     /// <seealso cref="AnimationClipExtensions"/>
     [NativeContainer]
@@ -131,7 +138,7 @@ namespace Unity.Animations
         /// <summary>Creates a sampler that samples the same clip for the same rig, with its own memory.</summary>
         /// <remarks>
         /// The clone copies the data that matches the curves of the clip with the rig, so it's much faster than
-        /// <see cref="AnimationClipExtensions.ToClipSampler(AnimationClip, BlobAssetReference{RigDefinition}, Allocator)"/>.
+        /// <see cref="AnimationClipExtensions.ToClipSampler(AnimationClip, ref RigDefinition, Allocator)"/>.
         /// It acquires its own reference to the clip data and uses the allocator of this sampler.
         ///
         /// The clone doesn't share memory with this sampler. Dispose it separately. You can use the clone after you
@@ -153,8 +160,8 @@ namespace Unity.Animations
 
         /// <summary>The reference to the clip data that the sampler samples.</summary>
         /// <remarks>
-        /// The sampler owns the reference, so don't dispose it. It stays valid until you dispose the sampler. Convert
-        /// it with <see cref="BlobObjectReference{T}.AsBlobAssetReference"/> to read the clip data, for example to read
+        /// The sampler owns the reference, so don't dispose it. It stays valid until you dispose the sampler.
+        /// Read the clip data through <see cref="BlobObjectReference{T}.Value"/>, for example to read
         /// its <see cref="Unity.Animations.Clip.Length"/> or to create a clip timer.
         /// </remarks>
         public BlobObjectReference<Clip> Clip
@@ -257,7 +264,7 @@ namespace Unity.Animations
         public void SampleExtractingRootMotion(ref AnimationStream stream, in TimerState timer)
         {
             ValidateCanWrite();
-            Core.SampleAnimationClipExtractingRootMotion(m_Data->Clip.AsBlobAssetReference(), m_Data->Instance,
+            Core.SampleAnimationClipExtractingRootMotion(ref m_Data->Clip.Value, ref m_Data->Instance.Value,
                 ref m_Data->Cache.Memory, in timer, ref stream);
         }
 
@@ -313,7 +320,17 @@ namespace Unity.Animations
         /// <see cref="AnimationStream.PassMask"/> and <see cref="AnimationStream.FrameMask"/> stay off. Blend the
         /// stream onto a pose with
         /// <see cref="AnimationStreamBlendingExtensions.BlendAdditive(ref AnimationStream, in AnimationStream, float)"/>.
+        ///
+        /// The following example is a `MonoBehaviour` that plays a base clip and adds an additive clip on the bones
+        /// that a mask selects.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
         /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditiveLayerExample.cs#LayerAdditiveClip}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         /// <param name="stream">The stream to write the sampled channels to. It must have the rig that the sampler was
         /// created for.</param>
         /// <param name="timer">The clip timer to sample, from
@@ -351,7 +368,17 @@ namespace Unity.Animations
         /// <see cref="AnimationStream.PassMask"/> and <see cref="AnimationStream.FrameMask"/> stay off. Blend the
         /// stream onto a pose with
         /// <see cref="AnimationStreamBlendingExtensions.BlendAdditive(ref AnimationStream, in AnimationStream, float)"/>.
+        ///
+        /// The following example is a `MonoBehaviour` that plays a base clip and adds an additive clip on the bones
+        /// that a mask selects.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
         /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditiveLayerExample.cs#LayerAdditiveClip}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         /// <param name="stream">The stream to write the sampled channels to. It must have the rig that the sampler was
         /// created for.</param>
         /// <param name="time">The playback time in seconds from the start of the clip.</param>
@@ -364,7 +391,7 @@ namespace Unity.Animations
         {
             ValidateCanWrite();
             stream.ResetToZero();
-            var timer = m_Data->Clip.AsBlobAssetReference().Value.ToTimerState(time);
+            var timer = m_Data->Clip.Value.ToTimerState(time);
             SampleUnchecked(ref stream, in timer, true);
         }
 
@@ -394,7 +421,7 @@ namespace Unity.Animations
         ///
         /// If <see cref="HasRootMotion"/> is `true`, the first call allocates extra memory for the sampler, with the
         /// allocator that you passed to
-        /// <see cref="AnimationClipExtensions.ToClipSampler(AnimationClip, BlobAssetReference{RigDefinition}, Allocator)"/>.
+        /// <see cref="AnimationClipExtensions.ToClipSampler(AnimationClip, ref RigDefinition, Allocator)"/>.
         /// <see cref="Dispose"/> frees it.
         ///
         /// The method chooses the curves of the root motion as an Animator does:
@@ -448,7 +475,7 @@ namespace Unity.Animations
                 m_Data->PreviousCache = previousCache;
             }
 
-            return Core.SampleAnimationClipMotion(m_Data->Clip.AsBlobAssetReference(), m_Data->Instance,
+            return Core.SampleAnimationClipMotion(ref m_Data->Clip.Value, ref m_Data->Instance.Value,
                 ref m_Data->PreviousCache->Memory, ref m_Data->Cache.Memory, in timer);
         }
 
@@ -489,7 +516,7 @@ namespace Unity.Animations
 
         void SampleUnchecked(ref AnimationStream stream, in TimerState timer, bool additive = false)
         {
-            var sampled = Core.SampleAnimationClipOverwrite(m_Data->Clip.AsBlobAssetReference(), m_Data->Instance,
+            var sampled = Core.SampleAnimationClipOverwrite(ref m_Data->Clip.Value, ref m_Data->Instance.Value,
                 ref m_Data->Cache.Memory, in timer, ref stream);
 
             // Without a sample, subtracting would leave the negative reference pose in the stream
@@ -502,7 +529,7 @@ namespace Unity.Animations
 
         void SampleUnchecked(ref AnimationStream stream, DiscreteTime time)
         {
-            var timer = m_Data->Clip.AsBlobAssetReference().Value.ToTimerState(time);
+            var timer = m_Data->Clip.Value.ToTimerState(time);
             SampleUnchecked(ref stream, in timer);
         }
 

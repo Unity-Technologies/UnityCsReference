@@ -9,7 +9,7 @@ using UnityEngine.TextCore.Text;
 
 namespace UnityEditor
 {
-    // Stores FontAsset to ensure they are not destroyed after domain reload
+    // Stores FontAsset to ensure they are not destroyed after code reload
     [Serializable]
     internal class BlurryTextCaching
     {

@@ -125,6 +125,7 @@ namespace UnityEngine.UIElements
         // Used when we want then children of a composite to appear at
         // composite root tabIndex position in the focus ring, but
         // we do not want the root itself to be part of the ring.
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool excludeFromFocusRing
         {
             [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
@@ -145,6 +146,7 @@ namespace UnityEngine.UIElements
         /// <see cref="FocusController.GetFocusableParentForPointerEvent(Focusable, out Focusable)"/>
         /// </summary>
         // Defaults to true: its bit is part of VisualElementFlags.Init.
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool isEligibleToReceiveFocusFromDisabledChild
         {
             get => GetFlag(VisualElementFlags.EligibleToReceiveFocusFromDisabledChild);
@@ -697,12 +699,13 @@ namespace UnityEngine.UIElements
             }
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal void SwitchFocus(Focusable newFocusedElement, bool bIsFocusDelegated = false, DispatchMode dispatchMode = DispatchMode.Default)
         {
             SwitchFocus(newFocusedElement, FocusChangeDirection.unspecified, bIsFocusDelegated, dispatchMode);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void SwitchFocus(Focusable newFocusedElement, FocusChangeDirection direction, bool bIsFocusDelegated = false, DispatchMode dispatchMode = DispatchMode.Default)
         {
             m_LastFocusedElement = newFocusedElement;
@@ -760,6 +763,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void SwitchFocusOnEvent(Focusable currentFocusable, EventBase e)
         {
             if (e.processedByFocusController)

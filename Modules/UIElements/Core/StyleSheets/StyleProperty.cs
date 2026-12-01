@@ -805,8 +805,19 @@ namespace UnityEngine.UIElements
             {
                 if (!TryAddVar(0))
                 {
-                    // Explicit unit — writer→parser stable, no `to bottom` guesswork.
-                    plan.Add(HandleWriteOp.Dimension(GradientAngleToDimension(value.angle, value.angleUnit)));
+                    if (value.angleIsToCorner)
+                    {
+                        // Only the keywords keep the corner, an angle doesn't.
+                        BackgroundGradient.GetCornerKeywords(value.angle, out var vertical, out var horizontal);
+                        plan.Add(HandleWriteOp.EnumIdent("to"));
+                        plan.Add(HandleWriteOp.EnumIdent(vertical));
+                        plan.Add(HandleWriteOp.EnumIdent(horizontal));
+                    }
+                    else
+                    {
+                        // Explicit unit — writer→parser stable, no `to bottom` guesswork.
+                        plan.Add(HandleWriteOp.Dimension(GradientAngleToDimension(value.angle, value.angleUnit)));
+                    }
                 }
                 hasPrefix = true;
             }

@@ -324,7 +324,6 @@ namespace UnityEngine.UIElements
         protected RuntimePanel(ScriptableObject ownerObject)
             : base(ownerObject, s_EventDispatcher)
         {
-            CreateMenuFunctor = () => new GenericDropdownMenu();
             IRuntimePanel.uIElementsRuntimeUtility ??= new CodeStrippingSafeUIElementsRuntimeUtilityImpl();
 
             focusController = new FocusController(new NavigateFocusRing(visualTree));

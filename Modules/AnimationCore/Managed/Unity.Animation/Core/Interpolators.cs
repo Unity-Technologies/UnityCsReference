@@ -20,7 +20,7 @@ namespace Unity.Animations
     /// <see cref="SineOut"/>, and <see cref="SineInOut"/>, use a fast approximation of the sine and cosine functions.
     ///
     /// Call <see cref="Evaluate"/> to choose the function with a <see cref="FunctionType"/> value. `Evaluate` clamps
-    /// its input to the range 0 to 1. The individual functions don't clamp their input, and some are only valid for a
+    /// its input to the range from 0 to 1. The individual functions don't clamp their input, and some are only valid for a
     /// smaller or larger range, which their remarks list.
     /// </remarks>
     [BurstCompile]
@@ -44,13 +44,13 @@ namespace Unity.Animations
         /// <remarks>
         /// <see cref="Evaluate"/> applies the selected curve to a value. In the following formulas, x is the input value from 0 to 1 and y is the output value.
         ///
-        /// - <see cref="SmoothStep"/>: `y = 3x^2 - 2x^3`
-        /// - <see cref="QuadraticIn"/>: `y = x^2`. <see cref="QuadraticOut"/>: `y = 1 - (1 - x)^2`.
-        /// - <see cref="CubicIn"/>: `y = x^3`. <see cref="CubicOut"/>: `y = 1 - (1 - x)^3`.
-        /// - <see cref="QuarticIn"/>: `y = x^4`. <see cref="QuarticOut"/>: `y = 1 - (1 - x)^4`.
-        /// - <see cref="QuinticIn"/>: `y = x^5`. <see cref="QuinticOut"/>: `y = 1 - (1 - x)^5`.
-        /// - <see cref="ExponentialIn"/>: `y = 2^(10(x - 1))` for x greater than 0, and 0 when x is 0.
-        /// <see cref="ExponentialOut"/>: `y = 1 - 2^(-10x)` for x less than 1, and 1 when x is 1.
+        ///- <see cref="SmoothStep"/>: `y = 3x^2 - 2x^3`
+        ///- <see cref="QuadraticIn"/>: `y = x^2`. <see cref="QuadraticOut"/>: `y = 1 - (1 - x)^2`.
+        ///- <see cref="CubicIn"/>: `y = x^3`. <see cref="CubicOut"/>: `y = 1 - (1 - x)^3`.
+        ///- <see cref="QuarticIn"/>: `y = x^4`. <see cref="QuarticOut"/>: `y = 1 - (1 - x)^4`.
+        ///- <see cref="QuinticIn"/>: `y = x^5`. <see cref="QuinticOut"/>: `y = 1 - (1 - x)^5`.
+        ///- <see cref="ExponentialIn"/>: `y = 2^(10(x - 1))` for x greater than 0, and 0 when x is 0.
+        ///- <see cref="ExponentialOut"/>: `y = 1 - 2^(-10x)` for x less than 1, and 1 when x is 1.
         ///
         /// The quadratic, cubic, quartic, quintic, and exponential in-out functions apply the in curve to the first half
         /// of the range and the out curve to the second half, each scaled to half the range.
@@ -108,9 +108,19 @@ namespace Unity.Animations
         /// <summary>
         /// Interpolates value of x based on specified interpolation function type.
         /// </summary>
+        /// <remarks>
+        /// The following example is a `MonoBehaviour` that cross-fades from one clip to another with an easing curve.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
+        /// </remarks>
         /// <param name="func">Interpolation function type.</param>
         /// <param name="x">Value to interpolate. If x is outside of [0, 1] range, it will be clamped to [0, 1].</param>
         /// <returns>Interpolated value.</returns>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/EaseCrossFadeExample.cs#EaseCrossFade}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
         [BurstCompile]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float Evaluate(FunctionType func, float x)
@@ -399,8 +409,8 @@ namespace Unity.Animations
 
         /// <summary>
         /// Interpolation function modeled after the piecewise exponential
-        /// y = (1/2)2^(10(2x - 1))         : [0,0.5]
-        /// y = -(1/2)*2^(-10(2x - 1))) + 1 : (0.5,1]
+        /// y = (1/2)2^(10(2x - 1))         : [0, 0.5]
+        /// y = -(1/2)*2^(-10(2x - 1)) + 1  : (0.5, 1]
         /// </summary>
         /// <remarks>Only valid for x values in range [-0.5, 1.5].</remarks>
         /// <param name="x">Value to interpolate.</param>
@@ -420,31 +430,37 @@ namespace Unity.Animations
         /// <summary>
         /// Interpolation function modeled after the quarter-cycle of a shifted sine wave.
         /// </summary>
+        /// <remarks>
+        /// The curve is the quarter-cycle of a sine wave that rises from its minimum to its zero crossing, shifted up by 1.
+        /// </remarks>
         /// <param name="x">Value to interpolate.</param>
         /// <returns>The interpolated value.</returns>
         [BurstCompile]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float SineIn(float x) =>
-            1f + MathUtility.fastsin((x - 1f) * math.PIHALF);
+            1f + math.fastsin((x - 1f) * math.PIHALF);
 
         /// <summary>
         /// Interpolation function modeled after the quarter-cycle of a shifted sine wave.
         /// </summary>
+        /// <remarks>
+        /// The curve is the quarter-cycle of a sine wave that rises from its zero crossing to its maximum.
+        /// </remarks>
         /// <param name="x">Value to interpolate.</param>
         /// <returns>The interpolated value.</returns>
         [BurstCompile]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float SineOut(float x) =>
-            MathUtility.fastsin(x * math.PIHALF);
+            math.fastsin(x * math.PIHALF);
 
         /// <summary>
-        /// Interpolation function modeled after half sine wave.
+        /// Interpolation function modeled after a half sine wave.
         /// </summary>
         /// <param name="x">Value to interpolate.</param>
         /// <returns>The interpolated value.</returns>
         [BurstCompile]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float SineInOut(float x) =>
-            0.5f * (1f - MathUtility.fastcos(x * math.PI));
+            0.5f * (1f - math.fastcos(x * math.PI));
     }
 }

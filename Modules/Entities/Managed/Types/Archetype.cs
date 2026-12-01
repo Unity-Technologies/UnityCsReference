@@ -21,6 +21,7 @@ namespace Unity.Entities
         HasBlobAssetRefs    = 1 << 5,
         HasCompanionComponents = 1 << 6,
         HasBufferComponents = 1 << 7,
+        HasSceneEntities    = 1 << 8,
         HasWeakAssetRefs    = 1 << 10,
         HasSystemInstanceComponents = 1 << 11,
         HasUnityObjectRefs  = 1 << 12,
@@ -32,8 +33,9 @@ namespace Unity.Entities
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct Archetype
     {
-        // The native EntityQuery reads Chunks, Types, Offsets, SizeOfs and TypesCount through a copy of the start of this
-        // struct (EntityQueryInternal::Archetype in Modules/Entities/Source/EntityQuery.cpp), so they stay first, in this order.
+        // Native code reads Chunks, Types, Offsets, SizeOfs, TypesCount, EntityComponentStore and EntityCount through a copy
+        // of the start of this struct (EntityComponentStore::Archetype in Modules/Entities/Source/EntityComponentStore.h), so they stay
+        // first, in this order.
         public ArchetypeChunkData Chunks;
         public ComponentTypeInArchetype* Types; // Array with TypeCount elements, sorted by TypeIndex during CreateArchetype().
 
@@ -46,13 +48,13 @@ namespace Unity.Entities
         // entity finds its world: entity -> chunk -> archetype -> store. Kept beside Offsets and SizeOfs, which
         // every per-entity component access already reads.
         public EntityComponentStore* EntityComponentStore;
+        public int EntityCount;
 
         public UnsafeList<ChunkIndex> ChunksWithEmptySlots;
 
         public ChunkListMap FreeChunksBySharedComponents;
         public int* EnableableTypeIndexInArchetype; // Array with EnableableTypesCount elements
 
-        public int EntityCount;
         public int ChunkCapacity;
 
         public int EnableableTypesCount;
@@ -113,6 +115,7 @@ namespace Unity.Entities
         public bool HasOnAddedCallbacks => (Flags & ArchetypeFlags.HasOnAddedCallbacks) != 0;
         public bool HasOnRemovedCallbacks => (Flags & ArchetypeFlags.HasOnRemovedCallbacks) != 0;
         public bool HasGameObjectEntities => (Flags & ArchetypeFlags.HasGameObjectEntities) != 0;
+        public bool HasSceneEntities => (Flags & ArchetypeFlags.HasSceneEntities) != 0;
 
         public int NumNativeComponentData => FirstBufferComponent - 1;
         public int NumBufferComponents => FirstTagComponent - FirstBufferComponent;

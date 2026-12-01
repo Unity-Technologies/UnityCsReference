@@ -528,8 +528,8 @@ namespace Unity.Burst
 
 
         [VisibleToOtherModules("UnityEditor.BurstModule")]
-        // We need this to be queried each domain reload in a static constructor so that it is called on the main thread only!
-        [NoAutoStaticsCleanup] // reassigned by BurstLoader.InitBurstLoader on every domain reload before this is read
+        // We need this to be queried each code reload in a static constructor so that it is called on the main thread only!
+        [NoAutoStaticsCleanup] // reassigned by BurstLoader.InitBurstLoader on every code reload before this is read
         internal static bool IsScriptDebugInfoEnabled { get; set; }
 
         [VisibleToOtherModules("UnityEditor.BurstModule")]
@@ -651,10 +651,10 @@ namespace Unity.Burst
         }
 
         [VisibleToOtherModules("UnityEditor.BurstModule")]
-        [NoAutoStaticsCleanup] // unconditionally re-set true by BurstLoader.InitBurstLoader on every domain reload before use
+        [NoAutoStaticsCleanup] // unconditionally re-set true by BurstLoader.InitBurstLoader on every code reload before use
         internal static bool EagerCompilationLoggingEnabled = false;
 
-        [NoAutoStaticsCleanup] // recomputed by AllocateDelegateHandles(), called by BurstLoader.InitBurstLoader on every domain reload before use
+        [NoAutoStaticsCleanup] // recomputed by AllocateDelegateHandles(), called by BurstLoader.InitBurstLoader on every code reload before use
         private static string EagerCompileLogCallbackFunctionPointer;
         [NoAutoStaticsCleanup] // see EagerCompileLogCallbackFunctionPointer above
         private static string ManagedResolverFunctionPointer;
@@ -714,7 +714,7 @@ namespace Unity.Burst
             return result;
         }
 
-        [NoAutoStaticsCleanup] // recomputed by AllocateDelegateHandles(), called by BurstLoader.InitBurstLoader on every domain reload before use
+        [NoAutoStaticsCleanup] // recomputed by AllocateDelegateHandles(), called by BurstLoader.InitBurstLoader on every code reload before use
         private static string ProgressCallbackFunctionPointer;
 
         private delegate void ProgressCallbackDelegate(int current, int total);
@@ -761,7 +761,7 @@ namespace Unity.Burst
         [VisibleToOtherModules("UnityEditor.BurstModule")]
         internal delegate void EndProgressDelegate();
 
-        [NoAutoStaticsCleanup] // recomputed by AllocateDelegateHandles(), called by BurstLoader.InitBurstLoader on every domain reload before use
+        [NoAutoStaticsCleanup] // recomputed by AllocateDelegateHandles(), called by BurstLoader.InitBurstLoader on every code reload before use
         private static string ProfileBeginCallbackFunctionPointer;
         [NoAutoStaticsCleanup] // see ProfileBeginCallbackFunctionPointer above
         private static string ProfileEndCallbackFunctionPointer;

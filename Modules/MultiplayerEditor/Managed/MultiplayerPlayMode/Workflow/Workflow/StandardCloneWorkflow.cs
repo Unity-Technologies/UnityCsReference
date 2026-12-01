@@ -59,7 +59,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
 
             vpContext.CloneSystems.AssetImportEvents.RequestImport += (didDomainReload, numAssetsChanged) =>
             {
-                // This prevents a race condition where the clone goes into playmode first and the main editor does a domain reload before it goes into playmode
+                // This prevents a race condition where the clone goes into playmode first and the main editor does a code reload before it goes into playmode
                 if (EditorPrefs.GetInt(k_ScriptCompilationDuringPlay) == (int)ScriptChangesDuringPlayOptions.StopPlayingAndRecompile && didDomainReload && numAssetsChanged > 0)
                 {
                     MppmLog.Debug("MPPM Clone Stop Playing And Recompile");

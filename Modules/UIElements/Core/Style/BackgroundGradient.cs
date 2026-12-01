@@ -144,9 +144,51 @@ namespace UnityEngine.UIElements
         float m_Angle;
         /// <summary>
         /// Angle of a linear gradient, in radians, measured clockwise from "to top" (CSS convention,
-        /// matching `linear-gradient(0deg, ...)`). Ignored for radial gradients.
+        /// matching `linear-gradient(0deg, ...)`). The angle applies in the element's pixel space, so the
+        /// gradient keeps its angle whatever the element's aspect ratio. Setting the angle replaces a
+        /// corner direction such as `to top right`. Ignored for radial gradients.
         /// </summary>
-        public float angle { get => m_Angle; set => m_Angle = value; }
+        public float angle
+        {
+            get => m_Angle;
+            set
+            {
+                m_Angle = value;
+                m_AngleIsToCorner = false;
+            }
+        }
+
+        [SerializeField]
+        bool m_AngleIsToCorner;
+        // Set by the USS parser for `to <vertical> <horizontal>`. angle then holds the diagonal of a square
+        // (45, 135, 225 or 315 degrees) and the renderer applies it in the element's [0,1] box, so the
+        // gradient line ends on the named corner and its mid line joins the two other corners, as in CSS.
+        // Assign after angle: the angle setter clears it.
+        internal bool angleIsToCorner
+        {
+            [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+            get => m_AngleIsToCorner;
+            [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+            set => m_AngleIsToCorner = value;
+        }
+
+        // The angle, in [0, 2π) for a corner, that draws the same gradient on an element of rectSize.
+        internal float GetExplicitAngle(Vector2 rectSize)
+        {
+            if (!m_AngleIsToCorner)
+                return m_Angle;
+
+            // The [0,1] box direction (sin a, -cos a) points along (H sin a, -W cos a) in pixels.
+            float angle = Mathf.Atan2(rectSize.y * Mathf.Sin(m_Angle), rectSize.x * Mathf.Cos(m_Angle));
+            return angle < 0f ? angle + 2f * Mathf.PI : angle;
+        }
+
+        // The `to` keywords of the corner that angle points to, when angleIsToCorner is set.
+        internal static void GetCornerKeywords(float angle, out string vertical, out string horizontal)
+        {
+            vertical = Mathf.Cos(angle) > 0f ? "top" : "bottom";
+            horizontal = Mathf.Sin(angle) > 0f ? "right" : "left";
+        }
 
         [SerializeField]
         AngleUnit m_AngleUnit;
@@ -229,6 +271,7 @@ namespace UnityEngine.UIElements
         {
             if (m_Type != other.m_Type) return false;
             if (!m_Angle.Equals(other.m_Angle)) return false;
+            if (m_AngleIsToCorner != other.m_AngleIsToCorner) return false;
             if (m_AngleUnit != other.m_AngleUnit) return false;
             if (m_Shape != other.m_Shape) return false;
             if (m_Size != other.m_Size) return false;
@@ -254,6 +297,7 @@ namespace UnityEngine.UIElements
         {
             var h = m_Type.GetHashCode();
             h = (h * -1521134295) + m_Angle.GetHashCode();
+            h = (h * -1521134295) + m_AngleIsToCorner.GetHashCode();
             h = (h * -1521134295) + m_AngleUnit.GetHashCode();
             h = (h * -1521134295) + m_Shape.GetHashCode();
             h = (h * -1521134295) + m_Size.GetHashCode();
@@ -277,6 +321,12 @@ namespace UnityEngine.UIElements
         {
             if (IsEmpty())
                 return "";
+
+            if (m_Type == GradientType.Linear && m_AngleIsToCorner)
+            {
+                GetCornerKeywords(m_Angle, out var vertical, out var horizontal);
+                return $"linear-gradient(to {vertical} {horizontal}, {StopsToString()})";
+            }
 
             if (m_Type == GradientType.Linear)
                 return FormattableString.Invariant($"linear-gradient({m_Angle * Mathf.Rad2Deg:0.##}deg, {StopsToString()})");

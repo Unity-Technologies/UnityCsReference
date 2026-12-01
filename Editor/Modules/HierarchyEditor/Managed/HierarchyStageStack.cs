@@ -31,7 +31,7 @@ namespace Unity.Hierarchy.Editor
     /// <remarks>
     /// Entries outlive the windows bound to them. Consumers drive the shared data themselves, so nothing is
     /// updated while no window is open and the content stays stale until the next update; that is expected.
-    /// After a domain reload, every stage of the navigation history gets its entry back, so that undo records
+    /// After a code reload, every stage of the navigation history gets its entry back, so that undo records
     /// resolve to the stage they were recorded in.
     /// </remarks>
     static partial class HierarchyStageStack
@@ -47,7 +47,7 @@ namespace Unity.Hierarchy.Editor
             // Shared flattened view of Hierarchy, null until its handlers are created
             public HierarchyFlattened Flattened;
 
-            // HierarchyUndoManager id stored in undo records, stable across domain reloads
+            // HierarchyUndoManager id stored in undo records, stable across code reloads
             public int UndoId;
 
             // False while the handlers initialize, guarding against a handler that wrongly switches stages and prunes this entry
@@ -170,7 +170,7 @@ namespace Unity.Hierarchy.Editor
 
             s_Subscribed = true;
 
-            // Undo records outlive a domain reload, so their entries have to come back even if no window does
+            // Undo records outlive a code reload, so their entries have to come back even if no window does
             SessionState.SetBool(k_RestoreAfterReloadKey, true);
 
             StageNavigationManager.instance.afterSuccessfullySwitchedToStage += OnAfterSuccessfullySwitchedToStage;
@@ -266,7 +266,7 @@ namespace Unity.Hierarchy.Editor
         static int ComputeUndoId(Stage stage)
         {
             // The id is stored inside undo records, so it has to resolve to this stage's entry again after a
-            // domain reload. Id 0 is reserved by HierarchyUndoManager to mean unregistered.
+            // code reload. Id 0 is reserved by HierarchyUndoManager to mean unregistered.
             var undoId = StageUtility.CreateWindowAndStageIdentifier(k_UndoIdKey, stage).GetHashCode();
             return undoId != 0 ? undoId : 1;
         }

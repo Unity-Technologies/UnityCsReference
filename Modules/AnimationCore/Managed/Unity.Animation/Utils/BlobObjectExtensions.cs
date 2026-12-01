@@ -51,37 +51,14 @@ namespace Unity.Animations
             return blobObject != null ? blobObject.AcquireReference<T>(version) : default;
         }
 
-        // Creates a new object holding a copy of the blob asset
-        internal static BlobObject ToBlobObject<T>(this BlobAssetReference<T> blobAssetReference, int version = 0) where T : unmanaged
+        // Creates a new object holding a copy of the blob data of the reference
+        internal static BlobObject ToBlobObject<T>(this BlobObjectReference<T> reference, int version = 0) where T : unmanaged
         {
             var blobObject = new BlobObject();
             blobObject.name = typeof(T).Name;
-            blobObject.SetBlobAsset(blobAssetReference, version);
+            blobObject.SetBlobAsset(reference, version);
 
             return blobObject;
-        }
-
-        // Borrowed view: points into the live blob data without holding a reference, so it is invalidated when the
-        // data is replaced or the object is destroyed. Throws on a type mismatch when collections checks are enabled.
-        internal static unsafe BlobAssetReference<T> AsBlobAssetReference<T>(this BlobObject blobObject, int version = 0) where T : unmanaged
-        {
-            if (blobObject == null || !blobObject.IsBlobCompatible<T>(version))
-                return default;
-
-            return BlobAssetExtensions.CreateBorrowedBlobAssetReference<T>(blobObject.GetDataUnsafe<T>(version));
-        }
-
-        // Borrowed view that never throws: false if the object is null, empty, or stores another type or version
-        internal static unsafe bool TryAsBlobAssetReference<T>(this BlobObject blobObject, out BlobAssetReference<T> blobAssetReference, int version = 0) where T : unmanaged
-        {
-            if (blobObject == null || !blobObject.IsBlobCompatible<T>(version, false))
-            {
-                blobAssetReference = default;
-                return false;
-            }
-
-            blobAssetReference = BlobAssetExtensions.CreateBorrowedBlobAssetReference<T>(blobObject.GetDataUnsafe<T>(version));
-            return true;
         }
 
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]

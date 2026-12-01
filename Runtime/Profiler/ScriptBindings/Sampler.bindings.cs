@@ -20,7 +20,7 @@ namespace UnityEngine.Profiling
     public class Sampler
     {
         internal IntPtr m_Ptr;
-        [NoAutoStaticsCleanup] // s_InvalidSampler is a marker value for invalid samplers. It can be reused across domain reloads, and does not reference user code
+        [NoAutoStaticsCleanup] // s_InvalidSampler is a marker value for invalid samplers. It can be reused across code reloads, and does not reference user code
         internal static Sampler s_InvalidSampler = new Sampler();
 
         // This class can't be explicitly created
@@ -85,7 +85,7 @@ namespace UnityEngine.Profiling
     [Obsolete("Use Unity.Profiling.ProfilerMarker or ProfilerRecorder instead.", false)]
     public sealed class CustomSampler : Sampler
     {
-        [NoAutoStaticsCleanup] // s_InvalidCustomSampler is a marker value for invalid samplers. It can be reused across domain reloads, and does not reference user code
+        [NoAutoStaticsCleanup] // s_InvalidCustomSampler is a marker value for invalid samplers. It can be reused across code reloads, and does not reference user code
         internal static CustomSampler s_InvalidCustomSampler = new CustomSampler();
 
         // This class can't be explicitly created

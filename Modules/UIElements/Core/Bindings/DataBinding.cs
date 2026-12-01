@@ -297,16 +297,16 @@ namespace UnityEngine.UIElements
 
             bool succeeded;
             VisitReturnCode returnCode;
-            if (m_TargetWriter is CachedTargetWriter<TValue> writer &&
-                writer.containerType == target.GetType() &&
-                targetPath.Length == 1 &&
-                targetPath[0] is { IsName: true } targetPart &&
-                writer.propertyName == targetPart.Name &&
-                writer.TrySetValue(m_SourceToUiConverters, target, value, out returnCode))
+            var hasWriterContainer = CachedTargetWriterPath.TryGetContainer(target, targetPath, out var writerContainer, out var writerPropertyName);
+            if (hasWriterContainer &&
+                m_TargetWriter is CachedTargetWriter<TValue> writer &&
+                writer.containerType == writerContainer.GetType() &&
+                writer.propertyName == writerPropertyName &&
+                writer.TrySetValue(m_SourceToUiConverters, writerContainer, value, out returnCode))
             {
                 succeeded = returnCode == VisitReturnCode.Ok;
             }
-            else if (TrySetValueWithSharedWriter(target, targetPath, value, out returnCode))
+            else if (hasWriterContainer && TrySetValueWithSharedWriter(writerContainer, writerPropertyName, value, out returnCode))
             {
                 succeeded = returnCode == VisitReturnCode.Ok;
             }
@@ -326,15 +326,12 @@ namespace UnityEngine.UIElements
 
         // Used when the writer of the previous update can't set the value, for example for a new binding. Returns false
         // when the value must be set through visitation.
-        bool TrySetValueWithSharedWriter<TValue>(VisualElement target, in PropertyPath targetPath, TValue value, out VisitReturnCode returnCode)
+        bool TrySetValueWithSharedWriter<TValue>(object container, string propertyName, TValue value, out VisitReturnCode returnCode)
         {
             returnCode = default;
-            if (targetPath.Length != 1 || targetPath[0] is not { IsName: true } targetPart)
-                return false;
-
-            var writer = CachedTargetWriter<TValue>.GetShared(target.GetType(), targetPart.Name);
+            var writer = CachedTargetWriter<TValue>.GetShared(container.GetType(), propertyName);
             if (null == writer || ReferenceEquals(writer, m_TargetWriter) ||
-                !writer.TrySetValue(m_SourceToUiConverters, target, value, out returnCode))
+                !writer.TrySetValue(m_SourceToUiConverters, container, value, out returnCode))
                 return false;
 
             m_TargetWriter = writer;

@@ -28,8 +28,6 @@ namespace Unity.Entities
             return ComponentType.FromTypeIndex(isChunkComponent ? TypeManager.MakeChunkComponentTypeIndex(typeIndex) : typeIndex);
         }
 
-        internal static uint ToTypeId(ComponentType type) => (uint)(type.TypeIndex.Index | (type.IsChunkComponent ? TypeManager.ChunkComponentTypeFlag : 0));
-
         static ComponentTypeSet ToComponentTypeSet(IntPtr typeIds, int count)
         {
             var types = new FixedList128Bytes<ComponentType>();
@@ -41,17 +39,7 @@ namespace Unity.Entities
         }
 
         [RequiredByNativeCode]
-        internal static void GetWorldUnmanaged(ulong entity, IntPtr world) =>
-            *(WorldUnmanaged*)world = GlobalEntityManager.GetWorldUnmanaged(ToEntity(entity));
-
-        [RequiredByNativeCode]
-        internal static bool IsInExclusiveEntityTransaction(ulong entity) => GlobalEntityManager.IsInExclusiveEntityTransaction(ToEntity(entity));
-
-        [RequiredByNativeCode]
-        internal static bool Exists(ulong entity) => GlobalEntityManager.Exists(ToEntity(entity));
-
-        [RequiredByNativeCode]
-        internal static bool HasComponent(ulong entity, uint typeId) => GlobalEntityManager.HasComponent(ToEntity(entity), ToComponentType(typeId));
+        internal static void DestroyEntity(ulong entity) => GlobalEntityManager.DestroyEntity(ToEntity(entity));
 
         [RequiredByNativeCode]
         internal static bool AddComponent(ulong entity, uint typeId) => GlobalEntityManager.AddComponent(ToEntity(entity), ToComponentType(typeId));
@@ -60,16 +48,18 @@ namespace Unity.Entities
         internal static bool RemoveComponent(ulong entity, uint typeId) => GlobalEntityManager.RemoveComponent(ToEntity(entity), ToComponentType(typeId));
 
         [RequiredByNativeCode]
-        internal static void AddComponents(ulong entity, IntPtr typeIds, int count) => GlobalEntityManager.AddComponent(ToEntity(entity), ToComponentTypeSet(typeIds, count));
+        internal static void AddComponents(ulong entity, IntPtr typeIds, int count)
+        {
+            var types = stackalloc ComponentType[count];
+            for (var i = 0; i < count; ++i)
+            {
+                types[i] = ToComponentType(((uint*)typeIds)[i]);
+            }
+            GlobalEntityManager.AddComponents(ToEntity(entity), types, count);
+        }
 
         [RequiredByNativeCode]
         internal static void RemoveComponents(ulong entity, IntPtr typeIds, int count) => GlobalEntityManager.RemoveComponent(ToEntity(entity), ToComponentTypeSet(typeIds, count));
-
-        [RequiredByNativeCode]
-        internal static IntPtr GetComponentDataPtrRO(ulong entity, uint typeId) => (IntPtr)GlobalEntityManager.GetComponentDataPtrRO(ToEntity(entity), ToComponentType(typeId));
-
-        [RequiredByNativeCode]
-        internal static IntPtr GetComponentDataPtrRW(ulong entity, uint typeId) => (IntPtr)GlobalEntityManager.GetComponentDataPtrRW(ToEntity(entity), ToComponentType(typeId));
 
         [RequiredByNativeCode]
         internal static IntPtr GetChunkComponentDataPtrRO(ulong entity, uint typeId) => (IntPtr)GlobalEntityManager.GetChunkComponentDataPtrRO(ToEntity(entity), ToComponentType(typeId));
@@ -78,8 +68,12 @@ namespace Unity.Entities
         internal static IntPtr GetChunkComponentDataPtrRW(ulong entity, uint typeId) => (IntPtr)GlobalEntityManager.GetChunkComponentDataPtrRW(ToEntity(entity), ToComponentType(typeId));
 
         [RequiredByNativeCode]
-        internal static void GetBuffer(ulong entity, uint typeId, bool isReadOnly, IntPtr buffer) =>
-            *(UnsafeUntypedDynamicBuffer*)buffer = GlobalEntityManager.GetBuffer(ToEntity(entity), ToComponentType(typeId), isReadOnly);
+        internal static void GetBufferRO(ulong entity, uint typeId, IntPtr buffer) =>
+            *(UnsafeUntypedDynamicBuffer*)buffer = GlobalEntityManager.GetBufferRO(ToEntity(entity), ToComponentType(typeId));
+
+        [RequiredByNativeCode]
+        internal static void GetBufferRW(ulong entity, uint typeId, IntPtr buffer) =>
+            *(UnsafeUntypedDynamicBuffer*)buffer = GlobalEntityManager.GetBufferRW(ToEntity(entity), ToComponentType(typeId));
 
         [RequiredByNativeCode]
         internal static IntPtr GetSharedComponentPtrRO(ulong entity, uint typeId) => (IntPtr)GlobalEntityManager.GetSharedComponentPtrRO(ToEntity(entity), ToComponentType(typeId));
@@ -93,9 +87,6 @@ namespace Unity.Entities
         [RequiredByNativeCode]
         internal static void SetComponentEnabled(ulong entity, uint typeId, bool value) => GlobalEntityManager.SetComponentEnabled(ToEntity(entity), ToComponentType(typeId), value);
 
-        [RequiredByNativeCode]
-        internal static uint GetChangeVersion(ulong entity, uint typeId) => GlobalEntityManager.GetChangeVersion(ToEntity(entity), ToComponentType(typeId));
-
         // The state crosses as native's GlobalEntityManager::ComponentObjectState, which has the same layout
         [RequiredByNativeCode]
         internal static void GetComponentObjectState(ulong entity, uint typeId, IntPtr state) =>
@@ -107,18 +98,5 @@ namespace Unity.Entities
 
         [RequiredByNativeCode]
         internal static bool HasComponentObjectState(ulong entity, uint typeId) => GlobalEntityManager.HasComponentObjectState(ToEntity(entity), ToComponentType(typeId));
-
-        // Writes up to capacity ids and returns the entity's type count, so the caller can retry with a larger buffer
-        [RequiredByNativeCode]
-        internal static int GetComponentTypes(ulong entity, IntPtr typeIds, int capacity)
-        {
-            var types = GlobalEntityManager.GetComponentTypes(ToEntity(entity), Allocator.Temp);
-            var count = Math.Min(types.Length, capacity);
-            for (var i = 0; i < count; ++i)
-            {
-                ((uint*)typeIds)[i] = ToTypeId(types[i]);
-            }
-            return types.Length;
-        }
     }
 }

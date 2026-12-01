@@ -125,6 +125,11 @@ namespace UnityEditor.Scripting.ScriptCompilation
             assemblyCompilationFinished?.Invoke(scriptAssembly, messages);
         }
 
+        public void RaiseAssemblyCompilationNotRequired(ScriptAssembly scriptAssembly)
+        {
+            assemblyCompilationNotRequired?.Invoke(scriptAssembly);
+        }
+
         public void RaiseCompilationStarted(object context)
         {
             compilationStarted?.Invoke(context);
@@ -236,7 +241,7 @@ namespace UnityEditor.Scripting.ScriptCompilation
             // Only the Editor's own instance hands off to MSBuild; tests compile with their own instances.
             if (this == EditorCompilationInterface.Instance && MsBuildCompilationInterface.IsEnabled())
             {
-                MsBuildCompilationInterface.RequestMsBuildScriptCompilation(false, reason);
+                MsBuildCompilationInterface.Instance.RequestMsBuildScriptCompilation(false, reason, options);
                 return;
             }
 
@@ -1232,7 +1237,7 @@ namespace UnityEditor.Scripting.ScriptCompilation
         {
             // Return CompileStatus.Compiling if any compile task is still compiling.
             // This ensures that the compile tasks finish compiling before any
-            // scripts in the Assets folder are compiled and a domain reload
+            // scripts in the Assets folder are compiled and a code reload
             // is triggered.
 #pragma warning disable CS0612 // Type or member is obsolete
             if (IsAnyAssemblyBuilderCompiling())

@@ -362,7 +362,7 @@ internal static unsafe partial class SerializationBackendManagedCommands
     }
 
     // Editor-only: a player binds the wrapper whatever its type, deferring the same outcome.
-    // Frame-local, not static: MethodTable addresses can be recycled across a domain reload.
+    // Frame-local, not static: MethodTable addresses can be recycled across a code reload.
     private struct LastAssignableKlass
     {
         public IntPtr Klass;

@@ -64,10 +64,10 @@ namespace Unity.Animations
             new StringHash(str);
 
         /// <summary>
-        /// Implicit conversion from uint to StringHash.
+        /// Converts a `uint` into a `StringHash`.
         /// </summary>
-        /// <param name="id">uint value</param>
-        /// <returns><see cref="StringHash"/> value</returns>
+        /// <param name="id">The raw hash value to wrap. It becomes <see cref="Id"/>.</param>
+        /// <returns>A <see cref="StringHash"/> whose <see cref="Id"/> is <paramref name="id"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static implicit operator StringHash(uint id) =>
             new StringHash {Id = id};
@@ -75,24 +75,28 @@ namespace Unity.Animations
         /// <summary>
         /// Tests whether the <see cref="StringHash"/> is null or empty.
         /// </summary>
-        /// <param name="strHash"><see cref="StringHash"/> value</param>
-        /// <returns>True if the value is null or empty; false otherwise.</returns>
+        /// <param name="strHash">The hash to test. A hash with an <see cref="Id"/> of 0 is null or empty.</param>
+        /// <returns>`true` if the value is null or empty. Otherwise, `false`.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsNullOrEmpty(StringHash strHash) =>
             strHash.Id == 0;
 
         /// <summary>
-        /// Compare two <see cref="StringHash"/> values for equality.
+        /// Returns `true` if two hashes are equal.
         /// </summary>
-        /// <returns>True if the two values are equal; false otherwise.</returns>
+        /// <param name="lhs">The first hash to compare.</param>
+        /// <param name="rhs">The second hash to compare.</param>
+        /// <returns>`true` if the two values are equal. Otherwise, `false`.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool operator==(StringHash lhs, StringHash rhs) =>
             lhs.Id == rhs.Id;
 
         /// <summary>
-        /// Compare two <see cref="StringHash"/> values for inequality.
+        /// Returns `true` if two hashes are unequal.
         /// </summary>
-        /// <returns>True if the two values aren't equal; false otherwise.</returns>
+        /// <param name="lhs">The first hash to compare.</param>
+        /// <param name="rhs">The second hash to compare.</param>
+        /// <returns>`true` if the two values aren't equal. Otherwise, `false`.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool operator!=(StringHash lhs, StringHash rhs) =>
             lhs.Id != rhs.Id;
@@ -100,7 +104,8 @@ namespace Unity.Animations
         /// <summary>
         /// Determines whether the specified <see cref="StringHash"/> is equal to the current <see cref="StringHash"/>.
         /// </summary>
-        /// <returns>True if the two values are equal; false otherwise.</returns>
+        /// <param name="other">The hash to compare with this one.</param>
+        /// <returns>`true` if the two values are equal. Otherwise, `false`.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Equals(StringHash other) =>
             Id == other.Id;
@@ -114,9 +119,12 @@ namespace Unity.Animations
             (int)Id;
 
         /// <summary>
-        /// Determines whether the specified <see cref="StringHash"/> is equal to the current <see cref="StringHash"/>.
+        /// Determines whether an object is a <see cref="StringHash"/> that equals the current
+        /// <see cref="StringHash"/>.
         /// </summary>
-        /// <returns>True if the two values are equal; false otherwise.</returns>
+        /// <param name="other">The object to compare with this hash.</param>
+        /// <returns>`true` if <paramref name="other"/> is a <see cref="StringHash"/> with the same <see cref="Id"/>.
+        /// Otherwise, `false`, including when <paramref name="other"/> is another type or null.</returns>
         [ExcludeFromBurstCompatTesting("Takes managed object")]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool Equals(object other)

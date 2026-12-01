@@ -136,7 +136,7 @@ namespace UnityEngine.UIElements
         }
 
         // When requested, also returns a writer that can set the same property of containers of the same type
-        // without visitation. Only paths made of a single property name are supported.
+        // without visitation. See CachedTargetWriterPath for the supported paths.
         internal static bool TrySetValue<TContainer, TValue>(ConverterGroup group, ref TContainer container,
             in PropertyPath path, TValue value, out VisitReturnCode returnCode,
             bool createTargetWriter, out CachedTargetWriter<TValue> targetWriter)
@@ -152,7 +152,11 @@ namespace UnityEngine.UIElements
             visitor.group = group;
             visitor.Path = path;
             visitor.Value = value;
-            visitor.createTargetWriter = createTargetWriter && path.Length == 1 && path[0].IsName;
+            if (createTargetWriter && CachedTargetWriterPath.TryGetPropertyName(path, out var targetWriterName))
+            {
+                visitor.createTargetWriter = true;
+                visitor.targetWriterName = targetWriterName;
+            }
             try
             {
                 if (!PropertyContainer.TryAccept(visitor, ref container, out returnCode))

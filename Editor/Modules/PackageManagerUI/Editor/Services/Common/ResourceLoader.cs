@@ -107,7 +107,7 @@ namespace UnityEditor.PackageManager.UI.Internal
 
         // We keep a static array here so that even if we create multiple instances of resource loaders
         // they'll still share style sheets instead of creating new ones. Style sheets are ScriptableObjects
-        // so they silently survive domain reload even when resource loaders are not serialized
+        // so they silently survive code reload even when resource loaders are not serialized
         private static readonly EntityId[] s_ResolvedDarkStyleSheetIds = new EntityId[(int)StyleSheetType.Count];
         private static readonly EntityId[] s_ResolvedLightStyleSheetIds = new EntityId[(int)StyleSheetType.Count];
 

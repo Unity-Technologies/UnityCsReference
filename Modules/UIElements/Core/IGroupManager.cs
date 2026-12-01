@@ -20,7 +20,7 @@ namespace UnityEngine.UIElements
 
     /// <summary>
     /// This is the default implementation of group management for <see cref="IGroupBox"/>.
-    /// It is by default used on <see cref="IPanel"/> and <see cref="GroupBox"/>.
+    /// It is by default used on <see cref="IPanel"/> and <see cref="T:UnityEngine.UIElements.GroupBox"/>.
     /// A different implementation can be provided by using <see cref="IGroupBox{T}"/> instead.
     /// </summary>
     internal class DefaultGroupManager : IGroupManager

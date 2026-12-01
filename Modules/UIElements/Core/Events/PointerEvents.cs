@@ -1464,11 +1464,20 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Set this variable if the target should have priority when used in a touch enabled scroll view.
         /// </summary>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool isHandledByDraggable { get; set; }
 
         internal bool isPointerUpDown => button >= 0;
-        internal bool isPointerDown => button >= 0 && 0 != (pressedButtons & (1 << button));
-        internal bool isPointerUp => button >= 0 && 0 == (pressedButtons & (1 << button));
+        internal bool isPointerDown
+        {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+            get => button >= 0 && 0 != (pressedButtons & (1 << button));
+        }
+        internal bool isPointerUp
+        {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+            get => button >= 0 && 0 == (pressedButtons & (1 << button));
+        }
 
         /// <summary>
         /// Resets the event members to their initial values.

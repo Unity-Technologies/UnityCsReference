@@ -140,7 +140,7 @@ namespace UnityEditor.Modules
 
         // entry point from native
         // Note that in order for this function to work properly, it must be called between two domain
-        // reloads. The first domain reload is needed because RegisterPlatformSupportModules()
+        // reloads. The first code reload is needed because RegisterPlatformSupportModules()
         // investigates the currently loaded set of assemblies. The second reload is needed so that
         // assemblies returned by module.AssemblyReferencesForUserScripts are actually loaded in the
         // current domain and user code may use it.

@@ -338,7 +338,7 @@ namespace Unity.Entities
                 {
 
                 }
-                else if (CoreModuleLightShim.Hooks.UnityObjectType.IsAssignableFrom(fieldType))
+                else if (TypeManager.UnityEngineObjectType.IsAssignableFrom(fieldType))
                 {
 
                 }

@@ -217,7 +217,7 @@ namespace UnityEditor
         // Current dense component TypeId for the managed type, or 0 if the type
         // isn't registered with TypeManagerV2. Called by Editor's post-reload
         // repair path to rewrite the stale TypeId slice of m_TargetEntityIds
-        // after TypeManagerV2 reassigns TypeIds across a domain reload.
+        // after TypeManagerV2 reassigns TypeIds across a code reload.
         internal static uint LookupDataComponentTypeId(Type componentType)
         {
             if (componentType == null)

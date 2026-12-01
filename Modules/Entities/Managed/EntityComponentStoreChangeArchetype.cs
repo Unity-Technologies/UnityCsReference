@@ -628,6 +628,127 @@ namespace Unity.Entities
             MoveAndSetChangeVersion(batch, ref archetypeChunkFilter, typeIndex);
         }
 
+        /// <summary>
+        /// Moves entities that live in other stores into this one, keeping their identity. Entities already in this
+        /// store, or without a chunk, are skipped.
+        /// </summary>
+        /// <remarks>
+        /// A transform hierarchy belongs to one World, so an entity in one brings the whole hierarchy and the hierarchy
+        /// goes to owner. A source chunk whose entities all move is relinked into this store as it is, otherwise its
+        /// entities are copied into chunks here. The shared component references taken in this store are added to
+        /// sharedComponentReferences for the caller to release once the chunks hold their own.
+        /// </remarks>
+        public void MoveEntitiesFromOtherWorlds(Entity* entities, int count, UnsafeList<int>* sharedComponentReferences,
+            TypeIndex transformRefType, in WorldUnmanaged owner)
+        {
+            var moving = new UnsafeList<EntityInChunk>(count, Allocator.Temp);
+            GatherEntitiesToMoveHere(entities, count, transformRefType, owner, ref moving);
+            SortEntityInChunk(moving.Ptr, moving.Length);
+
+            var dstSharedComponentValues = stackalloc int[kMaxSharedComponentCount];
+
+            // Batches are moved from the back of each chunk, so the entities in front of a batch keep their place.
+            // Duplicates fall into the same batch.
+            var end = moving.Length;
+            while (end > 0)
+            {
+                var last = moving[end - 1];
+                var chunk = last.Chunk;
+                var batchStart = last.IndexInChunk;
+                while (end > 1 && moving[end - 2].Chunk == chunk && moving[end - 2].IndexInChunk >= batchStart - 1)
+                    batchStart = moving[--end - 1].IndexInChunk;
+                end--;
+                var batch = new EntityBatchInChunk { Chunk = chunk, StartIndex = batchStart, Count = last.IndexInChunk - batchStart + 1 };
+
+                var srcArchetype = GetArchetype(chunk);
+                var srcStore = srcArchetype->EntityComponentStore;
+                var dstArchetype = GetOrCreateArchetype(srcArchetype->Types, srcArchetype->TypesCount);
+
+                // Shared component values live in each store, so this one gets its own copy.
+                var sharedComponentCount = srcArchetype->NumSharedComponents;
+                var srcValues = srcArchetype->Chunks.GetSharedComponentValues(chunk.ListIndex);
+                for (var s = 0; s < sharedComponentCount; s++)
+                {
+                    dstSharedComponentValues[s] = 0;
+                    if (GetElementIndexFromSharedComponentIndex(srcValues[s]) == 0)
+                        continue;
+                    dstSharedComponentValues[s] = CloneSharedComponentNonDefault(srcStore, srcValues[s]);
+                    sharedComponentReferences->Add(dstSharedComponentValues[s]);
+                }
+
+                // A chunk with chunk components keeps them in an entity of its source World, so it isn't relinked.
+                if (batch.Count == chunk.Count && srcArchetype->MetaChunkArchetype == null)
+                {
+                    for (var s = 0; s < sharedComponentCount; s++)
+                    {
+                        srcStore->RemoveSharedComponentReference_Unmanaged(srcValues[s]);
+                        AddSharedComponentReference_Unmanaged(dstSharedComponentValues[s]);
+                    }
+                    ChunkDataUtility.MoveArchetype(srcArchetype, chunk, dstArchetype, dstSharedComponentValues);
+                    srcStore->IncrementComponentTypeOrderVersion(srcArchetype);
+                    MovePerEntityStateFrom(srcStore, (Entity*)chunk.Buffer, chunk.Count, srcArchetype, dstArchetype, chunk);
+                }
+                else
+                {
+                    var archetypeChunkFilter = new ArchetypeChunkFilter(dstArchetype, dstSharedComponentValues);
+                    Move(batch, ref archetypeChunkFilter);
+                }
+            }
+
+            moving.Dispose();
+        }
+
+        void GatherEntitiesToMoveHere(Entity* entities, int count, TypeIndex transformRefType, in WorldUnmanaged owner,
+            ref UnsafeList<EntityInChunk> moving)
+        {
+            fixed (EntityComponentStore* store = &this)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    var entityInChunk = GetEntityInChunk(entities[i]);
+                    if (entityInChunk.Chunk == ChunkIndex.Null)
+                        continue;
+                    var archetype = GetArchetype(entityInChunk.Chunk);
+                    if (archetype->EntityComponentStore == store)
+                        continue;
+
+                    var transformRefIndex = ChunkDataUtility.GetIndexInTypeArray(archetype, transformRefType);
+                    var union = transformRefIndex == -1 ? null :
+                        (TransformUnion*)ChunkDataUtility.GetComponentDataRO(entityInChunk.Chunk, archetype, entityInChunk.IndexInChunk, transformRefIndex);
+                    if (union == null || union->_HasHierarchy == 0)
+                    {
+                        moving.Add(entityInChunk);
+                        continue;
+                    }
+
+                    var hierarchy = union->_UnsafeTransformHierarchyPointer;
+                    hierarchy->ecsOwner = owner;
+                    var hierarchySize = hierarchy->deepChildCount[0];
+                    var node = 0;
+                    for (var n = 0u; n < hierarchySize; n++)
+                    {
+                        var nodeInChunk = GetEntityInChunk(UnsafeUtility.As<UnityEngine.EntityId, Entity>(ref hierarchy->mainThreadOnlyEntityReferences[node]));
+                        node = hierarchy->nextIndices[node];
+                        if (nodeInChunk.Chunk != ChunkIndex.Null && GetArchetype(nodeInChunk.Chunk)->EntityComponentStore != store)
+                            moving.Add(nodeInChunk);
+                    }
+                }
+            }
+        }
+
+        void MovePerEntityStateFrom(EntityComponentStore* srcStore, Entity* entities, int count, Archetype* srcArchetype,
+            Archetype* dstArchetype, ChunkIndex dstChunk)
+        {
+            MoveComponentObjectStates(srcStore, entities, entities, count, srcArchetype);
+            for (var i = 0; i < count; i++)
+            {
+                if (srcStore->m_NameStoreAccess.RemoveEntityFromEntitiesWithNames(entities[i]))
+                    m_NameStoreAccess.AddEntityToEntitiesWithNames(entities[i]);
+            }
+            // The entities are new to this store, so their components count as changed here.
+            dstArchetype->Chunks.SetAllChangeVersion(dstChunk.ListIndex, GlobalSystemVersion);
+        }
+
         // ----------------------------------------------------------------------------------------------------------
         // INTERNAL
         // ----------------------------------------------------------------------------------------------------------
@@ -664,6 +785,7 @@ namespace Unity.Entities
             if (ChunkDataUtility.AreLayoutCompatible(srcArchetype, archetypeChunkFilter.Archetype))
             {
                 RemoveComponentObjectStates((Entity*)srcChunk.Buffer, srcChunk.Count, srcArchetype, archetypeChunkFilter.Archetype);
+                QueueGameObjectComponentListSync((Entity*)srcChunk.Buffer, srcChunk.Count, srcArchetype, archetypeChunkFilter.Archetype);
                 fixed(int* sharedComponentValues = archetypeChunkFilter.SharedComponentValues)
                 {
                     ChunkDataUtility.ChangeArchetypeInPlace(srcArchetype, srcChunk, archetypeChunkFilter.Archetype, sharedComponentValues);
@@ -775,13 +897,31 @@ namespace Unity.Entities
             FireLifecycleCallbacks(srcChunk, dstChunk, srcArchetype, dstArchetype, srcStartIndex, dstChunkIndex, srcCount,
                 value.DeferredOnAddedRanges != null ? value.TypeIndex : default);
 
-            RemoveComponentObjectStates((Entity*)srcChunk.Buffer + srcStartIndex, srcCount, srcArchetype, dstArchetype);
+            var srcEntities = (Entity*)srcChunk.Buffer + srcStartIndex;
+            var srcStore = srcArchetype->EntityComponentStore;
+            QueueGameObjectComponentListSync(srcEntities, srcCount, srcArchetype, dstArchetype);
             fixed (EntityComponentStore* store = &this)
             {
-                ChunkDataUtility.Remove(store, partialSrcBatch);
+                if (srcStore == store)
+                    RemoveComponentObjectStates(srcEntities, srcCount, srcArchetype, dstArchetype);
+                else
+                    MovePerEntityStateFrom(srcStore, srcEntities, srcCount, srcArchetype, dstArchetype, dstChunk);
             }
+            ChunkDataUtility.Remove(srcStore, partialSrcBatch);
 
             return srcCount;
+        }
+
+        // A GameObject lists its data components, so one whose entity gets other component types has its list synced when the
+        // structural change ends. A companion GameObject's components aren't listed.
+        void QueueGameObjectComponentListSync(Entity* entities, int count, Archetype* srcArchetype, Archetype* dstArchetype)
+        {
+            if (srcArchetype->HasGameObjectEntities
+                && dstArchetype->HasGameObjectEntities
+                && srcArchetype != dstArchetype
+                && !srcArchetype->HasCompanionComponents
+                && !dstArchetype->HasCompanionComponents)
+                m_GameObjectComponentListChanges.AddRange(entities, count);
         }
 
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS"), Conditional("UNITY_DOTS_DEBUG")]

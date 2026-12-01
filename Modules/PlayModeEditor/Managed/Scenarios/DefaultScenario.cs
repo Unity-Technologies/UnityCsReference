@@ -57,7 +57,7 @@ namespace Unity.PlayMode.Editor
             if (state == expectedState)
                 return;
 
-            // A pending domain reload can run inside ExitPlayMode, before EnteredEditMode fires (UUM-148454)
+            // A pending code reload can run inside ExitPlayMode, before EnteredEditMode fires (UUM-148454)
             var reloadedWhileStopping = state == PlayModeScenarioState.Stopping && expectedState == PlayModeScenarioState.Idle;
             if (!reloadedWhileStopping)
                 Debug.LogAssertion($"Mismatched state in DefaultScenario, was {state} but expected {expectedState}");

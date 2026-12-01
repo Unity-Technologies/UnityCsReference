@@ -128,7 +128,7 @@ namespace Unity.Entities
         /// </summary>
         /// <value>The World of this system.</value>
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-        public World World => m_StatePtr != null ? (World)m_StatePtr->m_World.Target : null;
+        public World World => m_StatePtr != null ? m_StatePtr->World : null;
 
         /// <summary>
         /// The SystemHandle of this system.
@@ -486,6 +486,21 @@ namespace Unity.Entities
         }
 
         /// <summary>
+        /// Manually gets the run-time type information required to access an array of transform components in a chunk.
+        /// </summary>
+        /// <remarks>Remember to call <see cref="TransformTypeHandle.Update(SystemBase)"/>. </remarks>
+        /// <param name="isReadOnly">Whether the data is only read, not written. Access data as
+        /// read-only whenever possible.</param>
+        /// <returns>An object representing the type information required to safely access transform components stored in a
+        /// chunk.</returns>
+        /// <remarks>Pass a <see cref="TransformTypeHandle"/> instance to a job that has access to chunk data, such as an
+        /// <see cref="IJobChunk"/> job, to access transform component values inside the job. </remarks>
+        public TransformTypeHandle GetTransformTypeHandle(bool isReadOnly = false)
+        {
+            return CheckedState()->GetTransformTypeHandle(isReadOnly);
+        }
+
+        /// <summary>
         /// Manually gets the run-time type information required to access a shared component data in a chunk.
         /// </summary>
         /// <remarks>Remember to call <see cref="SharedComponentTypeHandle{T}.Update(SystemBase)"/>. </remarks>
@@ -606,6 +621,21 @@ namespace Unity.Entities
         public EntityStorageInfoLookup GetEntityStorageInfoLookup()
         {
             return CheckedState()->GetEntityStorageInfoLookup();
+        }
+
+        /// <summary>
+        /// Manually gets a <see cref="TransformLookup"/> object that can access a <see cref="TransformRef"/>.
+        /// </summary>
+        /// <remarks>Remember to call <see cref="TransformLookup.Update(SystemBase)"/>. </remarks>
+        /// <remarks>Assign the returned object to a field of your Job struct so that you can access the
+        /// contents of the transforms in a Job. </remarks>
+        /// <param name="isReadOnly">Whether the transform data is only read or is also written. Access data in
+        /// a read-only fashion whenever possible.</param>
+        /// <returns>An array-like object that provides access to transforms, indexed by <see cref="Entity"/>.</returns>
+        /// <seealso cref="ComponentLookup{T}"/>
+        public TransformLookup GetTransformLookup(bool isReadOnly = false)
+        {
+            return CheckedState()->GetTransformLookup(isReadOnly);
         }
         /// <summary> Obsolete. Use <see cref="GetEntityStorageInfoLookup"/> instead.</summary>
         /// <remarks> **Obsolete.** Use <see cref="GetEntityStorageInfoLookup"/> instead.

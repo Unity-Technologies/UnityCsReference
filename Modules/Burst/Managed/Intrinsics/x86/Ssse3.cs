@@ -115,9 +115,9 @@ namespace Unity.Burst.Intrinsics
                 {
                     int index = i + (count & 0xff);
                     if (index < 16)
-                        dptr[i] = aptr[index];
+                        dptr[i] = bptr[index];
                     else if (index < 32)
-                        dptr[i] = bptr[index - 16];
+                        dptr[i] = aptr[index - 16];
                 }
 
                 return dst;

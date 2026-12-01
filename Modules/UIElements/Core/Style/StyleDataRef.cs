@@ -103,6 +103,16 @@ namespace UnityEngine.UIElements
             }
         }
 
+        public void ShareFrom(StyleDataRef<T> other)
+        {
+            if (m_Ref == other.m_Ref)
+                return;
+
+            other.m_Ref->Acquire();
+            Release();
+            m_Ref = other.m_Ref;
+        }
+
         public readonly T* GetValuePtr() => &m_Ref->value;
 
         public readonly ref readonly T Read() => ref m_Ref->value;

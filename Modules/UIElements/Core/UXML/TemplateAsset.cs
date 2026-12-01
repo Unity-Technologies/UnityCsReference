@@ -169,7 +169,7 @@ namespace UnityEngine.UIElements
                 tc.templateSource = cc.visualTreeAsset?.ResolveTemplate(tc.templateId);
                 if (tc.templateSource == null)
                 {
-                    tc.Add(new Label($"Unknown Template: '{tc.templateId}'"));
+                    tc.Add(UxmlErrorElement.Create($"Unknown Template: '{tc.templateId}'"));
                     return tc;
                 }
             }
@@ -177,7 +177,7 @@ namespace UnityEngine.UIElements
             if (VisualTreeAsset.IsCloning(tc.templateSource))
             {
                 Debug.LogErrorFormat(cc.visualTreeAsset, k_CircularTemplateErrorFormat, tc.templateSource.name, tc.templateId);
-                tc.Add(new Label(string.Format(k_CircularTemplateLabelFormat, tc.templateId)));
+                tc.Add(UxmlErrorElement.Create(string.Format(k_CircularTemplateLabelFormat, tc.templateId)));
                 return tc;
             }
 

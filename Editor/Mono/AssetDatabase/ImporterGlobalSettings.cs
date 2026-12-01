@@ -49,7 +49,7 @@ namespace UnityEditor
             }
         }
 
-        // On domain reload ScriptableObject objects gets reconstructed from a backup. We therefore set the s_Instance here
+        // On code reload ScriptableObject objects gets reconstructed from a backup. We therefore set the s_Instance here
         protected ImporterGlobalSettings()
         {
             if (s_Instance != null)

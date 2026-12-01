@@ -167,7 +167,7 @@ namespace UnityEditor.StyleSheets
     }
 
     [DebuggerDisplay("{value}")]
-    [VisibleToOtherModules("UnityEditor.AIModule")]
+    [VisibleToOtherModules("UnityEditor.AIModule", "UnityEditor.ProjectAuditorModule")]
     internal class SVC<T>
     {
         protected T m_Value;

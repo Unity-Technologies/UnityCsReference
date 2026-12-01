@@ -79,7 +79,7 @@ namespace UnityEngine
         /// Passing a data component to a method that does not support it, such as <c>EditorUtility.SetDirty</c>, throws <see cref="System.NotSupportedException"/>.
         /// A data component can only be used from the main thread. On other threads it behaves as if it no longer exists.
         /// </remarks>
-        public bool isDataComponent => IsDataComponentWrapper();
+        internal bool isDataComponent => IsDataComponentWrapper();
 
         /// <summary>
         /// Reads the value of the IComponentData that this Component refers to.
@@ -89,7 +89,7 @@ namespace UnityEngine
         /// <exception cref="System.InvalidOperationException">This Component is not a data component.</exception>
         /// <exception cref="System.ArgumentException"><typeparamref name="T"/> is not the type of this data component.</exception>
         /// <exception cref="MissingReferenceException">The data component no longer exists.</exception>
-        public T GetComponentData<T>() where T : unmanaged, IComponentData
+        internal T GetComponentData<T>() where T : unmanaged, IComponentData
         {
             Entity owner = GetExistingDataComponentOwner<T>(GetDataComponentIdOfType<T>());
             if (TypeManager.IsZeroSized(TypeManager.GetTypeIndex<T>()))
@@ -105,7 +105,7 @@ namespace UnityEngine
         /// <exception cref="System.InvalidOperationException">This Component is not a data component, or the World of the data component is in an exclusive entity transaction.</exception>
         /// <exception cref="System.ArgumentException"><typeparamref name="T"/> is not the type of this data component.</exception>
         /// <exception cref="MissingReferenceException">The data component no longer exists.</exception>
-        public void SetComponentData<T>(T value) where T : unmanaged, IComponentData
+        internal void SetComponentData<T>(T value) where T : unmanaged, IComponentData
         {
             var id = GetDataComponentIdOfType<T>();
             ThrowIfDataComponentWorldIsHeld(id);
@@ -130,7 +130,7 @@ namespace UnityEngine
         {
             if (!DoesDataComponentExist(id))
                 throw new MissingReferenceException($"The data component {typeof(T).FullName} with EntityId {id} does not exist.");
-            return DataComponentWrapperStore.GetOwnerId(id);
+            return DataComponentWrapperStore.GetOwnerId(id).GetEntity();
         }
 
         [TypeInferenceRule(TypeInferenceRules.TypeReferencedByFirstArgument)]

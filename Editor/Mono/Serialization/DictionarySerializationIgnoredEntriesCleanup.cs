@@ -23,7 +23,7 @@ namespace UnityEditor
         // [OnCodeLoaded] runs before SerializableManagedRefsUtilities::RestoreBackups, ensuring the
         // managed cache is non-null when restored ignored dictionary entries are written into it.
         // The previous [InitializeOnLoad] hook ran *after* RestoreBackups and silently dropped those
-        // entries on every script-recompile domain reload.
+        // entries on every script-recompile code reload.
         [OnCodeLoaded]
         static void Initialize()
         {

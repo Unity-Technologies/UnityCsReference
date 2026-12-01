@@ -238,6 +238,23 @@ namespace UnityEngine.UIElements
             dpiScaling = other.dpiScaling;
         }
 
+        public void ShareFrom(ref ComputedStyle other)
+        {
+            animationData.ShareFrom(other.animationData);
+            gridData.ShareFrom(other.gridData);
+            inheritedData.ShareFrom(other.inheritedData);
+            layoutData.ShareFrom(other.layoutData);
+            rareData.ShareFrom(other.rareData);
+            transformData.ShareFrom(other.transformData);
+            transitionData.ShareFrom(other.transitionData);
+            visualData.ShareFrom(other.visualData);
+
+            // CustomPropertyList.CopyFrom always shares the list by refcount
+            m_CustomProperties.CopyFrom(other.m_CustomProperties);
+            matchingRulesHash = other.matchingRulesHash;
+            dpiScaling = other.dpiScaling;
+        }
+
         public void ApplyProperties(StylePropertyReader reader, ref ComputedStyle parentStyle)
         {
             for (var id = reader.propertyId; reader.property != null; id = reader.MoveNextProperty())

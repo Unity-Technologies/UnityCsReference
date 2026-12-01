@@ -50,6 +50,7 @@ namespace UnityEngine.UIElements
         }
 
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static Rotate Initial()
         {
             return new Rotate(0);
@@ -74,7 +75,7 @@ namespace UnityEngine.UIElements
             set => m_Angle = value;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal Vector3 axis
         {
             get => m_Axis;

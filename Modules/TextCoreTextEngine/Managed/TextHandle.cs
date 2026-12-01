@@ -13,7 +13,7 @@ using UnityEngine.Bindings;
 namespace UnityEngine.TextCore.Text
 {
     [DebuggerDisplay("{settings.text}")]
-    [VisibleToOtherModules("UnityEngine.IMGUIModule", "UnityEngine.UIElementsModule", "UnityEditor.QuickSearchModule")] //Search uses GetCursorPositionFromStringIndexUsingLineHeight
+    [VisibleToOtherModules("UnityEngine.IMGUIModule", "UnityEngine.UIElementsModule", "UnityEditor.QuickSearchModule", "UnityEngine.UIElementsControlsModule")] //Search uses GetCursorPositionFromStringIndexUsingLineHeight
     internal partial class TextHandle
     {
         [NoAutoStaticsCleanup] // Singleton cache infrastructure; the cache object itself persists safely across reload.

@@ -542,13 +542,13 @@ namespace UnityEditor
                 }
                 else
                 {
-                    // Purge selection before domain reload to prevent stale GameObject references
+                    // Purge selection before code reload to prevent stale GameObject references
                     PurgeSelection();
                 }
             }
             else
             {
-                // Purge selection before domain reload on ExitingPlayMode
+                // Purge selection before code reload on ExitingPlayMode
                 if (state == PlayModeStateChange.ExitingPlayMode)
                 {
                     PurgeSelection();
@@ -570,7 +570,7 @@ namespace UnityEditor
 
         private void PurgeSelection()
         {
-            // Clear selection to prevent stale GameObject references during domain reload.
+            // Clear selection to prevent stale GameObject references during code reload.
             // Note: Dispose() will also stop preview by disposing the controller.
             // This matches the behavior during assembly reload (script compilation).
             if (state != null)

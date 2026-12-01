@@ -62,6 +62,7 @@ namespace UnityEditor.PackageManager.UI.Internal
             helpBoxContainer.Add(new SignatureValidationDisabledHelpBox(m_Application));
             helpBoxContainer.Add(new NonCompliantPackageHelpBox(m_Application));
             helpBoxContainer.Add(new DeprecatedVersionHelpBox(m_Application));
+            helpBoxContainer.Add(new IncompatibleVersionHelpBox(m_Application));
             helpBoxContainer.Add(new DeprecatedPackageHelpBox(m_Application));
             helpBoxContainer.Add(new DisabledPackageHelpBox(m_Application));
             helpBoxContainer.Add(new HiddenProductHelpBox(m_Application));

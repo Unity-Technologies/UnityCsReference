@@ -93,7 +93,7 @@ namespace Unity.Hierarchy.Editor
         HierarchyGlobalSelectionHandler m_SelectionHandler;
         Label m_StatusBar;
         bool m_ViewStateInit;
-        [NonSerialized] bool m_SavedStateForDomainReload = false; // Used to prevent non-deterministic view-state persistence on OnDisable during a domain reload.
+        [NonSerialized] bool m_SavedStateForDomainReload = false; // Used to prevent non-deterministic view-state persistence on OnDisable during a code reload.
         bool m_HasSceneHandler;
         HierarchyViewState m_StateBeforeSharedHierarchyChanged;
         CommandSubscriberHelper m_CommandSubscriberHelper;
@@ -541,12 +541,6 @@ namespace Unity.Hierarchy.Editor
             m_SearchView = new HierarchySearchView(this);
             m_SearchView.state.queryBuilderEnabled = HierarchyPreferences.UseQueryBuilder;
             m_SearchField = new SearchFieldElement(nameof(SearchFieldElement), m_SearchView, SearchQueryBuilderViewFlags.None);
-            // GUIUtility.pixelsPerPoint is only reliable while a view is being painted, so when
-            // OnEnable runs it may not reflect the actual screen scale yet and IconContent would
-            // resolve the low-resolution variant. Force the @2x variant so the loaded texture does
-            // not depend on load timing; it is also pixel-exact at the 22x16pt display size (UUM-147596).
-            var addNewBlockContent = (Texture2D)EditorGUIUtility.IconContent("search_menu@2x").image;
-            m_SearchField.addNewBlockIcon = addNewBlockContent;
             toolbar.Add(m_SearchField);
 
             toolbar.Add(CreateGotoSearchButton());
@@ -675,7 +669,7 @@ namespace Unity.Hierarchy.Editor
             rootVisualElement.UnregisterCallback<NavigationCancelEvent>(OnNavigationCancel, TrickleDown.TrickleDown);
             rootVisualElement.UnregisterCallback<KeyUpEvent>(OnKeyUp);
 
-            // Save in memory ViewState in case of domain reload — unless OnBeforeAssemblyReload already did
+            // Save in memory ViewState in case of code reload — unless OnBeforeAssemblyReload already did
             // it. Managed OnDisable order during a domain unload is non-deterministic, so we need to save the state
             // before the current stage's OnDisable is called, otherwise the stage might have already removed their nodes.
             if (!m_SavedStateForDomainReload)
@@ -726,7 +720,7 @@ namespace Unity.Hierarchy.Editor
 
         void OnBeforeAssemblyReload()
         {
-            // A domain reload is about to begin. Persist the view state now before any of the managed objects are
+            // A code reload is about to begin. Persist the view state now before any of the managed objects are
             // unloaded.
             SaveViewState(HierarchyViewState.Content.DomainReload);
             m_SavedStateForDomainReload = true;
@@ -978,21 +972,14 @@ namespace Unity.Hierarchy.Editor
             if (entityId == EntityId.None || m_LockTracker.isLocked)
                 return;
 
-            // HACK: Because the frame and rename is called too early, there is no commands in the
-            // hierarchy command list at this point. So we do this hack to ensure the node exists, but that
-            // is bad because we only force the creation of the node without doing its normal setup process.
-            var gameObjectHandler = m_Hierarchy.GetNodeTypeHandler<HierarchyGameObjectHandler>();
-            if (gameObjectHandler == null)
-                return; // Silent return, but this is an error, should never happen
-
-            var node = gameObjectHandler.GetOrCreateNode(entityId);
-            if (node == HierarchyNode.Null)
-                return; // Silent return, but this is an error, should never happen
-
-            // Update hierarchy to ensure the new entity node exists
+            // The new object's change events are not flushed yet, so force a scan to create its node
+            m_Hierarchy.SetDirty();
             m_HierarchyView.Update();
 
-            // Frame node and begin rename
+            var node = m_Hierarchy.GetNodeFromEntityId(entityId);
+            if (node == HierarchyNode.Null)
+                return;
+
             m_HierarchyView.Frame(in node);
             if (this == s_LastInteractedHierarchy)
                 m_HierarchyView.BeginRename(in node);

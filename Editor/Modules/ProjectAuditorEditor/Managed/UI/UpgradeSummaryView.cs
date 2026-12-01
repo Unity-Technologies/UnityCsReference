@@ -143,7 +143,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         void DrawUpgradeVersions()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             // Current version
             EditorGUILayout.BeginHorizontal();
@@ -182,27 +182,27 @@ namespace Unity.ProjectAuditor.Editor.UI
                 EditorGUIUtility.AddCursorRect(GUILayoutUtility.GetLastRect(), MouseCursor.Link);
                 GUILayout.FlexibleSpace();
 
-                EditorGUILayout.EndVertical();
+                EditorGUILayout.EndHorizontal();
             }
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         void DrawIssueBreakdownSection()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             EditorGUILayout.LabelField(SharedContents.IssuesByArea, SharedStyles.BoldLabel);
 
             var ignoredAndFixedInfo = BuildIgnoredFixedInfo(m_CombinedStats.NumIgnoredAreaIssues, m_CombinedStats.NumFixedAreaIssues);
             DrawChartBar(() => BuildCategoryChartElements(m_CombinedStats), ignoredAndFixedInfo);
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         void DrawBeforeUpgradeSection()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             var issueCount = m_BeforeUpgradeSeverities.TotalExcludingIgnoredAndFixed;
             var foldoutLabel = (issueCount == 1) ? Contents.BeforeUpgrade : Contents.BeforeUpgradePlural;
@@ -216,12 +216,12 @@ namespace Unity.ProjectAuditor.Editor.UI
 
             DrawTopTenIssues(m_BeforeUpgradeTopTen, IsIssueIgnoredOrFilteredBeforeUpgrade);
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         void DrawAfterUpgradeSection()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             var issueCount = m_AfterUpgradeSeverities.TotalExcludingIgnoredAndFixed;
             var foldoutLabel = (issueCount == 1) ? Contents.AfterUpgrade : Contents.AfterUpgradePlural;
@@ -235,7 +235,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
             DrawTopTenIssues(m_AfterUpgradeTopTen, IsIssueIgnoredOrFilteredAfterUpgrade);
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         static class Contents

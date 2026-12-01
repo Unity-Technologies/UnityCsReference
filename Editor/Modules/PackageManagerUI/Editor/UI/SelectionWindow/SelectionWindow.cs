@@ -43,7 +43,7 @@ internal partial class SelectionWindow : EditorWindow
     // The internal modifier is used (instead of private) to give our test project access to these properties/methods
     internal void SetData(SelectionWindowData data)
     {
-        // We're storing a reference to "data" because we need to serialize it for domain reload.
+        // We're storing a reference to "data" because we need to serialize it for code reload.
         m_Data = data;
         m_SelectionCompleted = false;
         m_Root.SetData(m_Data, true);

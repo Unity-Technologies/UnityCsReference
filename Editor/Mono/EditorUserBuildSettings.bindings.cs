@@ -888,7 +888,7 @@ namespace UnityEditor
 
         // This is used by tests -- note that it does tell the editor that current platform is X, without
         // validating if support for it is installed. However it does not do things like script recompile
-        // or domain reload -- generally only useful for asset import testing.
+        // or code reload -- generally only useful for asset import testing.
         [NativeMethod("SwitchActiveBuildTargetSyncNoCheck")]
         internal static extern bool SwitchActiveBuildTargetAndSubtargetNoCheck(BuildTarget target, int subtarget);
         internal static bool SwitchActiveBuildTargetNoCheck(BuildTarget target)

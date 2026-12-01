@@ -508,32 +508,6 @@ namespace UnityEngine
         ///<summary>Should the Canvas size be updated based on the render target when a manual Camera.Render call is performed.</summary>
         public extern StandaloneRenderResize updateRectTransformForStandalone { get; set; }
 
-        [NoAutoStaticsCleanup] // set once per ALC by UIElementsRuntimeUtility;  only safe because UIModule and UIElementsModule always load into the same ALC
-        internal static Action<int> externBeginRenderOverlays
-        {
-            get;
-            [VisibleToOtherModules("UnityEngine.UIElementsModule")]
-            set;
-        }
-        [NoAutoStaticsCleanup]
-        internal static Action<int, int> externRenderOverlaysBefore
-        {
-            get;
-            [VisibleToOtherModules("UnityEngine.UIElementsModule")]
-            set;
-        }
-        [NoAutoStaticsCleanup]
-        internal static Action<int> externEndRenderOverlays
-        {
-            get;
-            [VisibleToOtherModules("UnityEngine.UIElementsModule")]
-            set;
-        }
-
-        [FreeFunction("UI::CanvasManager::SetExternalCanvasEnabled")]
-        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
-        internal static extern void SetExternalCanvasEnabled(bool enabled);
-
         ///<summary>
         ///  <see cref="Camera" /> used for sizing the <see cref="Canvas" /> when in Screen Space - Camera. Also used as the <see cref="Camera" /> that events will be sent through for a World Space <see cref="Canvas" />.</summary>
         [NativeProperty("Camera", false, TargetType.Function)] public extern Camera worldCamera { get; set; }
@@ -586,24 +560,6 @@ namespace UnityEngine
         private static void SendWillRenderCanvases()
         {
             willRenderCanvases?.Invoke();
-        }
-
-        [RequiredByNativeCode]
-        private static void BeginRenderExtraOverlays(int displayIndex)
-        {
-            externBeginRenderOverlays?.Invoke(displayIndex);
-        }
-
-        [RequiredByNativeCode]
-        private static void RenderExtraOverlaysBefore(int displayIndex, int sortingOrder)
-        {
-            externRenderOverlaysBefore?.Invoke(displayIndex, sortingOrder);
-        }
-
-        [RequiredByNativeCode]
-        private static void EndRenderExtraOverlays(int displayIndex)
-        {
-            externEndRenderOverlays?.Invoke(displayIndex);
         }
     }
 

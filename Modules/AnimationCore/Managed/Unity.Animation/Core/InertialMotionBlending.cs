@@ -68,8 +68,8 @@ namespace Unity.Animations
         {
             var currentQuaternionInverse = math.inverse(currentQuaternion);
             quaternion rotation = math.normalize(math.mul(lastQuaternion, currentQuaternionInverse));
-            axis = MathUtility.axis(rotation);
-            float angle = MathUtility.angle(rotation);
+            axis = math.axis(rotation);
+            float angle = math.angle(rotation);
 
             // Ensure that rotations are the shortest possible
             if (angle > math.PI)
@@ -171,7 +171,7 @@ namespace Unity.Animations
             Core.ValidateGreater(deltaTime, 0.0f);
             Core.ValidateGreaterOrEqual(duration, 0f);
 
-            int translationOffset = InertialBlendingCoefficientsData.GetTranslationsOffset(currentInput.m_Rig);
+            int translationOffset = InertialBlendingCoefficientsData.GetTranslationsOffset(ref currentInput.Rig);
             for (int i = 0; i < currentInput.TranslationCount; i++)
             {
                 InertializeVector(
@@ -188,7 +188,7 @@ namespace Unity.Animations
                 outDirections[idx] = direction;
             }
 
-            int rotationOffset = InertialBlendingCoefficientsData.GetRotationsOffset(currentInput.m_Rig);
+            int rotationOffset = InertialBlendingCoefficientsData.GetRotationsOffset(ref currentInput.Rig);
             for (int i = 0; i < currentInput.RotationCount; i++)
             {
                 InertializeQuaternion(
@@ -205,7 +205,7 @@ namespace Unity.Animations
                 outDirections[idx] = axis;
             }
 
-            int scaleOffset = InertialBlendingCoefficientsData.GetScalesOffset(currentInput.m_Rig);
+            int scaleOffset = InertialBlendingCoefficientsData.GetScalesOffset(ref currentInput.Rig);
             for (int i = 0; i < currentInput.ScaleCount; i++)
             {
                 InertializeVector(
@@ -222,7 +222,7 @@ namespace Unity.Animations
                 outDirections[idx] = direction;
             }
 
-            int floatOffset = InertialBlendingCoefficientsData.GetFloatsOffset(currentInput.m_Rig);
+            int floatOffset = InertialBlendingCoefficientsData.GetFloatsOffset(ref currentInput.Rig);
             for (int i = 0; i < currentInput.FloatCount; i++)
             {
                 InertializeFloat(secondLastOutput.GetFloat(i), lastOutput.GetFloat(i), currentInput.GetFloat(i), deltaTime, duration, out var coefficients);
@@ -282,7 +282,7 @@ namespace Unity.Animations
             var t = duration - remainingTime;
             var timePowers = InertialBlendingCoefficientsData.ComputeTimePowers(t);
 
-            int translationOffset = InertialBlendingCoefficientsData.GetTranslationsOffset(currentInput.m_Rig);
+            int translationOffset = InertialBlendingCoefficientsData.GetTranslationsOffset(ref currentInput.Rig);
             for (int i = 0; i < currentInput.TranslationCount; i++)
             {
                 var idx = i + translationOffset;
@@ -292,7 +292,7 @@ namespace Unity.Animations
                 outputPose.SetLocalToParentTranslation(i, correction + currentInput.GetLocalToParentTranslation(i));
             }
 
-            int rotationOffset = InertialBlendingCoefficientsData.GetRotationsOffset(currentInput.m_Rig);
+            int rotationOffset = InertialBlendingCoefficientsData.GetRotationsOffset(ref currentInput.Rig);
             for (int i = 0; i < currentInput.RotationCount; i++)
             {
                 var idx = i + rotationOffset;
@@ -302,7 +302,7 @@ namespace Unity.Animations
                 outputPose.SetRotation(i, math.mul(correction, currentInput.GetRotation(i)));
             }
 
-            int scaleOffset = InertialBlendingCoefficientsData.GetScalesOffset(currentInput.m_Rig);
+            int scaleOffset = InertialBlendingCoefficientsData.GetScalesOffset(ref currentInput.Rig);
             for (int i = 0; i < currentInput.ScaleCount; i++)
             {
                 var idx = i + scaleOffset;
@@ -312,7 +312,7 @@ namespace Unity.Animations
                 outputPose.SetLocalToParentScale(i, correction + currentInput.GetLocalToParentScale(i));
             }
 
-            int floatOffset = InertialBlendingCoefficientsData.GetFloatsOffset(currentInput.m_Rig);
+            int floatOffset = InertialBlendingCoefficientsData.GetFloatsOffset(ref currentInput.Rig);
             for (int i = 0; i < currentInput.FloatCount; i++)
             {
                 var idx = i + floatOffset;

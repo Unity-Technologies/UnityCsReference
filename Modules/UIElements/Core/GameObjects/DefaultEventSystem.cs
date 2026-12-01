@@ -535,14 +535,14 @@ namespace UnityEngine.UIElements
                 LogToGameScreen("Warning! " + o);
         }
 
-        private Label m_LogLabel;
+        private TextElement m_LogLabel;
         private List<string> m_LogLines = new List<string>();
 
         private void LogToGameScreen(string s)
         {
             if (m_LogLabel == null)
             {
-                m_LogLabel = new Label {style = {position = Position.Absolute, bottom = 0, color = Color.white}};
+                m_LogLabel = new TextElement {style = {position = Position.Absolute, bottom = 0, color = Color.white}};
 #pragma warning disable CS0618 // Type or member is obsolete
                 Object.FindFirstObjectByType<UIDocument>().rootVisualElement.Add(m_LogLabel);
 #pragma warning restore CS0618

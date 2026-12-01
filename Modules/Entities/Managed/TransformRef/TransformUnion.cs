@@ -14,6 +14,7 @@ using UnityEngine.Scripting;
 
 
 using Assert = UnityEngine.Assertions.AssertCore;
+using Debug = Unity.Scripting.LowLevel.Debug;
 
 namespace Unity.Entities
 {
@@ -97,6 +98,21 @@ namespace Unity.Entities
             };
         }
 
+        // Used to call the native binding in cases where it's faster, unless we're already in Burst-compiled code.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool IsManagedCaller()
+        {
+            bool managed = false;
+            MarkManagedCaller(ref managed);
+            return managed;
+        }
+
+        [BurstDiscard]
+        static void MarkManagedCaller(ref bool managed)
+        {
+            managed = true;
+        }
+
         public float3 Position
         {
             get
@@ -114,8 +130,8 @@ namespace Unity.Entities
             {
                 if (_HasHierarchy != 0)
                 {
-                    TransformInternal.SetLocalTNoCompare(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, value);
-                    _IsDirty = 1;
+                    if (TransformInternal.SetLocalT(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, value))
+                        _IsDirty = 1;
                 }
                 else
                 {
@@ -141,8 +157,8 @@ namespace Unity.Entities
                 if (_HasHierarchy != 0)
                 {
                     // Stored verbatim, not normalized, matching the loose-transform path below.
-                    TransformInternal.SetLocalRNoCompare(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, value);
-                    _IsDirty = 1;
+                    if (TransformInternal.SetLocalRNoNormalize(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, value))
+                        _IsDirty = 1;
                 }
                 else
                 {
@@ -168,8 +184,8 @@ namespace Unity.Entities
             {
                 if (_HasHierarchy != 0)
                 {
-                    TransformInternal.SetLocalSNoCompare(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, value);
-                    _IsDirty = 1;
+                    if (TransformInternal.SetLocalS(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, value))
+                        _IsDirty = 1;
                 }
                 else
                 {
@@ -195,6 +211,8 @@ namespace Unity.Entities
         {
             if (_HasHierarchy != 0)
             {
+                if (IsManagedCaller())
+                    return GetTransformAccess().localToWorldMatrix;
                 return TransformInternal.CalculateGlobalMatrix(_UnsafeTransformHierarchyPointer, _IndexInHierarchy);
             }
             else
@@ -207,6 +225,8 @@ namespace Unity.Entities
         {
             if (_HasHierarchy != 0)
             {
+                if (IsManagedCaller())
+                    return GetTransformAccess().worldToLocalMatrix;
                 return TransformInternal.CalculateGlobalMatrixInverse(_UnsafeTransformHierarchyPointer, _IndexInHierarchy);
             }
             else
@@ -256,8 +276,8 @@ namespace Unity.Entities
         {
             if (_HasHierarchy != 0)
             {
-                TransformInternal.SetLocalTRSNoCompare(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, position, rotation, scale);
-                _IsDirty = 1;
+                if (TransformInternal.SetLocalTRSNoNormalize(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, position, rotation, scale))
+                    _IsDirty = 1;
             }
             else
             {
@@ -310,8 +330,8 @@ namespace Unity.Entities
         {
             if (_HasHierarchy != 0)
             {
-                TransformInternal.SetLocalTRNoCompare(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, position, rotation);
-                _IsDirty = 1;
+                if (TransformInternal.SetLocalTRNoNormalize(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, position, rotation))
+                    _IsDirty = 1;
             }
             else
             {
@@ -338,6 +358,11 @@ namespace Unity.Entities
         {
             if (_HasHierarchy != 0)
             {
+                if (IsManagedCaller())
+                {
+                    GetTransformAccess().GetWorldPositionAndRotation(out position, out rotation);
+                    return;
+                }
                 TransformInternal.CalculateGlobalPositionAndRotation(_UnsafeTransformHierarchyPointer, _IndexInHierarchy,
                     out position, out rotation);
             }
@@ -363,8 +388,8 @@ namespace Unity.Entities
         {
             if (_HasHierarchy != 0)
             {
-                TransformInternal.SetGlobalTRNoCompare(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, position, rotation);
-                _IsDirty = 1;
+                if (TransformInternal.SetGlobalTRNoNormalize(_UnsafeTransformHierarchyPointer, _IndexInHierarchy, position, rotation))
+                    _IsDirty = 1;
             }
             else
             {
@@ -374,9 +399,21 @@ namespace Unity.Entities
         }
 
 
-        public void SetParent(EntityComponentStore* componentStore, TransformUnion* parent,
+        bool IsGameObjectNode =>
+            _HasHierarchy != 0 && _UnsafeTransformHierarchyPointer->mainThreadOnlyTransformPointers[_IndexInHierarchy] != IntPtr.Zero;
+
+        bool HasMixedAccessWith(TransformUnion* parent) => IsGameObjectNode != parent->IsGameObjectNode;
+
+        // Returns false if the parenting was refused and nothing changed
+        public bool SetParent(EntityComponentStore* componentStore, TransformUnion* parent,
             Entity parentEntity, Entity childEntity, bool preserveWorldTransform = true)
         {
+            if (parent != null && HasMixedAccessWith(parent))
+            {
+                Debug.LogError("Cannot mix GameObject Transforms and pure Entity nodes in one transform hierarchy");
+                return false;
+            }
+
             HierarchyTransformAccess parentAccess = default;
             if (parent != null)
             {
@@ -400,7 +437,7 @@ namespace Unity.Entities
             {
                 if (parent == null)
                 {
-                    return;
+                    return true;
                 }
                 float3 position = _Translation;
                 quaternion rotation = _Rotation;
@@ -455,6 +492,8 @@ namespace Unity.Entities
                 _IndexInHierarchy = newAccess.Index;
                 _IsDirty = 1;
             }
+
+            return true;
         }
 
         static void Internal_UpdateTransformUnions(IntPtr entityComponentStorePtr,

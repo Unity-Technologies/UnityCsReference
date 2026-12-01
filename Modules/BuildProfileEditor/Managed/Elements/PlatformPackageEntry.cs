@@ -88,6 +88,16 @@ namespace UnityEditor.Build.Profile
         public bool entitled { get; private set; }
 
         /// <summary>
+        /// True when the catalog marks this package as needing an NDA entitlement.
+        /// </summary>
+        public bool isNDA { get; private set; }
+
+        /// <summary>
+        /// Shown but not selectable, and never installed. An installed package is never blocked.
+        /// </summary>
+        public bool blocked { get; private set; }
+
+        /// <summary>
         /// Set when <see cref="qualifiedName"/> is installed.
         /// </summary>
         public bool isInstalled { get; set; }
@@ -125,10 +135,17 @@ namespace UnityEditor.Build.Profile
             deprecated = false;
             deprecationTooltip = string.Empty;
             entitled = false;
+            isNDA = false;
             isInstalled = false;
             licenseUrl = k_UnityTermsOfServiceUrl;
             licenseName = TrText.unityTermsOfServiceName;
         }
+
+        /// <summary>
+        /// An NDA package is blocked unless it is installed or the user's account has access to it.
+        /// </summary>
+        internal static bool IsBlocked(PlatformPackageInfo package, bool isInstalled) =>
+            package.isNDA && !isInstalled && !BuildProfileContext.packageServiceInfoProvider.HasPackageAccess(package.qualifiedName);
 
         /// <param name="name"><see cref="qualifiedName"/></param>
         /// <param name="selected">Set when package is toggled on for installation.</param>
@@ -152,6 +169,9 @@ namespace UnityEditor.Build.Profile
                 serviceInfoProvider.GetLicenseUrl(qualifiedName),
                 serviceInfoProvider.GetLicenseName(qualifiedName),
                 serviceInfoProvider.IsAssetStorePackage(qualifiedName));
+
+            isNDA = platformPackageInfo.isNDA;
+            blocked = IsBlocked(platformPackageInfo, isInstalled);
 
             shouldInstalled = requiredByPlatform || selected;
             m_RequiredByPlatform = requiredByPlatform;

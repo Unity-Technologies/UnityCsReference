@@ -107,7 +107,8 @@ namespace Unity.ProjectAuditor.Editor.UI
         internal Page m_CurrentPage;
         Func<ReportItem, bool> m_CurrentPageIssueFilter;
 
-        Vector2 m_PreviousWindowSize;
+        Vector2 m_ContentScrollPos;
+        Rect m_ContentViewport;
 
         internal static Page[] GetDefaultPages()
         {
@@ -396,18 +397,9 @@ namespace Unity.ProjectAuditor.Editor.UI
             }
 
             // Throw away old version, if restored from serialized window state (these code paths skip the version checking we get during Report.Load)
-            // e.g. after a domain reload, or from a previous editor session via the window layout.
+            // e.g. after a code reload, or from a previous editor session via the window layout.
             if (m_Report != null && m_Report.ReportVersion != Report.k_CurrentVersion)
                 m_Report = null;
-
-            if (m_Report != null && !m_Report.IsValid())
-            {
-                IssueCategory[] categories = (IssueCategory[])Enum.GetValues(typeof(IssueCategory));
-                #pragma warning disable UAC2001 // Avoid Linq
-                var requestedModules = categories.SelectMany(m_ProjectAuditor.GetModules).Distinct().ToArray();
-#pragma warning restore UAC2001
-                m_Report.PostSerializeLayoutUpdate(requestedModules);
-            }
 
             var currentState = m_AnalysisState;
             m_AnalysisState = AnalysisState.Initializing;
@@ -809,14 +801,12 @@ namespace Unity.ProjectAuditor.Editor.UI
                         {
                             using (new EditorGUILayout.VerticalScope())
                             {
-                                DrawPanels();
+                                DrawReport();
 
                                 // Summary pages (Optimization, Upgrade) have no table, so skip the
                                 // selection/status bar.
                                 if (!(m_ViewManager.GetActiveView() is SummaryView))
-                                {
                                     DrawStatusBar();
-                                }
                             }
                         }
                         else
@@ -839,78 +829,86 @@ namespace Unity.ProjectAuditor.Editor.UI
         {
             var selectedPage = FindPage(m_SelectedNonAnalyzedPageId);
 
-            using (new EditorGUILayout.VerticalScope(GUI.skin.box, GUILayout.ExpandHeight(true)))
+            using (new EditorGUILayout.VerticalScope(SharedStyles.ContentPane, GUILayout.ExpandHeight(true)))
             {
                 var tabName = selectedPage.name;
+                var info = string.Format(analysisPending ? Contents.PendingAnalyzeInfoText : Contents.AnalyzeInfoText, tabName);
+
+                GUILayout.FlexibleSpace();
+
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.FlexibleSpace();
 
                 if (analysisPending)
                 {
-                    EditorGUILayout.BeginHorizontal();
-                    GUILayout.FlexibleSpace();
-
-                    var boxWidth = Mathf.Min(650.0f, EditorGUIUtility.currentViewWidth - LayoutSize.kTreeViewWidth - 20.0f);
-                    var info = string.Format(Contents.PendingAnalyzeInfoText, tabName);
-                    Utility.DrawHelpBoxWithButton(info, Contents.OpenBackgroundTasks, MessageType.Info, () => Progress.ShowDetails(false), GUILayout.Width(boxWidth));
-
-                    GUILayout.FlexibleSpace();
-                    EditorGUILayout.EndHorizontal();
+                    Utility.DrawHelpBoxWithButton(info, Contents.OpenBackgroundTasks, MessageType.Info, () => Progress.ShowDetails(false));
                 }
                 else
                 {
-                    EditorGUILayout.BeginHorizontal();
+                    const int k_ContentWidth = 350;
+                    const int k_MaxHelpBoxWidth = 650;
+                    const int k_SpacingHeight = 12;
 
-                    var info = string.Format(Contents.AnalyzeInfoText, tabName);
+                    var infoContent = new GUIContent(info, EditorGUIUtility.IconContent("console.infoicon").image);
+                    var availableWidth = EditorGUIUtility.currentViewWidth - LayoutSize.kTreeViewWidth - 2 * SharedStyles.PanePadding;
+                    var helpBoxWidth = Mathf.Min(EditorStyles.helpBox.CalcSize(infoContent).x, k_MaxHelpBoxWidth);
+                    var boxWidth = Mathf.Min(helpBoxWidth + SharedStyles.PanePadding, availableWidth);
 
-                    GUILayout.FlexibleSpace();
+                    var summaryBox = Utility.BeginSummaryBox(GUILayout.Width(boxWidth));
+
                     EditorGUILayout.HelpBox(info, MessageType.Info);
-                    GUILayout.FlexibleSpace();
 
-                    EditorGUILayout.EndHorizontal();
-
-                    GUILayout.Space(10);
-
-                    EditorGUILayout.BeginHorizontal();
-
-                    GUILayout.FlexibleSpace();
-                    GUI.enabled = !m_ViewManager.HasPendingCategories();
-
-                    if (GUILayout.Button(string.Format(Contents.AnalyzeButtonText, tabName), GUILayout.Width(200)))
+                    if (!analysisPending)
                     {
-                        bool validPreferences = true;
                         if (selectedPage.id == PageId.Code)
-                            validPreferences = ValidateCodeAnalysisWithPopup();
-
-                        if (validPreferences)
                         {
-                            AuditCategories(selectedPage.AllCategories);
-                            OnSelectedNonAnalyzedPage(selectedPage);
+                            EditorGUILayout.BeginHorizontal();
+
+                            GUILayout.FlexibleSpace();
+                            using (new EditorGUILayout.VerticalScope(GUILayout.MaxWidth(k_ContentWidth)))
+                            {
+                                GUILayout.Space(k_SpacingHeight);
+                                UserPreferences.CodeAnalysisGUI();
+                                UserPreferences.OwnersGUI(ProjectAreaFlags.Code);
+                                GUILayout.Space(k_SpacingHeight);
+                            }
+                            GUILayout.FlexibleSpace();
+
+                            EditorGUILayout.EndHorizontal();
                         }
-                    }
-
-                    GUI.enabled = true;
-                    GUILayout.FlexibleSpace();
-
-                    EditorGUILayout.EndHorizontal();
-
-                    if (selectedPage.id == PageId.Code)
-                    {
-                        const int k_SpacingHeight = 12;
 
                         EditorGUILayout.BeginHorizontal();
 
                         GUILayout.FlexibleSpace();
-                        using (new EditorGUILayout.VerticalScope(GUILayout.MaxWidth(350)))
+                        GUI.enabled = !m_ViewManager.HasPendingCategories();
+
+                        if (GUILayout.Button(string.Format(Contents.AnalyzeButtonText, tabName), GUILayout.Width(200)))
                         {
-                            GUILayout.Space(k_SpacingHeight);
-                            UserPreferences.CodeAnalysisGUI();
-                            UserPreferences.OwnersGUI(ProjectAreaFlags.Code);
-                            GUILayout.Space(k_SpacingHeight);
+                            bool validPreferences = true;
+                            if (selectedPage.id == PageId.Code)
+                                validPreferences = ValidateCodeAnalysisWithPopup();
+
+                            if (validPreferences)
+                            {
+                                AuditCategories(selectedPage.AllCategories);
+                                OnSelectedNonAnalyzedPage(selectedPage);
+                            }
                         }
+
+                        GUI.enabled = true;
                         GUILayout.FlexibleSpace();
 
                         EditorGUILayout.EndHorizontal();
                     }
+
+                    Utility.EndSummaryBox(summaryBox);
                 }
+
+                GUILayout.FlexibleSpace();
+                EditorGUILayout.EndHorizontal();
+
+                GUILayout.FlexibleSpace();
+                GUILayout.FlexibleSpace();
             }
         }
 
@@ -944,7 +942,7 @@ namespace Unity.ProjectAuditor.Editor.UI
                 return;
             }
 
-            // After a domain reload m_CurrentPage is lost (not serialized) but the selected tree node
+            // After a code reload m_CurrentPage is lost (not serialized) but the selected tree node
             // id survives in m_ViewSelectionTreeState. Restore the exact page that was selected and
             // re-show it, so the active view's per-page issue filter is reapplied.
             var restored = ResolveSelectedPage();
@@ -997,8 +995,13 @@ namespace Unity.ProjectAuditor.Editor.UI
                         ProcessNavigationRequest();
                     }
 
-                    var rect = EditorGUILayout.GetControlRect(GUILayout.Width(LayoutSize.kTreeViewWidth), GUILayout.Height(availableHeight));
+                    var rect = GUILayoutUtility.GetRect(
+                        0, 0, GUIStyle.none, GUILayout.Width(LayoutSize.kTreeViewWidth), GUILayout.Height(availableHeight));
+                    if (Event.current.type == EventType.Repaint)
+                        EditorGUI.DrawRect(rect, SharedStyles.SidebarBackgroundColor);
+
                     m_ViewSelectionTreeView.OnGUI(rect);
+                    Utility.DrawVerticalDivider(rect, true);
                 }
             }
         }
@@ -1525,7 +1528,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         public void ClearShaderVariants()
         {
-            m_Report.ClearIssues(IssueCategory.ShaderVariant);
+            m_Report.RemoveCategory(IssueCategory.ShaderVariant);
 
             m_ViewManager.ClearView(IssueCategory.ShaderVariant);
 
@@ -1766,36 +1769,32 @@ namespace Unity.ProjectAuditor.Editor.UI
                 return;
             }
 
-            using (new EditorGUILayout.VerticalScope(GUI.skin.box, GUILayout.ExpandWidth(true)))
+            GUILayout.Space(SharedStyles.SectionSpacing);
+
+            using (new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true)))
             {
-                m_ViewStates.filters = Utility.BoldFoldout(m_ViewStates.filters, Contents.FiltersFoldout);
-                if (m_ViewStates.filters)
+                DrawAssemblyFilter();
+                DrawAreaFilter();
+
+                activeView.DrawSearch();
+
+                activeView.DrawFilters();
+
+                // The selected page may contribute its own filter controls (e.g. the Upgrade
+                // pages' target-version selector). Changing them re-filters the active view.
+                if (m_CurrentPage?.drawFilters != null)
                 {
-                    EditorGUI.indentLevel++;
-
-                    DrawAssemblyFilter();
-                    DrawAreaFilter();
-
-                    activeView.DrawSearch();
-
-                    activeView.DrawFilters();
-
-                    // The selected page may contribute its own filter controls (e.g. the Upgrade
-                    // pages' target-version selector). Changing them re-filters the active view.
-                    if (m_CurrentPage?.drawFilters != null)
+                    EditorGUI.BeginChangeCheck();
+                    m_CurrentPage.drawFilters(m_ViewStates);
+                    if (EditorGUI.EndChangeCheck())
                     {
-                        EditorGUI.BeginChangeCheck();
-                        m_CurrentPage.drawFilters(m_ViewStates);
-                        if (EditorGUI.EndChangeCheck())
-                        {
-                            activeView.MarkDirty();
-                            activeView.ClearSelection();
-                        }
+                        activeView.MarkDirty();
+                        activeView.ClearSelection();
                     }
-
-                    EditorGUI.indentLevel--;
                 }
             }
+
+            GUILayout.Space(SharedStyles.SectionSpacing);
         }
 
         internal static bool ValidateCodeAnalysisWithPopup()
@@ -1824,51 +1823,18 @@ namespace Unity.ProjectAuditor.Editor.UI
             return validPreferences;
         }
 
-        void DrawPanels()
-        {
-            if (activeView.ShowVerticalScrollView)
-            {
-                float widthDifference = 0f;
-                if (Event.current.type == EventType.Repaint)
-                {
-                    // If window size changes and user still holds the mouse button we won't generally get another
-                    // following repaint event. "LastVerticalScrollViewSize" is one repaint behind, so here we correct
-                    // that width to correctly clip GL rendering within the scroll view area.
-
-                    if (m_PreviousWindowSize != position.size)
-                        widthDifference = position.size.x - m_PreviousWindowSize.x;
-                    m_PreviousWindowSize = position.size;
-                }
-
-                activeView.VerticalScrollViewPos = EditorGUILayout.BeginScrollView(activeView.VerticalScrollViewPos,
-                    false, false, GUIStyle.none,
-                    GUI.skin.verticalScrollbar, GUI.skin.scrollView);
-
-                Rect clipRect = new Rect(activeView.VerticalScrollViewPos.x, activeView.VerticalScrollViewPos.y,
-                    activeView.LastVerticalScrollViewSize.x - GUI.skin.verticalScrollbar.fixedWidth + widthDifference - 1f,
-                    activeView.LastVerticalScrollViewSize.y);
-                Draw2D.SetClipRect(clipRect);
-            }
-
-            DrawReport();
-
-            if (activeView.ShowVerticalScrollView)
-            {
-                EditorGUILayout.EndScrollView();
-                m_Draw2D?.ClearClipRect();
-
-                if (Event.current.type == EventType.Repaint)
-                {
-                    var rectSize = GUILayoutUtility.GetLastRect().size;
-                    activeView.LastVerticalScrollViewSize = new Vector2(rectSize.x, rectSize.y);
-                }
-            }
-        }
-
         void DrawStatusBar()
         {
-            using (new EditorGUILayout.HorizontalScope(GUILayout.Height(20)))
+            using (var statusBar = new EditorGUILayout.HorizontalScope(GUILayout.Height(20)))
             {
+                if (Event.current.type == EventType.Repaint)
+                {
+                    var rect = statusBar.rect;
+                    EditorGUI.DrawRect(new Rect(rect.x, rect.y - 2, rect.width, SharedStyles.DividerSize), SharedStyles.DividerColor);
+                }
+
+                GUILayout.Space(SharedStyles.StatusBarPadding);
+
                 var selectedIssues = activeView.GetSelectionCount();
                 int selectionSize = Math.Min(selectedIssues, activeView.NumFilteredIssues);
                 var info = selectionSize + " / " + activeView.NumFilteredIssues + " Item(s) selected";
@@ -1876,6 +1842,8 @@ namespace Unity.ProjectAuditor.Editor.UI
 
                 GUILayout.FlexibleSpace();
                 EditorGUILayout.LabelField("Rules Version: " + ProjectAuditorRulesPackage.Version, EditorStyles.label, GUILayout.Width(120));
+
+                GUILayout.Space(SharedStyles.StatusBarPadding);
             }
         }
 
@@ -1886,13 +1854,37 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         void DrawReport()
         {
-            GUILayout.Space(2);
-
             var isValid = activeView.IsValid();
+            var isSummary = activeView is SummaryView;
 
             using (new GUILayout.HorizontalScope())
             {
-                using (new GUILayout.VerticalScope())
+                // Views scroll horizontally when the window is narrower than their content, so the
+                // details panel stays on screen.
+                var verticalScrollStyle = isSummary ? GUI.skin.verticalScrollbar : GUIStyle.none; // Summary pages offer vertical scrolling, but analysis pages scroll the issue table instead
+                m_ContentScrollPos = EditorGUILayout.BeginScrollView(
+                    m_ContentScrollPos, false, false, GUI.skin.horizontalScrollbar, verticalScrollStyle, GUIStyle.none);
+
+                var isRepaint = Event.current.type == EventType.Repaint;
+                var hasOuterClip = m_Draw2D != null && m_Draw2D.ClipRectEnabled;
+                var outerClip = hasOuterClip ? m_Draw2D.GetClipRect() : default;
+                if (isRepaint && m_ContentViewport.width > 0f)
+                {
+                    // Coordinates inside this scroll view are offset from the enclosing scroll view's,
+                    // so the enclosing clip rect has to be translated before the two are intersected.
+                    var clip = new Rect(m_ContentScrollPos, m_ContentViewport.size);
+                    if (hasOuterClip)
+                    {
+                        var translatedOuterClip = outerClip;
+                        translatedOuterClip.position += m_ContentScrollPos - m_ContentViewport.position;
+                        clip = Draw2D.Intersect(clip, translatedOuterClip);
+                    }
+
+                    Draw2D.SetClipRect(clip);
+                }
+
+                var contentSize = Vector2.zero;
+                using (new GUILayout.VerticalScope(SharedStyles.ContentPane, GUILayout.ExpandHeight(true)))
                 {
                     DrawReportHeader();
 
@@ -1912,6 +1904,31 @@ namespace Unity.ProjectAuditor.Editor.UI
                     }
                 }
 
+                if (isRepaint)
+                    contentSize = GUILayoutUtility.GetLastRect().size;
+
+                EditorGUILayout.EndScrollView();
+
+                if (isRepaint)
+                {
+                    m_ContentViewport = GUILayoutUtility.GetLastRect();
+
+                    // Draw2D bypasses the GUI clip, so exclude any visible scrollbars from its clip rect
+                    var viewSize = m_ContentViewport.size;
+                    if (isSummary && contentSize.y > viewSize.y)
+                        viewSize.x -= GUI.skin.verticalScrollbar.fixedWidth;
+                    if (contentSize.x > viewSize.x)
+                        viewSize.y -= GUI.skin.horizontalScrollbar.fixedHeight;
+                    m_ContentViewport.size = viewSize;
+
+                    if (hasOuterClip)
+                        Draw2D.SetClipRect(outerClip);
+                    else
+                    {
+                        Draw2D.ClearClipRect();
+                    }
+                }
+
                 if (isValid)
                     activeView.DrawDetailsPanel();
             }
@@ -1919,12 +1936,10 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         void DrawReportHeader()
         {
-            using (new GUILayout.VerticalScope(GUI.skin.box))
+            using (new GUILayout.VerticalScope())
             {
                 using (new GUILayout.HorizontalScope())
                 {
-                    GUILayout.Space(4);
-
                     GUILayout.Label(activeView.Desc.DisplayName, SharedStyles.MediumTitleLabel);
 
                     if (ShouldDrawReportName(activeView, m_Report))
@@ -2394,7 +2409,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             public static readonly GUILayoutOption FilterOptionsContentsWidth = GUILayout.Width(kFilterContentsWidth);
             public static readonly GUILayoutOption FilterOptionsContentsHalfWidth = GUILayout.Width(kFilterContentsWidth / 2);
             public const int FilterOptionsEnumWidth = 50;
-            public const float kTreeViewWidth = 190.0f;
+            public const float kTreeViewWidth = 204.0f;
         }
 
         static class Contents
@@ -2415,7 +2430,6 @@ namespace Unity.ProjectAuditor.Editor.UI
             public static readonly GUIContent AssemblyFilterSelect = L10n.TextContent("Select", "Select assemblies to examine", null, null);
             public static readonly GUIContent AreaFilter = L10n.TextContent("Areas:", "Select performance areas to display", null, null);
             public static readonly GUIContent AreaFilterSelect = L10n.TextContent("Select", "Select performance areas to display", null, null);
-            public static readonly GUIContent FiltersFoldout = L10n.TextContent("Filters", "Filtering Criteria", null, null);
 
             public static readonly GUIContent Clear = new GUIContent("Clear");
             public static readonly GUIContent Refresh = new GUIContent("Refresh");

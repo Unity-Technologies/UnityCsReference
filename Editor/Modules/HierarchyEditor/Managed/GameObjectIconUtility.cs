@@ -112,8 +112,18 @@ namespace Unity.Hierarchy.Editor
                 {
                     gameObject.GetComponents(s_ComponentBuffer);
 
-                    // Use topmost component, if none use transform
-                    var targetComponent = s_ComponentBuffer.Count > 1 ? s_ComponentBuffer[1] : s_ComponentBuffer[0];
+                    // Use topmost component shown in the Inspector, if none use transform
+                    var targetComponent = s_ComponentBuffer[0];
+                    for (var i = 1; i < s_ComponentBuffer.Count; ++i)
+                    {
+                        // Hidden components (e.g. MultiplayerRolesData) have no icon and would show as a blank file
+                        var component = s_ComponentBuffer[i];
+                        if (component != null && (component.hideFlags & HideFlags.HideInInspector) != 0)
+                            continue;
+
+                        targetComponent = component;
+                        break;
+                    }
                     s_ComponentBuffer.Clear();
 
                     // Missing Component

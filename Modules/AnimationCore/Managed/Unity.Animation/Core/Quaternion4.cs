@@ -135,14 +135,23 @@ namespace Unity.Animations
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Equals(quaternion4 q) { return x.Equals(q.x) && y.Equals(q.y) && z.Equals(q.z) && w.Equals(q.w); }
 
+        /// <summary>Determines whether this <see cref="quaternion4"/> equals another object.</summary>
+        /// <param name="o">The object to compare with this one.</param>
+        /// <returns>`true` if <paramref name="o"/> is a <see cref="quaternion4"/> whose 16 components are all equal to
+        /// those of this one. Otherwise, `false`, including when <paramref name="o"/> is another type or
+        /// `null`.</returns>
         [ExcludeFromBurstCompatTesting("Takes managed object")]
-        public override bool Equals(object o) { return Equals((quaternion4)o); }
+        public override bool Equals(object o) { return o is quaternion4 other && Equals(other); }
 
-        /// <summary>Returns a hash code for the quaternion4.</summary>
+        /// <summary>Computes a hash code for the quaternion4.</summary>
+        /// <remarks>The hash code depends on all 16 components, so changing any component changes the hash code.</remarks>
+        /// <returns>The result of <see cref="Quaternion4Extensions.Hash(quaternion4)"/>, cast to `int`.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override int GetHashCode() { return (int)this.Hash(); }
 
-        /// <summary>Returns a string representation of the quaternion4.</summary>
+        /// <summary>Converts the quaternion4 to a string.</summary>
+        /// <returns>A string that lists the x, y, z, and w components of lane 0, then those of lane 1, lane 2, and
+        /// lane 3.</returns>
         [ExcludeFromBurstCompatTesting("Returns managed string")]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override string ToString()
@@ -150,7 +159,7 @@ namespace Unity.Animations
             return string.Format("quaternion4({0}f, {1}f, {2}f, {3}f,  {4}f, {5}f, {6}f, {7}f,  {8}f, {9}f, {10}f, {11}f,  {12}f, {13}f, {14}f, {15}f)", x.x, y.x, z.x, w.x, x.y, y.y, z.y, w.y, x.z, y.z, z.z, w.z, x.w, y.w, z.w, w.w);
         }
 
-        /// <summary>Returns a string representation of the quaternion4, using a format for each component.</summary>
+        /// <summary>Converts the quaternion4 to a string, using a format for each component.</summary>
         /// <param name="format">The numeric format string to apply to each component.</param>
         /// <param name="formatProvider">The object that provides culture-specific formatting information.</param>
         /// <returns>A string that lists the x, y, z, and w components of lane 0, then those of lane 1, lane 2, and
@@ -168,10 +177,16 @@ namespace Unity.Animations
     public static class Quaternion4Extensions
     {
         /// <summary>Returns a float4x4 whose columns are the x, y, z and w planes of the quaternion4.</summary>
+        /// <param name="q">The <see cref="quaternion4"/> to convert.</param>
+        /// <returns>A `float4x4` whose columns are `q.x`, `q.y`, `q.z`, and `q.w`.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float4x4 ToFloat4x4(this quaternion4 q) { return new float4x4(q.x, q.y, q.z, q.w); }
 
-        /// <summary>Returns b for the lanes where c is true, a otherwise.</summary>
+        /// <summary>Selects, for each lane, <paramref name="b"/> where <paramref name="c"/> is `true` and <paramref name="a"/> otherwise.</summary>
+        /// <param name="a">The <see cref="quaternion4"/> to take the lanes from where <paramref name="c"/> is `false`.</param>
+        /// <param name="b">The <see cref="quaternion4"/> to take the lanes from where <paramref name="c"/> is `true`.</param>
+        /// <param name="c">The per-lane selector, one value in each lane.</param>
+        /// <returns>A <see cref="quaternion4"/> that combines the lanes of <paramref name="a"/> and <paramref name="b"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion4 Select(this quaternion4 a, quaternion4 b, bool4 c)
         {
@@ -191,16 +206,24 @@ namespace Unity.Animations
         }
 
         /// <summary>Returns the dot product of two quaternion4 values.</summary>
+        /// <param name="q1">The first <see cref="quaternion4"/>.</param>
+        /// <param name="q2">The second <see cref="quaternion4"/>.</param>
+        /// <returns>A `float4` that holds the dot product of each pair of quaternions, one in each lane.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float4 Dot(this quaternion4 q1, quaternion4 q2) =>
             q1.x * q2.x + q1.y * q2.y + q1.z * q2.z + q1.w * q2.w;
 
         /// <summary>Returns the normalized quaternion4.</summary>
+        /// <remarks>A lane with a length of 0 produces non-finite values. To avoid that, use <see cref="NormalizeSafe(quaternion4)"/>.</remarks>
+        /// <param name="q">The <see cref="quaternion4"/> to normalize.</param>
+        /// <returns>A <see cref="quaternion4"/> in which each quaternion has a length of 1.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion4 Normalize(this quaternion4 q) =>
             q * math.rsqrt(q.Dot(q));
 
         /// <summary>Returns the normalized quaternion4, or the identity for the lanes whose squared length isn't greater than <see cref="math.FLT_MIN_NORMAL"/>.</summary>
+        /// <param name="q">The <see cref="quaternion4"/> to normalize.</param>
+        /// <returns>A <see cref="quaternion4"/> in which each quaternion has a length of 1, or is the identity.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion4 NormalizeSafe(this quaternion4 q)
         {
@@ -208,7 +231,11 @@ namespace Unity.Animations
             return quaternion4.identity.Select(q * math.rsqrt(lensq), lensq > math.FLT_MIN_NORMAL);
         }
 
-        /// <summary>Returns the normalized linear interpolation from q1 to q2 along the shortest path.</summary>
+        /// <summary>Computes the normalized linear interpolation from <paramref name="q1"/> to <paramref name="q2"/> along the shortest path.</summary>
+        /// <param name="q1">The <see cref="quaternion4"/> to interpolate from.</param>
+        /// <param name="q2">The <see cref="quaternion4"/> to interpolate to.</param>
+        /// <param name="blend">The interpolation factor of each lane. The method doesn't clamp it.</param>
+        /// <returns>The interpolated <see cref="quaternion4"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion4 Nlerp(this quaternion4 q1, quaternion4 q2, float4 blend)
         {
@@ -222,11 +249,21 @@ namespace Unity.Animations
         }
 
         /// <summary>Returns q1 + q2 with q2 flipped into the hemisphere of q1. The result isn't normalized, so it can be used to accumulate weighted rotations.</summary>
+        /// <param name="q1">The <see cref="quaternion4"/> to add to.</param>
+        /// <param name="q2">The <see cref="quaternion4"/> to flip and add.</param>
+        /// <returns>The sum of <paramref name="q1"/> and the flipped <paramref name="q2"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion4 Add(this quaternion4 q1, quaternion4 q2) =>
             q1 + ChangeSign(q2, q1.Dot(q2));
 
-        /// <summary>Returns the rotation scaled by weight and normalized, for additive blending.</summary>
+        /// <summary>Weights each rotation of the quaternion4 toward the identity rotation, for additive blending.</summary>
+        /// <remarks>
+        /// The method scales the x, y, and z components by the weight, then normalizes the result. It doesn't scale the
+        /// w component. A weight of 0 gives the identity rotation.
+        /// </remarks>
+        /// <param name="q">The <see cref="quaternion4"/> to weight.</param>
+        /// <param name="weight">The weight of each lane, one value in each lane.</param>
+        /// <returns>The weighted and normalized <see cref="quaternion4"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion4 QuatWeight(this quaternion4 q, float4 weight)
         {
@@ -234,7 +271,10 @@ namespace Unity.Animations
             return q.NormalizeSafe();
         }
 
-        /// <summary>Returns the quaternion product of lhs and rhs.</summary>
+        /// <summary>Computes the quaternion product of <paramref name="lhs"/> and <paramref name="rhs"/>.</summary>
+        /// <param name="lhs">The left <see cref="quaternion4"/> of the product.</param>
+        /// <param name="rhs">The right <see cref="quaternion4"/> of the product.</param>
+        /// <returns>The quaternion product of each pair of quaternions, one in each lane.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion4 Mul(this quaternion4 lhs, quaternion4 rhs)
         {
@@ -248,13 +288,17 @@ namespace Unity.Animations
         }
 
         /// <summary>Returns the conjugate of the quaternion4.</summary>
+        /// <param name="q">The <see cref="quaternion4"/> to conjugate.</param>
+        /// <returns>A <see cref="quaternion4"/> with the x, y, and z components negated.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion4 Conjugate(this quaternion4 q)
         {
             return new quaternion4(q.x * -1f, q.y * -1f, q.z * -1f, q.w);
         }
 
-        /// <summary>Returns a hash code for the quaternion4.</summary>
+        /// <summary>Computes a single hash code that combines all four quaternions of the quaternion4.</summary>
+        /// <param name="q">The <see cref="quaternion4"/> to hash.</param>
+        /// <returns>A `uint` hash code for all four lanes.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static uint Hash(this quaternion4 q)
         {
@@ -265,7 +309,9 @@ namespace Unity.Animations
                 math.asuint(q.w) * math.uint4(0xF83BD927u, 0x6A243BCBu, 0x509B84C9u, 0x91D13847u)) + 0x52F7230Fu;
         }
 
-        /// <summary>Returns a per-lane hash code for the quaternion4.</summary>
+        /// <summary>Computes a separate hash code for each of the four quaternions of the quaternion4.</summary>
+        /// <param name="q">The <see cref="quaternion4"/> to hash.</param>
+        /// <returns>A `uint4` that holds one hash code in each lane.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static uint4 HashWide(this quaternion4 q)
         {

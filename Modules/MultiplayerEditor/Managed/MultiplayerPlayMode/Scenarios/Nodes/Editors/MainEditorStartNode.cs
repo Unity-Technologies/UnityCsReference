@@ -14,7 +14,7 @@ namespace Unity.Multiplayer.PlayMode.Editor;
 [CanRequestDomainReload]
 class MainEditorStartNode : ExecutionNode
 {
-    // Note that this timeout doesn't account for the time spent in domain reloads
+    // Note that this timeout doesn't account for the time spent in code reloads
     const float k_PlayModeStateChangeTimeoutSeconds = 5f;
 
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)

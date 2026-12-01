@@ -224,7 +224,7 @@ namespace UnityEngine.UIElements
             return $"{valueStr}{unitStr}";
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static Length ParseString(string str, Length defaultValue = default)
         {
             if (string.IsNullOrEmpty(str))

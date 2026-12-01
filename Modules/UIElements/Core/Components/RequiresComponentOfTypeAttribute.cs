@@ -15,9 +15,13 @@ namespace UnityEngine.UIElements
     /// <remarks>
     /// The required type must be a struct decorated with <see cref="VisualElementComponentAttribute"/>.
     /// Requirements must not form a cycle: a component cannot require itself, directly or through
-    /// other components. Both cases are compile-time errors. Removing a component that another
-    /// attached component still requires is allowed; the editor logs a warning, player builds do
-    /// no check.
+    /// other components. Both cases are compile-time errors.
+    ///
+    /// This attribute affects only how the component is added. Unity adds the required components when you
+    /// add the declaring component, but doesn't keep them attached afterward. You can remove a component that
+    /// another attached component still requires. In the Unity Editor, Unity logs a warning. In Player builds,
+    /// Unity doesn't check. Before a component reads a component it requires, make sure that component is
+    /// still attached, for example with <see cref="VisualElement.HasComponent{T}"/>.
     /// </remarks>
     [AttributeUsage(AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
     public sealed class RequiresComponentOfTypeAttribute : Attribute

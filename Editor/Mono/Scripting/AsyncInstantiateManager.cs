@@ -38,7 +38,7 @@ namespace UnityEditor
         {
             AsyncInstantiateOperation.s_GlobalCancellation.Cancel();
 
-            // Ensure new token when no domain reload happens
+            // Ensure new token when no code reload happens
             AsyncInstantiateOperation.s_GlobalCancellation = new CancellationTokenSource();
         }
     }

@@ -280,11 +280,13 @@ namespace UnityEngine.AI
     ///
     ///See also:
     ///
-    ///• &lt;a href="https://docs.unity3d.com/Packages/com.unity.ai.navigation@2.0/manual/CreateNavMesh.html"&gt;Create a NavMesh&lt;/a&gt; – for more information on how to setup and bake NavMesh
-    ///• &lt;a href="https://docs.unity3d.com/Packages/com.unity.ai.navigation@2.0/manual/AreasAndCosts.html"&gt;Areas and Costs&lt;/a&gt; – to learn how to use different Area types.
+    ///• <see href="https://docs.unity3d.com/Packages/com.unity.ai.navigation@2.0/manual/CreateNavMesh.html">Create a NavMesh</see> – for more information on how to setup and bake NavMesh.
+    ///• <see href="https://docs.unity3d.com/Packages/com.unity.ai.navigation@2.0/manual/AreasAndCosts.html">Areas and Costs</see> – to learn how to use different Area types.
     ///• <see cref="NavMeshAgent" /> – to learn how to control and move NavMesh Agents.
     ///• <see cref="NavMeshObstacle" /> – to learn how to control NavMesh Obstacles using scripting.
-    ///• &lt;a href="https://docs.unity3d.com/Packages/com.unity.ai.navigation@2.0/api/Unity.AI.Navigation.NavMeshLink.html"&gt;NavMeshLink&lt;/a&gt; – to learn how to control Off-Mesh Links using scripting.</remarks>
+    ///• <see href="https://docs.unity3d.com/Packages/com.unity.ai.navigation@2.0/api/Unity.AI.Navigation.NavMeshLink.html">NavMesh Link</see> – to learn how to control off-mesh links using scripting.
+    ///• <see cref="Unity.AI.Navigation.LowLevel.NavWorld" /> – to learn how to run NavMesh queries in parallel [[wiki:job-system|jobs]].
+    ///</remarks>
     [NativeHeader("Modules/AI/NavMeshManager.h")]
     [NativeHeader("Modules/AI/NavMesh/NavMesh.bindings.h")]
     [StaticAccessor("NavMeshBindings", StaticAccessorType.DoubleColon)]

@@ -275,8 +275,9 @@ namespace UnityEngine.UIElements.UIR
 
             if (NeedsColorID(ve))
             {
-                InitColorIDs(renderTreeManager, ve);
-                SetColorValues(renderTreeManager, ve);
+                var drawingRenderData = ve.nestedRenderData ?? renderData;
+                InitColorIDs(renderTreeManager, drawingRenderData);
+                SetColorValues(renderTreeManager, drawingRenderData);
             }
 
             if (!RenderData.AllocatesID(renderData.transformID))
@@ -1102,11 +1103,11 @@ namespace UnityEngine.UIElements.UIR
             bool shouldUpdateVisuals = false;
             if ((renderData.owner.renderHints & RenderHints.DynamicColor) == RenderHints.DynamicColor && !renderData.isIgnoringDynamicColorHint)
             {
-                if (InitColorIDs(renderTreeManager, renderData.owner))
+                if (InitColorIDs(renderTreeManager, renderData))
                     // New colors were allocated, we need to update the visuals
                     shouldUpdateVisuals = true;
 
-                SetColorValues(renderTreeManager, renderData.owner);
+                SetColorValues(renderTreeManager, renderData);
 
                 if (renderData.owner is TextElement te && !RenderEvents.UpdateTextCoreSettings(renderTreeManager, te))
                     shouldUpdateVisuals = true;
@@ -1396,57 +1397,47 @@ namespace UnityEngine.UIElements.UIR
             return false;
         }
 
-        static bool InitColorIDs(RenderTreeManager renderTreeManager, VisualElement ve)
+        static bool InitColorIDs(RenderTreeManager renderTreeManager, RenderData renderData)
         {
+            var ve = renderData.owner;
             ref readonly var style = ref ve.computedStyle;
             bool hasAllocated = false;
-            if (!ve.renderData.colorID.IsValid() && ve is TextElement)
+            if (!renderData.colorID.IsValid() && ve is TextElement)
             {
-                ve.renderData.colorID = renderTreeManager.shaderInfoAllocator.AllocColor();
+                renderData.colorID = renderTreeManager.shaderInfoAllocator.AllocColor();
                 hasAllocated = true;
             }
-            if (!ve.renderData.backgroundColorID.IsValid())
+            if (!renderData.backgroundColorID.IsValid())
             {
-                ve.renderData.backgroundColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
+                renderData.backgroundColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
                 hasAllocated = true;
             }
-            if (!ve.renderData.borderLeftColorID.IsValid() && style.borderLeftWidth > 0.0f) // Size change will trigger a re-tessellation
+            if (!renderData.borderLeftColorID.IsValid() && style.borderLeftWidth > 0.0f) // Size change will trigger a re-tessellation
             {
-                ve.renderData.borderLeftColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
+                renderData.borderLeftColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
                 hasAllocated = true;
             }
-            if (!ve.renderData.borderTopColorID.IsValid() && style.borderTopWidth > 0.0f) // Size change will trigger a re-tessellation
+            if (!renderData.borderTopColorID.IsValid() && style.borderTopWidth > 0.0f) // Size change will trigger a re-tessellation
             {
-                ve.renderData.borderTopColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
+                renderData.borderTopColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
                 hasAllocated = true;
             }
-            if (!ve.renderData.borderRightColorID.IsValid() && style.borderRightWidth > 0.0f) // Size change will trigger a re-tessellation
+            if (!renderData.borderRightColorID.IsValid() && style.borderRightWidth > 0.0f) // Size change will trigger a re-tessellation
             {
-                ve.renderData.borderRightColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
+                renderData.borderRightColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
                 hasAllocated = true;
             }
-            if (!ve.renderData.borderBottomColorID.IsValid() && style.borderBottomWidth > 0.0f) // Size change will trigger a re-tessellation
+            if (!renderData.borderBottomColorID.IsValid() && style.borderBottomWidth > 0.0f) // Size change will trigger a re-tessellation
             {
-                ve.renderData.borderBottomColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
+                renderData.borderBottomColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
                 hasAllocated = true;
             }
-            if (!ve.renderData.tintColorID.IsValid())
+            if (!renderData.tintColorID.IsValid())
             {
-                ve.renderData.tintColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
+                renderData.tintColorID = renderTreeManager.shaderInfoAllocator.AllocColor();
                 hasAllocated = true;
             }
             return hasAllocated;
-        }
-
-        static void ResetColorIDs(VisualElement ve)
-        {
-            ve.renderData.colorID = BMPAlloc.Invalid;
-            ve.renderData.backgroundColorID = BMPAlloc.Invalid;
-            ve.renderData.borderLeftColorID = BMPAlloc.Invalid;
-            ve.renderData.borderTopColorID = BMPAlloc.Invalid;
-            ve.renderData.borderRightColorID = BMPAlloc.Invalid;
-            ve.renderData.borderBottomColorID = BMPAlloc.Invalid;
-            ve.renderData.tintColorID = BMPAlloc.Invalid;
         }
 
         // Pre-build sync: on a backdrop-filter on/off transition, allocates or releases the TextureId/temp RT
@@ -1517,25 +1508,26 @@ namespace UnityEngine.UIElements.UIR
             }
         }
 
-        public static void SetColorValues(RenderTreeManager renderTreeManager, VisualElement ve)
+        public static void SetColorValues(RenderTreeManager renderTreeManager, RenderData renderData)
         {
+            var ve = renderData.owner;
             var style = ve.resolvedStyle;
             var playModeTintColor = (ve.panel.contextType == ContextType.Editor) ? ve.playModeTintColor : Color.white;
 
-            if (ve.renderData.colorID.IsValid())
-                renderTreeManager.shaderInfoAllocator.SetColorValue(ve.renderData.colorID, style.color * playModeTintColor);
-            if (ve.renderData.backgroundColorID.IsValid())
-                renderTreeManager.shaderInfoAllocator.SetColorValue(ve.renderData.backgroundColorID, style.backgroundColor * playModeTintColor);
-            if (ve.renderData.borderLeftColorID.IsValid())
-                renderTreeManager.shaderInfoAllocator.SetColorValue(ve.renderData.borderLeftColorID, style.borderLeftColor * playModeTintColor);
-            if (ve.renderData.borderTopColorID.IsValid())
-                renderTreeManager.shaderInfoAllocator.SetColorValue(ve.renderData.borderTopColorID, style.borderTopColor * playModeTintColor);
-            if (ve.renderData.borderRightColorID.IsValid())
-                renderTreeManager.shaderInfoAllocator.SetColorValue(ve.renderData.borderRightColorID, style.borderRightColor * playModeTintColor);
-            if (ve.renderData.borderBottomColorID.IsValid())
-                renderTreeManager.shaderInfoAllocator.SetColorValue(ve.renderData.borderBottomColorID, style.borderBottomColor * playModeTintColor);
-            if (ve.renderData.tintColorID.IsValid())
-                renderTreeManager.shaderInfoAllocator.SetColorValue(ve.renderData.tintColorID, style.unityBackgroundImageTintColor * playModeTintColor);
+            if (renderData.colorID.IsValid())
+                renderTreeManager.shaderInfoAllocator.SetColorValue(renderData.colorID, style.color * playModeTintColor);
+            if (renderData.backgroundColorID.IsValid())
+                renderTreeManager.shaderInfoAllocator.SetColorValue(renderData.backgroundColorID, style.backgroundColor * playModeTintColor);
+            if (renderData.borderLeftColorID.IsValid())
+                renderTreeManager.shaderInfoAllocator.SetColorValue(renderData.borderLeftColorID, style.borderLeftColor * playModeTintColor);
+            if (renderData.borderTopColorID.IsValid())
+                renderTreeManager.shaderInfoAllocator.SetColorValue(renderData.borderTopColorID, style.borderTopColor * playModeTintColor);
+            if (renderData.borderRightColorID.IsValid())
+                renderTreeManager.shaderInfoAllocator.SetColorValue(renderData.borderRightColorID, style.borderRightColor * playModeTintColor);
+            if (renderData.borderBottomColorID.IsValid())
+                renderTreeManager.shaderInfoAllocator.SetColorValue(renderData.borderBottomColorID, style.borderBottomColor * playModeTintColor);
+            if (renderData.tintColorID.IsValid())
+                renderTreeManager.shaderInfoAllocator.SetColorValue(renderData.tintColorID, style.unityBackgroundImageTintColor * playModeTintColor);
         }
     }
 }

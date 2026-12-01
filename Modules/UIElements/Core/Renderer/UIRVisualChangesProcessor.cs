@@ -115,7 +115,7 @@ namespace UnityEngine.UIElements.UIR
                     RenderEvents.UpdateTextCoreSettings(m_RenderTreeManager, te);
 
                 if ((renderData.owner.renderHints & RenderHints.DynamicColor) == RenderHints.DynamicColor)
-                    RenderEvents.SetColorValues(m_RenderTreeManager, renderData.owner);
+                    RenderEvents.SetColorValues(m_RenderTreeManager, renderData);
 
                 RenderEvents.SyncBackdropFilterState(m_RenderTreeManager, renderData);
                 RenderEvents.SyncFilterState(m_RenderTreeManager, renderData);

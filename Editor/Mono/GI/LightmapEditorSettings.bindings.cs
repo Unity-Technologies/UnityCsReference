@@ -282,10 +282,6 @@ namespace UnityEditor
             {
                 case LightingSettings.DenoiserType.None:
                     return DenoiserType.None;
-
-                case LightingSettings.DenoiserType.Optix:
-                    return DenoiserType.Optix;
-
                 case LightingSettings.DenoiserType.OpenImage:
                     return DenoiserType.OpenImage;
 
@@ -303,10 +299,10 @@ namespace UnityEditor
             {
                 case DenoiserType.None:
                     return LightingSettings.DenoiserType.None;
-
+#pragma warning disable 0619
                 case DenoiserType.Optix:
-                    return LightingSettings.DenoiserType.Optix;
-
+                    return LightingSettings.DenoiserType.OpenImage;
+#pragma warning restore 0619
                 case DenoiserType.OpenImage:
                     return LightingSettings.DenoiserType.OpenImage;
 

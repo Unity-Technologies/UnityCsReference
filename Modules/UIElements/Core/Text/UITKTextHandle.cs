@@ -33,7 +33,7 @@ namespace UnityEngine.UIElements
         {
             // This is called for live reload, but not for property changes or when the editor text is change from sdf to bitmap
             MeasuredWidth = null;
-            ATGMeasuredWidth = null;
+            uvsAreGenerated = false;
             base.SetDirty();
         }
         /// <summary>
@@ -46,17 +46,6 @@ namespace UnityEngine.UIElements
         /// Stored in Scaled/GUI pixels size
         /// </summary>
         internal float RoundedWidth { get; set; }
-
-        /// <summary>
-        /// Stored in Scaled/GUI pixels size
-        /// </summary>
-        internal float? ATGMeasuredWidth { get; set; }
-
-        /// <summary>
-        /// Stored in Scaled/GUI pixels size
-        /// </summary>
-        internal float ATGRoundedWidth { get; set; }
-
 
         [AutoStaticsCleanupOnCodeReload]
         internal static Func<int, FontAsset, bool, FontAsset> GetBlurryFontAssetMapping;
@@ -71,11 +60,6 @@ namespace UnityEngine.UIElements
             {
                 return ComputeTextSize(new RenderedText(textToMeasure), width, height, fontsize);
             }
-            var scale = GetPixelsPerPoint();
-            // We need to Floor instead of Round here to make sure we don't overflow the maximum rect.
-            width = Mathf.Floor(width * scale);
-            height = Mathf.Floor(height * scale);
-
             ComputeNativeTextSize(textToMeasure, width, widthMode, height, heightMode, fontsize);
 
             return preferredSize;
@@ -172,9 +156,27 @@ namespace UnityEngine.UIElements
                 return;
 
             CacheTextGenerationInfo();
-            m_TextElement.editingManipulator?.editingUtilities.SyncStateToNative();
-            if (m_TextElement.editingManipulator == null)
-                TextEditingService.SetText(textGenerationInfo, m_TextElement.text);
+            SyncEditingStateToNative();
+        }
+
+        internal bool editingStateNeedsSync;
+
+        internal void SyncEditingStateToNative()
+        {
+            editingStateNeedsSync = false;
+            if (!IsCachedPermanentATG)
+                return;
+
+            var editingManipulator = m_TextElement.editingManipulator;
+            if (editingManipulator != null)
+            {
+                editingManipulator.editingUtilities.SyncStateToNative();
+                return;
+            }
+
+            TextEditingService.SetText(textGenerationInfo, m_TextElement.text);
+            if (m_TextElement.isSelectable)
+                m_TextElement.selectingManipulator.m_SelectingUtilities.SyncStateToNative();
         }
 
         public override void AddToPermanentCache()

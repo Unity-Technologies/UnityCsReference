@@ -120,8 +120,6 @@ namespace Unity.ProjectAuditor.Editor.UI
         List<ReportItem> m_SelectedGroup;
         ReportItem[] m_SelectedIssues = Array.Empty<ReportItem>();
 
-        public override bool ShowVerticalScrollView => true;
-
         protected SummaryView(ViewManager viewManager) : base(viewManager)
         {
         }
@@ -139,9 +137,9 @@ namespace Unity.ProjectAuditor.Editor.UI
             DrawSessionInfo();
         }
 
-        public override void DrawDetails(ReportItem[] selectedIssues)
+        public override void DrawDetails(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
-            base.DrawDetails(selectedIssues);
+            base.DrawDetails(selectedIssues, descriptorIdSet);
 
             DrawActionButton(Contents.MoreDetails, () =>
             {

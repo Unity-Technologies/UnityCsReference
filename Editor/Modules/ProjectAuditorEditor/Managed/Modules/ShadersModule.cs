@@ -42,7 +42,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
     {
         Compiled = 0,
         Platform,
-        Tier,
         Stage,
         PassType,
         PassName,
@@ -55,7 +54,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
     enum ComputeShaderVariantProperty
     {
         Platform = 0,
-        Tier,
         Kernel,
         KernelThreadCount,
         Keywords,
@@ -85,9 +83,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
         public string[] Keywords;
         public string[] PlatformKeywords;
         public ShaderRequirements[] Requirements;
-#pragma warning disable CS0618 // Type or member is obsolete
-        public GraphicsTier GraphicsTier;
-#pragma warning restore CS0618
         public BuildTarget BuildTarget;
         public ShaderCompilerPlatform CompilerPlatform;
     }
@@ -98,9 +93,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
         public string KernelThreadCount;
         public string[] Keywords;
         public string[] PlatformKeywords;
-#pragma warning disable CS0618 // Type or member is obsolete
-        public GraphicsTier GraphicsTier;
-#pragma warning restore CS0618
         public BuildTarget BuildTarget;
         public ShaderCompilerPlatform CompilerPlatform;
     }
@@ -170,11 +162,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
                 },
                 new PropertyDefinition
                 {
-                    Type = PropertyTypeUtil.FromCustom(ShaderVariantProperty.Tier), Format = PropertyFormat.String,
-                    Name = "Tier"
-                },
-                new PropertyDefinition
-                {
                     Type = PropertyTypeUtil.FromCustom(ShaderVariantProperty.Stage), Format = PropertyFormat.String,
                     Name = "Stage"
                 },
@@ -215,7 +202,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
             {
                 new PropertyDefinition { Type = PropertyType.Description, Name = "Shader Name", IsDefaultGroup = true },
                 new PropertyDefinition { Type = PropertyTypeUtil.FromCustom(ComputeShaderVariantProperty.Platform), Format = PropertyFormat.String, Name = "Graphics API" },
-                new PropertyDefinition { Type = PropertyTypeUtil.FromCustom(ComputeShaderVariantProperty.Tier), Format = PropertyFormat.String, Name = "Tier" },
                 new PropertyDefinition { Type = PropertyTypeUtil.FromCustom(ComputeShaderVariantProperty.Kernel), Format = PropertyFormat.String, Name = "Kernel" },
                 new PropertyDefinition { Type = PropertyTypeUtil.FromCustom(ComputeShaderVariantProperty.KernelThreadCount), Format = PropertyFormat.Integer, Name = "Kernel Thread Count" },
                 new PropertyDefinition { Type = PropertyTypeUtil.FromCustom(ComputeShaderVariantProperty.Keywords), Format = PropertyFormat.String, Name = "Keywords", MaxAutoWidth = 500 },
@@ -459,7 +445,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
                         .WithCustomProperties(
                         [
                             shaderVariantData.CompilerPlatform,
-                            shaderVariantData.GraphicsTier,
                             shaderVariantData.KernelName,
                             shaderVariantData.KernelThreadCount,
                             CombineKeywords(shaderVariantData.Keywords),
@@ -587,7 +572,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
                         [
                             k_NoRuntimeData,
                             shaderVariantData.CompilerPlatform,
-                            shaderVariantData.GraphicsTier,
                             shaderVariantData.ShaderType,
                             shaderVariantData.PassType,
                             shaderVariantData.PassName,
@@ -666,9 +650,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
                     KernelThreadCount = kernelThreadCount == 0 ? k_ComputeShaderMayHaveBadVariants : kernelThreadCount.ToString(),
                     Keywords = GetShaderKeywords(shader, keywords),
                     PlatformKeywords = PlatformKeywordSetToStrings(shaderCompilerData.platformKeywordSet),
-#pragma warning disable CS0618 // Type or member is obsolete
-                    GraphicsTier = shaderCompilerData.graphicsTier,
-#pragma warning restore CS0618
                     BuildTarget = (buildTargetPropertyInfo != null) ? (BuildTarget)buildTargetPropertyInfo.GetValue(shaderCompilerData) : BuildTarget.NoTarget,
                     CompilerPlatform = shaderCompilerData.shaderCompilerPlatform
                 });
@@ -706,9 +687,6 @@ namespace Unity.ProjectAuditor.Editor.Modules
                     Keywords = GetShaderKeywords(shader, shaderCompilerData.shaderKeywordSet.GetShaderKeywords()),
                     PlatformKeywords = PlatformKeywordSetToStrings(shaderCompilerData.platformKeywordSet),
                     Requirements = shaderRequirementsList.ToArray(),
-#pragma warning disable CS0618 // Type or member is obsolete
-                    GraphicsTier = shaderCompilerData.graphicsTier,
-#pragma warning restore CS0618
                     BuildTarget = (buildTargetPropertyInfo != null) ? (BuildTarget)buildTargetPropertyInfo.GetValue(shaderCompilerData) : BuildTarget.NoTarget,
                     CompilerPlatform = shaderCompilerData.shaderCompilerPlatform
                 });

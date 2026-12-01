@@ -9,7 +9,7 @@ namespace UnityEngine.UIElements
     /// </summary>
     /// <remarks>
     /// Use this enumeration for mouse-related events to identify and respond to specific mouse button interactions.
-    /// For example, you can check the <see cref="Button"/> property of a mouse event to determine which button triggered the event.
+    /// For example, you can check the <see cref="T:UnityEngine.UIElements.Button"/> property of a mouse event to determine which button triggered the event.
     /// </remarks>
     /// <example>
     /// The following example shows how to use the MouseButton enumeration.

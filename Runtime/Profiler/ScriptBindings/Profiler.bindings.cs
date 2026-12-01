@@ -136,7 +136,7 @@ namespace UnityEngine.Profiling
         [NativeMethod(Name = "ProfilerBindings::SetScreenshotCaptureFrameInterval", IsFreeFunction = true)]
         public extern static void SetScreenshotCaptureFrameInterval(int frames);
 
-        [NativeHeader("Modules/ProfilerEditor/Public/ProfilerSession.h")]
+        [NativeHeader("Editor/Modules/ProfilerEditor/Public/ProfilerSession.h")]
         [NativeConditional("ENABLE_PROFILER && UNITY_EDITOR")]
         [NativeMethod(Name = "LoadFromFile")]
         [StaticAccessor("profiling::GetProfilerSessionPtr()", StaticAccessorType.Arrow)]

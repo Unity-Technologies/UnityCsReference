@@ -229,6 +229,7 @@ namespace UnityEngine.UIElements
             styleSheets.Remove(sheetAsset);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal StyleFloat ResolveLengthValue(Length length, bool isRow)
         {
             if (length.IsAuto())

@@ -23,6 +23,14 @@ namespace UnityEditor.Scripting.ScriptCompilation
             }
         }
 
+        // For compilers that report the error code apart from the message text
+        public static string AugmentErrorWithUnitySpecificAdvice(string code, string message)
+        {
+            if (code == "CS1069" || code == "CS1070")
+                return ModuleReferenceErrorProcessor.AddEnableModuleAdvice(message);
+            return message;
+        }
+
         internal class ModuleReferenceErrorProcessor
         {
             static readonly Regex messageRegex = new Regex("[`']UnityEngine.(\\w*)Module,", RegexOptions.Compiled);
@@ -44,16 +52,21 @@ namespace UnityEditor.Scripting.ScriptCompilation
                 if (!(message.message.Contains("CS1069") || message.message.Contains("CS1070")))
                     return;
 
-                var match = messageRegex.Match(message.message);
-                if (!match.Success)
-                    return;
+                message.message = AddEnableModuleAdvice(message.message);
+            }
 
-                var index = message.message.IndexOf("Consider adding a reference to that assembly.");
+            public static string AddEnableModuleAdvice(string message)
+            {
+                var match = messageRegex.Match(message);
+                if (!match.Success)
+                    return message;
+
+                var index = message.IndexOf("Consider adding a reference to that assembly.");
                 if (index != -1)
-                    message.message = message.message.Substring(0, index);
+                    message = message.Substring(0, index);
 
                 var moduleName = match.Groups[1].Value;
-                message.message += $"Enable the built in package '{GetNiceDisplayNameForModule(moduleName)}' in the Package Manager window to fix this error.";
+                return message + $"Enable the built in package '{GetNiceDisplayNameForModule(moduleName)}' in the Package Manager window to fix this error.";
             }
         }
 

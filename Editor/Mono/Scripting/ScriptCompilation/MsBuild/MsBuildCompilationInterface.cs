@@ -29,7 +29,7 @@ namespace UnityEditor.Scripting.ScriptCompilation.MsBuild
             }
         }
 
-        // The singleton outlives code reloads, so state scoped to "since the last domain reload" is reset here.
+        // The singleton outlives code reloads, so state scoped to "since the last code reload" is reset here.
         [OnCodeLoaded]
         static void ResetPerReloadState()
         {

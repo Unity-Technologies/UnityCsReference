@@ -27,7 +27,7 @@ public static partial class Smart
     [AutoStaticsCleanupOnCodeReload] // mirrors ResetStatics(); clears the cleanup thread's formatter, recreated lazily
     static SmartFormatter s_Formatter;
 
-    // Only clears the calling thread's formatter; used to mimic domain reload in the editor.
+    // Only clears the calling thread's formatter; used to mimic code reload in the editor.
     internal static void ResetStatics() => s_Formatter = null;
 
     /// <summary>

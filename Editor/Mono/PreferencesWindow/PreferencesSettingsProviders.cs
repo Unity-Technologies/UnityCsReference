@@ -82,7 +82,6 @@ namespace UnityEditor
             public static readonly GUIContent editorFont = L10n.TextContent("Editor Font", null, null, null);
             public static readonly GUIContent editorTextRenderingMode = L10n.TextContent("Editor Default Text Rendering Mode", null, null, null);
             public static readonly GUIContent editorTextSharpness = L10n.TextContent("Editor Text Sharpness", null, null, null);
-            public static readonly GUIContent editorTextGeneration = L10n.TextContent("Editor Text Generator Type", null, null, null);
             public static readonly GUIContent editorSkin = L10n.TextContent("Editor Theme","Choose between light and dark themes for the Editor.\nThe Editor theme cannot be changed while in Play mode.", null, null);
             public static readonly GUIContent[] editorSkinOptions = { L10n.TextContent("Light", null, null, null), L10n.TextContent("Dark", null, null, null) };
             public static readonly GUIContent hierarchyHeader = L10n.TextContent("Hierarchy window", null, null, null);
@@ -272,7 +271,6 @@ By default, Windows will combine these under a single taskbar item.", null, null
 
         EditorTextRenderingMode m_EditorTextRenderingMode = EditorTextRenderingMode.SDF;
         private float m_EditorTextSharpness = 0.0f;
-        TextGeneratorType m_EditorTextGeneratorType = TextGeneratorType.Advanced;
         private bool m_AllowAlphaNumericHierarchy = false;
         private GOCreationCommands.PlacementMode m_CreatePlacementMode = GOCreationCommands.PlacementMode.SceneIntersection;
         private bool m_PlacementUsePrefabSerializedPositionOnHierarchyDrop = true;
@@ -658,17 +656,6 @@ By default, Windows will combine these under a single taskbar item.", null, null
 
             if (EditorTextSettings.GetEditorTextRenderingMode() == EditorTextRenderingMode.SDF)
                 m_EditorTextSharpness = EditorGUILayout.Slider(GeneralProperties.editorTextSharpness, m_EditorTextSharpness, -0.5f, 1.0f);
-
-            EditorGUI.BeginChangeCheck();
-            m_EditorTextGeneratorType = (TextGeneratorType)EditorGUILayout.EnumPopup(GeneralProperties.editorTextGeneration, m_EditorTextGeneratorType);
-            if (EditorGUI.EndChangeCheck())
-            {
-                EditorPrefs.SetInt("EditorTextGeneratorTypeV2", (int)m_EditorTextGeneratorType);
-                EditorTextSettings.SetEditorTextGeneratorType(m_EditorTextGeneratorType);
-
-                UIElementsEditorUtility.ApplyEditorTextSettingsToLivePanels();
-                EditorApplication.RequestRepaintAllTexts(VersionChangeType.Layout | VersionChangeType.Repaint);
-            }
 
             if (InternalEditorUtility.IsGpuDeviceSelectionSupported())
             {
@@ -1483,9 +1470,7 @@ By default, Windows will combine these under a single taskbar item.", null, null
 
             EditorPrefs.SetInt("EditorTextRenderingMode", (int)m_EditorTextRenderingMode);
             EditorPrefs.SetFloat($"EditorTextSharpness_{EditorResources.GetFont(FontDef.Style.Normal).name}", m_EditorTextSharpness);
-            EditorPrefs.SetInt("EditorTextGeneratorTypeV2", (int)m_EditorTextGeneratorType);
             EditorTextSettings.SetEditorTextRenderingMode(m_EditorTextRenderingMode);
-            EditorTextSettings.SetEditorTextGeneratorType(m_EditorTextGeneratorType);
             EditorApplication.RequestRepaintAllTexts(VersionChangeType.Repaint);
 
             HierarchyPreferences.AllowAlphaNumericHierarchy.value = m_AllowAlphaNumericHierarchy;
@@ -1584,7 +1569,6 @@ By default, Windows will combine these under a single taskbar item.", null, null
             m_EnableCompilerMessagesLocalization = EditorPrefs.GetBool("Editor.kEnableCompilerMessagesLocalization", false);
             m_EditorTextRenderingMode = (EditorTextRenderingMode)EditorPrefs.GetInt("EditorTextRenderingMode", (int)EditorTextRenderingMode.SDF);
             m_EditorTextSharpness = EditorPrefs.GetFloat($"EditorTextSharpness_{EditorResources.GetFont(FontDef.Style.Normal).name}", 0.0f);
-            m_EditorTextGeneratorType = (TextGeneratorType)EditorPrefs.GetInt("EditorTextGeneratorTypeV2", (int)TextGeneratorType.Advanced);
             EditorTextSettings.SetCurrentEditorSharpness(m_EditorTextSharpness);
 
             m_AllowAlphaNumericHierarchy = HierarchyPreferences.AllowAlphaNumericHierarchy;

@@ -8,7 +8,7 @@ using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements.StyleSheets
 {
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     internal static partial class StylePropertyUtil
     {
         internal static Dictionary<string, StylePropertyId> propertyNameToStylePropertyId

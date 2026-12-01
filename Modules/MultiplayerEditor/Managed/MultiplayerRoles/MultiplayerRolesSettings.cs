@@ -25,7 +25,7 @@ namespace UnityEditor.Multiplayer.Internal
         // The key used for classic profiles is the platform id.
         [SerializeField] private SerializedDictionary<string, MultiplayerRoleFlags> m_MultiplayerRoleForClassicProfile = new();
 
-        // This is a SerializedDictionary even as a private field so it persists domain reloads.
+        // This is a SerializedDictionary even as a private field so it persists code reloads.
         private SerializedDictionary<BuildProfile, MultiplayerRoleData> m_MultiplayerRoleForBuildProfile = new(new InstanceIdComparer<BuildProfile>());
         private class InstanceIdComparer<T> : Comparer<T> where T : UnityEngine.Object
         {

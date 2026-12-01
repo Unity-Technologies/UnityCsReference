@@ -194,7 +194,7 @@ namespace UnityEditor.Build.Profile
         }
 
         /// <summary>
-        /// Detaches the native-backed callbacks before a domain reload — otherwise the native
+        /// Detaches the native-backed callbacks before a code reload — otherwise the native
         /// delegate lists keep GC handles to objects from the previous domain, producing
         /// "invalid GC handle ... from a previous domain" warnings when they are later released.
         /// </summary>

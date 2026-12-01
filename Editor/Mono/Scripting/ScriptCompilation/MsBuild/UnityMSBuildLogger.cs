@@ -133,7 +133,14 @@ class UnityMSBuildLogger
         // expected by test regexes like Regex(".*error.*") (case-sensitive):
         // <file>(<line>,<col>): error|warning <code>: <message>
         var severity = logMessage.MessageType == LogMessageType.Error ? "error" : "warning";
-        return $"{file}({logMessage.LineNumber},{logMessage.ColumnNumber}): {severity} {logMessage.Code}: {logMessage.Message}";
+        return $"{file}({logMessage.LineNumber},{logMessage.ColumnNumber}): {severity} {logMessage.Code}: {GetMessageWithUnitySpecificAdvice(logMessage)}";
+    }
+
+    internal static string GetMessageWithUnitySpecificAdvice(LogMessage logMessage)
+    {
+        if (logMessage.MessageType != LogMessageType.Error)
+            return logMessage.Message;
+        return UnitySpecificCompilerMessages.AugmentErrorWithUnitySpecificAdvice(logMessage.Code, logMessage.Message);
     }
 
     // The .NET SDK compiles with GenerateFullPaths, so csc roots every diagnostic path at the project folder, also an

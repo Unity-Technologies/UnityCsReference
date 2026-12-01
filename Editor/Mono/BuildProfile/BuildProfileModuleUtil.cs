@@ -211,10 +211,22 @@ namespace UnityEditor.Build.Profile
         /// </summary>
         public static bool IsModuleInstalled(GUID platformId)
         {
-            bool installed = BuildTargetDiscovery.BuildPlatformIsInstalled(platformId);
-            return installed
-                && IsBuildProfileLicensed(platformId)
-                && ModuleManager.IsPlatformSupportLoadedByGuid(platformId);
+            if (!BuildTargetDiscovery.BuildPlatformIsInstalled(platformId))
+                return false;
+            
+            if (!BuildTargetDiscovery.BuildPlatformIsLicensedByAnySupportedPlatform(platformId)
+                || !BuildTargetDiscovery.TryGetSupportedPlatformGuids(platformId, out var supportedPlatformGuids))
+            {
+                return IsBuildProfileLicensed(platformId) && ModuleManager.IsPlatformSupportLoadedByGuid(platformId);
+            }
+
+            foreach (var supportedGuid in supportedPlatformGuids)
+            {
+                if (IsBuildProfileLicensed(supportedGuid) && ModuleManager.IsPlatformSupportLoadedByGuid(supportedGuid))
+                    return true;
+            }
+
+            return false;
         }
 
         [Obsolete("Do not use internal APIs from packages.")]
@@ -258,14 +270,20 @@ namespace UnityEditor.Build.Profile
                 return BuildPipeline.LicenseCheck(buildTarget);
             }
 
+            var requiresAnyLicense = BuildTargetDiscovery.BuildPlatformIsLicensedByAnySupportedPlatform(platformId);
             foreach (var supportedGuid in supportedPlatformGuids)
             {
                 var buildTarget = GetBuildTargetAndSubtarget(supportedGuid).Item1;
-                if (!BuildPipeline.LicenseCheck(buildTarget))
+                var licensed = BuildPipeline.LicenseCheck(buildTarget);
+
+                if (requiresAnyLicense && licensed)
+                    return true;
+
+                if (!requiresAnyLicense && !licensed)
                     return false;
             }
 
-            return true;
+            return !requiresAnyLicense;
         }
 
         public static GUID[] GetSupportedPlatformGuids(GUID platformId)
@@ -1159,9 +1177,9 @@ namespace UnityEditor.Build.Profile
             return BuildTargetDiscovery.BuildPlatformPartnerPackages(platformGuid);
         }
 
-        public static string[] GetAllPlatformPackageNames()
+        public static BuildTargetDiscovery.PlatformPackageInfo[] GetAllPlatformPackages()
         {
-            return BuildTargetDiscovery.GetAllPlatformPackageNames();
+            return BuildTargetDiscovery.GetAllPlatformPackages();
         }
 
         public static bool IsFromUnityPackageSource(PackageManager.PackageInfo packageInfo)
@@ -1194,6 +1212,12 @@ namespace UnityEditor.Build.Profile
         /// </summary>
         public static string BuildPlatformResources(GUID platformGuid) =>
             BuildTargetDiscovery.BuildPlatformResources(platformGuid);
+
+        /// <summary>
+        /// Get the platform's message for users who don't have access to its NDA preconfigured settings variants.
+        /// </summary>
+        public static string BuildPlatformNDAAccessMessage(GUID platformGuid) =>
+            BuildTargetDiscovery.BuildPlatformNDAAccessMessage(platformGuid);
 
         public static string GetPlatformColorString(GUID platformGuid)
         {

@@ -9,16 +9,16 @@ using Unity.Entities;
 namespace Unity.Animations
 {
     /// <summary>
-    /// ChannelMask is a helpe used by <see cref="AnimationStream.FrameMask"/> and <see cref="AnimationStream.PassMask"/> to inspect which channels have been animated
-    /// in a given animation stream.
+    /// Information about which channels of an animation stream have been animated, read through
+    /// <see cref="AnimationStream.FrameMask"/> or <see cref="AnimationStream.PassMask"/>.
     /// </summary>
-    /// <remarks>This struct references a memory block in the ECS component store, it's life cycle is limited to a local scope.</remarks>
+    /// <remarks>This struct references a memory block in the ECS component store, so its life cycle is limited to a local scope.</remarks>
     public readonly ref struct ChannelMask
     {
         internal readonly UnsafeBitArray.ReadOnly  m_Masks;
-        readonly BlobAssetReference<RigDefinition> m_Rig;
+        readonly Ptr<RigDefinition> m_Rig;
 
-        internal ChannelMask(UnsafeBitArray.ReadOnly masks, BlobAssetReference<RigDefinition> rigDefinition)
+        internal ChannelMask(UnsafeBitArray.ReadOnly masks, Ptr<RigDefinition> rigDefinition)
         {
             m_Masks = masks;
             m_Rig = rigDefinition;
@@ -81,7 +81,7 @@ namespace Unity.Animations
         readonly ref RigDefinition Rig
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => ref m_Rig.Value;
+            get => ref m_Rig.Get();
         }
 
         /// <summary>

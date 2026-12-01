@@ -24,7 +24,7 @@ namespace UnityEngine.UIElements
     // pseudo states are used for common states of a widget
     // they are addressable from CSS via the pseudo state syntax ":selected" for example
     // while css class list can solve the same problem, pseudo states are a fast commonly agreed upon path for common cases.
-    [VisibleToOtherModules("UnityEditor.GraphToolkitModule", "UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.GraphToolkitModule", "UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     [Flags]
     internal enum PseudoStates
     {
@@ -39,7 +39,7 @@ namespace UnityEngine.UIElements
 
     // The word is declared on CallbackEventHandler: bits 0, 1, 3, 4 and 6 back properties on that class and
     // on Focusable, the rest properties on VisualElement. Bits 26-29 hold the two 2-bit direction fields, so
-    // only 13, 15, 16, 17, 30 and 31 are still free.
+    // only 16, 17, 30 and 31 are still free.
     [Flags]
     // Every member spells 1L: an int literal would silently overflow past bit 30.
     internal enum VisualElementFlags : long
@@ -73,6 +73,8 @@ namespace UnityEngine.UIElements
         UseDefaultTextGenerateContent = 1L << 13,
         // Element is not rendered, but we keep the generated geometry in case it is shown later
         DisableRendering = 1L << 14,
+        // A StyleDirty element's change can alter what its descendants match, so they are restyled with it
+        StyleDirtyAffectsDescendants = 1L << 15,
         // The DataSource tracking of the element should not ne processed when the element has not been configured properly
         DetachedDataSource = 1L << 18,
         // Element has capture on one or more pointerIds
@@ -115,7 +117,7 @@ namespace UnityEngine.UIElements
             EligibleToReceiveFocusFromDisabledChild
     }
 
-    // Free bits: 15, 16, 17, 30, 31, and 54 upwards.
+    // Free bits: 16, 17, 30, 31, and 54 upwards.
     internal static class VisualElementFlagsShift
     {
         public const int LanguageDirection = 26;
@@ -277,6 +279,7 @@ namespace UnityEngine.UIElements
         // Elements with isCompositeRoot will treat their children's events during the AtTarget phase instead of
         // the BubbleUp or TrickleDown phases. However, if the event doesn't bubble up or trickle down, then only
         // the event's actual target will receive it.
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool isCompositeRoot
         {
             get => (m_Flags & VisualElementFlags.CompositeRoot) == VisualElementFlags.CompositeRoot;
@@ -346,6 +349,7 @@ namespace UnityEngine.UIElements
         // the VisualTreeViewDataUpdater traverses the visual tree.
         internal bool enableViewDataPersistence
         {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             get => (m_Flags & VisualElementFlags.EnableViewDataPersistence) == VisualElementFlags.EnableViewDataPersistence;
             private set => m_Flags = value ? m_Flags | VisualElementFlags.EnableViewDataPersistence : m_Flags & ~VisualElementFlags.EnableViewDataPersistence;
         }
@@ -437,7 +441,7 @@ namespace UnityEngine.UIElements
 
         internal Color playModeTintColor
         {
-            [VisibleToOtherModules("UnityEditor.GraphToolkitModule")]
+            [VisibleToOtherModules("UnityEditor.GraphToolkitModule", "UnityEngine.UIElementsControlsModule")]
             get
             {
                 return disablePlayModeTint ? Color.white : UIElementsUtility.editorPlayModeTintColor;
@@ -488,6 +492,7 @@ namespace UnityEngine.UIElements
             SetRenderHints(renderHints & ~RenderHints.DirtyAll);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal Rect lastLayout;
         internal Rect lastPseudoPadding;
         internal RenderData renderData; // TODO: Search for every usage of this, should be minimal!!
@@ -502,7 +507,7 @@ namespace UnityEngine.UIElements
             [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
             get => renderData != null && renderData.headMesh != null && renderData.compositeOpacity > UIRUtility.k_Epsilon;
         }
-        internal RenderData nestedRenderData; // Non-null when rendering into a render texture
+        internal RenderData nestedRenderData; // Non-null when rendering into a render texture. It then draws the element, and renderData only draws the render texture quad.
         internal int insertionIndex = -1;
 
         // TODO: Do some validation to make sure all effects actually have a material
@@ -861,6 +866,7 @@ namespace UnityEngine.UIElements
         // contain the descendants.
         internal Rect boundingBox
         {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             get
             {
                 if (isBoundingBoxDirty)
@@ -890,6 +896,7 @@ namespace UnityEngine.UIElements
 
         internal Rect worldBoundingBox
         {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             get
             {
                 if (isWorldBoundingBoxOrDependenciesDirty)
@@ -1146,6 +1153,7 @@ namespace UnityEngine.UIElements
         internal Vector2 layoutSize
         {
             [MethodImpl(MethodImplOptionsEx.AggressiveInlining)]
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             get
             {
                 if (isLayoutManual)
@@ -1261,7 +1269,7 @@ namespace UnityEngine.UIElements
 
         internal ref Matrix4x4 worldTransformInverse
         {
-            [VisibleToOtherModules("UnityEditor.GraphToolkitModule", "UnityEditor.UIToolkitAuthoringModule")]
+            [VisibleToOtherModules("UnityEditor.GraphToolkitModule", "UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
             get
             {
                 if (isWorldTransformInverseOrDependenciesDirty)
@@ -1272,6 +1280,7 @@ namespace UnityEngine.UIElements
 
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void UpdateWorldTransform()
         {
             // The native implementation is generally 2 to 5 times faster. See MathTests.cs.
@@ -1387,6 +1396,7 @@ namespace UnityEngine.UIElements
                 Mathf.Max(v0.y, Mathf.Max(v1.y, Mathf.Max(v2.y, v3.y))));
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool receivesHierarchyGeometryChangedEvents
         {
             get => (m_Flags & VisualElementFlags.ReceivesHierarchyGeometryChangedEvents) == VisualElementFlags.ReceivesHierarchyGeometryChangedEvents;
@@ -1399,7 +1409,7 @@ namespace UnityEngine.UIElements
             set => transformFlags = value ? transformFlags | VisualElementTransformFlags.BoundingBoxDirtiedSinceLastLayoutPass : transformFlags & ~VisualElementTransformFlags.BoundingBoxDirtiedSinceLastLayoutPass;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal unsafe PseudoStates pseudoStates
         {
             get
@@ -1514,7 +1524,7 @@ namespace UnityEngine.UIElements
         /// If set to true, this element will match the @@:active@@ pseudo-class.
         /// </remarks>
         /// <remarks>
-        /// Some elements, like the <see cref="Button"/>, use this method internally
+        /// Some elements, like the <see cref="T:UnityEngine.UIElements.Button"/>, use this method internally
         /// to reflect changes to their internal state. Calling this method on those elements
         /// may have no effect or only result in a temporary change in their displayed styles.
         /// </remarks>
@@ -1530,7 +1540,7 @@ namespace UnityEngine.UIElements
         /// If set to true, this element will match the @@:checked@@ pseudo-class.
         /// </remarks>
         /// <remarks>
-        /// Some elements, like the <see cref="Toggle"/>, use this method internally
+        /// Some elements, like the <see cref="T:UnityEngine.UIElements.Toggle"/>, use this method internally
         /// to reflect changes to their internal state. Calling this method on those elements
         /// may have no effect or only result in a temporary change in their displayed styles.
         /// </remarks>
@@ -1642,7 +1652,7 @@ namespace UnityEngine.UIElements
         // dictionary lookup that the string overload incurs. Use this overload from controls
         // that always assign the same name string by hoisting that string into a `static
         // readonly UniqueStyleString` constant.
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.HierarchyModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.HierarchyModule", "UnityEngine.UIElementsControlsModule")]
         internal void SetName(UniqueStyleString uniqueName)
         {
             if (nameId == uniqueName.id)
@@ -1659,7 +1669,11 @@ namespace UnityEngine.UIElements
             m_SelectorDataPtr->nameId = nameId;
             // Both ids: losing a #name a selector matched needs a restyle as much as gaining one.
             var nameUsed = elementPanel != null && (stylesDirty || SelectorIdRegistry.IsNameUsed(previousNameId) || SelectorIdRegistry.IsNameUsed(nameId));
-            IncrementVersion(nameUsed ? VersionChangeType.StyleSheet | VersionChangeType.Name : VersionChangeType.Name);
+            if (nameUsed)
+                IncrementStyleSheetVersion(VersionChangeType.StyleSheet | VersionChangeType.Name,
+                    SelectorIdRegistry.IsNameUsedOutsideSubject(previousNameId) || SelectorIdRegistry.IsNameUsedOutsideSubject(nameId));
+            else
+                IncrementVersion(VersionChangeType.Name);
             NotifyPropertyChanged(nameProperty);
         }
 
@@ -2014,6 +2028,7 @@ namespace UnityEngine.UIElements
         // Set and pass in values to be used for layout
         internal ref LayoutNode layoutNode
         {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             get
             {
                 return ref m_LayoutNode;
@@ -2037,7 +2052,7 @@ namespace UnityEngine.UIElements
 
         internal ref ComputedStyle computedStyle
         {
-            [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+            [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
             get => ref layoutNode.ComputedStyle;
         }
 
@@ -2064,6 +2079,12 @@ namespace UnityEngine.UIElements
         {
             get => (m_Flags & VisualElementFlags.StyleDirty) == VisualElementFlags.StyleDirty;
             set => m_Flags = value ? m_Flags | VisualElementFlags.StyleDirty : m_Flags & ~VisualElementFlags.StyleDirty;
+        }
+
+        internal bool stylesDirtyAffectsDescendants
+        {
+            get => (m_Flags & VisualElementFlags.StyleDirtyAffectsDescendants) == VisualElementFlags.StyleDirtyAffectsDescendants;
+            set => m_Flags = value ? m_Flags | VisualElementFlags.StyleDirtyAffectsDescendants : m_Flags & ~VisualElementFlags.StyleDirtyAffectsDescendants;
         }
 
         internal bool stylesAncestorOfDirty
@@ -2285,6 +2306,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal long TimeSinceStartupMs()
         {
             if (elementPanel != null)
@@ -2509,10 +2531,21 @@ namespace UnityEngine.UIElements
             EventDispatchUtilities.HandleEvent(e, this);
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal void IncrementVersion(VersionChangeType changeType)
         {
             elementPanel?.OnVersionChanged(this, changeType);
+        }
+
+        // Descendants are only re-matched when this change, or one still pending, can alter what they match.
+        void IncrementStyleSheetVersion(VersionChangeType changeType, bool affectsDescendants)
+        {
+            var subjectOnly = !affectsDescendants && !(stylesDirty && stylesDirtyAffectsDescendants);
+            var panelVersion = elementPanel?.version ?? 0;
+            IncrementVersion(changeType);
+            // A version listener may have made another change that does reach the descendants.
+            if (subjectOnly && elementPanel != null && elementPanel.version == panelVersion + 1)
+                stylesDirtyAffectsDescendants = false;
         }
 
         internal void InvokeHierarchyChanged(HierarchyChangeType changeType, IReadOnlyList<VisualElement> additionalContext = null) { elementPanel?.InvokeHierarchyChanged(this, changeType, additionalContext); }
@@ -2853,6 +2886,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void GetFullHierarchicalViewDataKey(StringBuilder key)
         {
             const string keySeparator = "__";
@@ -2867,7 +2901,7 @@ namespace UnityEngine.UIElements
             }
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal string GetFullHierarchicalViewDataKey()
         {
             StringBuilder key = new StringBuilder();
@@ -2877,6 +2911,7 @@ namespace UnityEngine.UIElements
             return key.ToString();
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal T GetOrCreateViewData<T>(object existing, string key) where T : class, new()
         {
             Debug.Assert(elementPanel != null, "VisualElement.elementPanel is null! Cannot load persistent data.");
@@ -2901,6 +2936,7 @@ namespace UnityEngine.UIElements
             return viewData.Get<T>(keyWithType);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal T GetOrCreateViewData<T>(ScriptableObject existing, string key) where T : ScriptableObject
         {
             Debug.Assert(elementPanel != null, "VisualElement.elementPanel is null! Cannot load view data.");
@@ -2925,7 +2961,7 @@ namespace UnityEngine.UIElements
             return viewData.GetScriptable<T>(keyWithType);
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal void OverwriteFromViewData(object obj, string key)
         {
             if (obj == null)
@@ -2955,7 +2991,7 @@ namespace UnityEngine.UIElements
             viewDataPersistentData.Overwrite(obj, keyWithType);
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal void SaveViewData()
         {
             if (elementPanel != null
@@ -2984,13 +3020,14 @@ namespace UnityEngine.UIElements
             return newState;
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal void OnViewDataReady(bool enablePersistence)
         {
             this.enableViewDataPersistence = enablePersistence;
             OnViewDataReady();
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal virtual void OnViewDataReady() {}
 
         /// <summary>
@@ -3041,6 +3078,7 @@ namespace UnityEngine.UIElements
             MinContent = LayoutMeasureMode.MinContent
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool requireMeasureFunction
         {
             get => (m_Flags & VisualElementFlags.RequireMeasureFunction) == VisualElementFlags.RequireMeasureFunction;
@@ -3094,6 +3132,12 @@ namespace UnityEngine.UIElements
             var ve = panel.GetMemberElementFromHandle(node.Handle);
             Debug.Assert(node.Equals(ve.layoutNode), "LayoutNode instance mismatch");
             Vector2 size = ve.DoMeasure(width, (MeasureMode)widthMode, height, (MeasureMode)heightMode);
+            if (ve is TextElement te && TextUtilities.IsAdvancedTextEnabledForElement(te))
+            {
+                result = new LayoutSize(size.x, size.y);
+                return;
+            }
+
             float ppp = ve.scaledPixelsPerPoint;
             result = new LayoutSize(AlignmentUtils.RoundToPixelGrid(size.x, ppp), AlignmentUtils.RoundToPixelGrid(size.y, ppp));
         }
@@ -3169,11 +3213,11 @@ namespace UnityEngine.UIElements
             if (changes == 0)
                 return;
 
-            // Here we do a "smart" copy of the style instead of just acquiring them to prevent additional GC alloc.
-            // If this element has no inline styles it will release the current style data group and acquire the new one.
-            // However, when there a inline styles the style data group that is inline will have a ref count of 1
-            // so instead of releasing it and acquiring a new one we just copy the data to save on GC alloc.
-            computedStyle.CopyFrom(ref newStyle);
+            // Inline-styled groups are private and updated in place; otherwise share, even over copies left by a transition.
+            if (hasInlineStyle)
+                computedStyle.CopyFrom(ref newStyle);
+            else
+                computedStyle.ShareFrom(ref newStyle);
 
             FinalizeLayout(changes);
 
@@ -3261,10 +3305,12 @@ namespace UnityEngine.UIElements
         {
             if (m_ClassList.Count > 0)
             {
-                var affectsStyles = elementPanel != null && (stylesDirty || SelectorIdRegistry.IsAnyClassUsed(m_ClassList.GetClassIds()));
+                var classIds = m_ClassList.GetClassIds();
+                var affectsStyles = elementPanel != null && (stylesDirty || SelectorIdRegistry.IsAnyClassUsed(classIds));
+                var affectsDescendants = affectsStyles && SelectorIdRegistry.IsAnyClassUsedOutsideSubject(classIds);
                 m_ClassList.Clear();
                 UpdateClassSelectorData();
-                IncrementClassListVersion(affectsStyles);
+                IncrementClassListVersion(affectsStyles, affectsDescendants);
             }
         }
 
@@ -3282,25 +3328,33 @@ namespace UnityEngine.UIElements
         }
 
         // Safe to drop StyleSheet when no touched id is registered: a sheet registers its ids before it ever takes part in matching.
-        // Detached and already-dirty elements skip the lookup: attaching to a panel forces a full restyle, and a dirty one is restyled anyway.
-        void IncrementClassListVersion(bool affectsStyles)
+        // Detached elements skip the lookups, as attaching to a panel forces a full restyle; already-dirty ones only
+        // skip the "used anywhere" lookup, since whether descendants are affected still has to be decided.
+        void IncrementClassListVersion(bool affectsStyles, bool affectsDescendants)
         {
-            IncrementVersion(affectsStyles ? VersionChangeType.StyleSheet | VersionChangeType.ClassList : VersionChangeType.ClassList);
+            if (affectsStyles)
+                IncrementStyleSheetVersion(VersionChangeType.StyleSheet | VersionChangeType.ClassList, affectsDescendants);
+            else
+                IncrementVersion(VersionChangeType.ClassList);
         }
 
         void IncrementClassListVersion(int classId)
         {
-            IncrementClassListVersion(elementPanel != null && (stylesDirty || SelectorIdRegistry.IsClassUsed(classId)));
+            var affectsStyles = elementPanel != null && (stylesDirty || SelectorIdRegistry.IsClassUsed(classId));
+            IncrementClassListVersion(affectsStyles, affectsStyles && SelectorIdRegistry.IsClassUsedOutsideSubject(classId));
         }
 
         void IncrementClassListVersion(int classId, int classId2)
         {
-            IncrementClassListVersion(elementPanel != null && (stylesDirty || SelectorIdRegistry.IsClassUsed(classId) || SelectorIdRegistry.IsClassUsed(classId2)));
+            var affectsStyles = elementPanel != null && (stylesDirty || SelectorIdRegistry.IsClassUsed(classId) || SelectorIdRegistry.IsClassUsed(classId2));
+            IncrementClassListVersion(affectsStyles, affectsStyles &&
+                (SelectorIdRegistry.IsClassUsedOutsideSubject(classId) || SelectorIdRegistry.IsClassUsedOutsideSubject(classId2)));
         }
 
         void IncrementClassListVersion(ReadOnlySpan<UniqueStyleString> classNames)
         {
-            IncrementClassListVersion(elementPanel != null && (stylesDirty || SelectorIdRegistry.IsAnyClassUsed(classNames)));
+            var affectsStyles = elementPanel != null && (stylesDirty || SelectorIdRegistry.IsAnyClassUsed(classNames));
+            IncrementClassListVersion(affectsStyles, affectsStyles && SelectorIdRegistry.IsAnyClassUsedOutsideSubject(classNames));
         }
 
         /// <summary>
@@ -3545,7 +3599,7 @@ namespace UnityEngine.UIElements
             return null;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal object GetProperty(PropertyName key)
         {
             CheckUserKeyArgument(key);
@@ -3557,7 +3611,7 @@ namespace UnityEngine.UIElements
             return null;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal void SetProperty(PropertyName key, object value)
         {
             CheckUserKeyArgument(key);
@@ -3571,7 +3625,7 @@ namespace UnityEngine.UIElements
             return m_PropertyBag?.ContainsKey(key) == true;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal bool ClearProperty(PropertyName key)
         {
             CheckUserKeyArgument(key);
@@ -3712,7 +3766,7 @@ namespace UnityEngine.UIElements
             }
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static TElement WithClassList<TElement>(this TElement ele, UniqueStyleString className)
             where TElement : VisualElement
         {
@@ -3720,7 +3774,7 @@ namespace UnityEngine.UIElements
             return ele;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static TElement WithClassList<TElement>(this TElement ele, UniqueStyleString className, UniqueStyleString className2)
             where TElement : VisualElement
         {
@@ -3728,7 +3782,7 @@ namespace UnityEngine.UIElements
             return ele;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static TElement WithClassList<TElement>(this TElement ele, UniqueStyleString className, UniqueStyleString className2, UniqueStyleString className3)
             where TElement : VisualElement
         {
@@ -3743,7 +3797,7 @@ namespace UnityEngine.UIElements
             return ele;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static TElement WithClassList<TElement>(this TElement ele, params UniqueStyleString[] classNames)
             where TElement : VisualElement
         {
@@ -3751,7 +3805,7 @@ namespace UnityEngine.UIElements
             return ele;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static TElement WithClassList<TElement>(this TElement ele, string className)
             where TElement : VisualElement
         {
@@ -3761,7 +3815,7 @@ namespace UnityEngine.UIElements
             return ele;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static TElement WithClassList<TElement>(this TElement ele, string className, string className2)
             where TElement : VisualElement
         {
@@ -3770,7 +3824,7 @@ namespace UnityEngine.UIElements
         }
 
         private static readonly string[] k_ThreeStrings = new string[3];
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static TElement WithClassList<TElement>(this TElement ele, string className, string className2, string className3)
             where TElement : VisualElement
         {
@@ -3781,7 +3835,7 @@ namespace UnityEngine.UIElements
             return ele;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static TElement WithClassList<TElement>(this TElement ele, params string[] classNames)
             where TElement : VisualElement
         {

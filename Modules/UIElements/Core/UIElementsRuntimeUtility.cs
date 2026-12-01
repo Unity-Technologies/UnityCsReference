@@ -38,13 +38,21 @@ namespace UnityEngine.UIElements
 #pragma warning disable UAL0015 // installs native render/update callbacks once per ALC into fields that survive reload
         static UIElementsRuntimeUtility()
         {
-            Canvas.externBeginRenderOverlays = BeginRenderOverlays;
-            Canvas.externRenderOverlaysBefore = (displayIndex, sortOrder) => RenderOverlaysBeforePriority(displayIndex, sortOrder);
-            Canvas.externEndRenderOverlays = EndRenderOverlays;
-
             UIElementsRuntimeUtilityNative.SetUpdateCallbacks(PreparePanelRenderers, UpdatePanels);
+            UnloadingUtility.InitializeOnEveryCodeLoad(UnloadingSubscriber.PanelRenderers, SubscribePanelRenderersCleanup);
         }
 #pragma warning restore UAL0015
+
+        static void SubscribePanelRenderersCleanup()
+        {
+            UnloadingUtility.SubscribeToUnloading(UnloadingSubscriber.PanelRenderers, ClearPanelRenderers);
+        }
+
+        static void ClearPanelRenderers()
+        {
+            s_AllPanelRenderers.Clear();
+            s_DirtyPanelRenderers.Clear();
+        }
 
         /// <summary>
         /// Returns true if any screen-space overlay panel has elements with backdrop-filter enabled.
@@ -145,7 +153,6 @@ namespace UnityEngine.UIElements
             {
                 s_RegisteredPlayerloopCallback = true;
                 EnableRenderingAndInputCallbacks();
-                Canvas.SetExternalCanvasEnabled(true);
             }
         }
 
@@ -167,7 +174,6 @@ namespace UnityEngine.UIElements
                     SortPanels(); // Clear the cached lists
                     s_RegisteredPlayerloopCallback = false;
                     DisableRenderingAndInputCallbacks();
-                    Canvas.SetExternalCanvasEnabled(false);
                 }
             }
         }
@@ -183,7 +189,7 @@ namespace UnityEngine.UIElements
         [AutoStaticsCleanupOnCodeReload]
         internal static int s_ResolvedSortingIndexMax = 0;
 
-        [NoAutoStaticsCleanup]
+        [NoAutoStaticsCleanup] // cleared by UnloadingUtility; auto cleanup would root PanelRenderer
         private static readonly HashSet<PanelRenderer> s_AllPanelRenderers = new();
         [NoAutoStaticsCleanup]
         private static readonly HashSet<PanelRenderer> s_DirtyPanelRenderers = new();
@@ -239,45 +245,92 @@ namespace UnityEngine.UIElements
         }
 
         [AutoStaticsCleanupOnCodeReload]
-        private static int currentOverlayIndex = -1;
-        internal static void BeginRenderOverlays(int displayIndex)
+        private static List<BaseRuntimePanel> s_OverlayPanelsToRender = new();
+        [AutoStaticsCleanupOnCodeReload]
+        private static List<int> s_OverlaySortKeys = new();
+        [AutoStaticsCleanupOnCodeReload]
+        private static int[] s_OverlaySortKeyBuffer = new int[16];
+
+        // Canvas sorting orders are integers, so a panel draws after every canvas whose order is at most floor(sortingPriority).
+        internal static int ToOverlaySortKey(float sortingPriority)
         {
-            currentOverlayIndex = 0;
+            if (float.IsNaN(sortingPriority))
+                return int.MinValue;
+
+            double key = Math.Floor(sortingPriority);
+            if (key <= int.MinValue)
+                return int.MinValue;
+            if (key >= int.MaxValue)
+                return int.MaxValue;
+            return (int)key;
         }
 
-        internal static void RenderOverlaysBeforePriority(int displayIndex, float maxPriority)
+        static bool IsTransient(BaseRuntimePanel panel)
         {
-            if (currentOverlayIndex < 0)
+            // Filter out transient panels (Shader graph preview Manager for example)
+            return panel is IRuntimePanel runtimePanel && runtimePanel.panelSettings != null && runtimePanel.panelSettings.isTransient;
+        }
+
+        // Fills the overlay panels drawn on displayIndex and their sort keys, in draw order.
+        internal static void GetOverlayLayers(int displayIndex, List<BaseRuntimePanel> outPanels, List<int> outSortKeys)
+        {
+            var sortKey = int.MinValue;
+            foreach (var panel in GetSortedScreenOverlayPlayerPanels())
+            {
+                if (panel.disposed)
+                    continue;
+
+                // Keys never decrease, so a panel never draws before one sorted ahead of it, even on another display.
+                sortKey = Math.Max(sortKey, ToOverlaySortKey(panel.sortingPriority));
+
+                if (IsTransient(panel) || panel.targetDisplay != displayIndex || panel.targetTexture != null)
+                    continue;
+
+                outPanels.Add(panel);
+                outSortKeys.Add(sortKey);
+            }
+        }
+
+        internal static void CollectOverlayLayers(int displayIndex)
+        {
+            s_OverlayPanelsToRender.Clear();
+            s_OverlaySortKeys.Clear();
+            GetOverlayLayers(displayIndex, s_OverlayPanelsToRender, s_OverlaySortKeys);
+
+            var count = s_OverlaySortKeys.Count;
+            if (count == 0)
                 return;
 
-            var overlayPanels = GetSortedScreenOverlayPlayerPanels();
+            if (s_OverlaySortKeyBuffer.Length < count)
+                s_OverlaySortKeyBuffer = new int[Math.Max(count, s_OverlaySortKeyBuffer.Length * 2)];
+            s_OverlaySortKeys.CopyTo(s_OverlaySortKeyBuffer);
+            UIElementsOverlaySource.AppendOverlayLayers(new ReadOnlySpan<int>(s_OverlaySortKeyBuffer, 0, count));
+        }
 
-            for (; currentOverlayIndex < overlayPanels.Count; ++currentOverlayIndex)
+        internal static void RenderOverlayLayers(int displayIndex, int first, int last)
+        {
+            last = Math.Min(last, s_OverlayPanelsToRender.Count);
+            for (var i = first; i < last; ++i)
             {
-                var overlayPanel = overlayPanels[currentOverlayIndex];
-                if (overlayPanel.disposed)
-                    continue;
-
-                if (overlayPanel.sortingPriority >= maxPriority)
-                    return;
-
-                // Filter out transient panels (Shader graph preview Manager for example)
-                if (overlayPanel is IRuntimePanel runtimePanel && runtimePanel.panelSettings != null && runtimePanel.panelSettings.isTransient)
-                {
-                    continue;
-                }
-
-                if (overlayPanel.targetDisplay == displayIndex && overlayPanel.targetTexture == null)
-                {
-                    RenderPanel(overlayPanel);
-                }
+                var panel = s_OverlayPanelsToRender[i];
+                if (!panel.disposed)
+                    RenderPanel(panel);
             }
+        }
+
+        internal static bool IsDisplayUsedByOverlays(int displayIndex)
+        {
+            foreach (var panel in GetSortedScreenOverlayPlayerPanels())
+            {
+                if (!panel.disposed && !IsTransient(panel) && panel.targetDisplay == displayIndex && panel.targetTexture == null)
+                    return true;
+            }
+            return false;
         }
 
         internal static void EndRenderOverlays(int displayIndex)
         {
-            RenderOverlaysBeforePriority(displayIndex, float.MaxValue);
-            currentOverlayIndex = -1;
+            s_OverlayPanelsToRender.Clear();
             RenderWorldSpaceDebuggerOverlayPanels(displayIndex);
         }
 
@@ -587,10 +640,12 @@ namespace UnityEngine.UIElements
         public static void EnableRenderingAndInputCallbacks()
         {
             UIElementsRuntimeUtilityNative.SetRenderingCallbacks(RepaintPanels, RenderOffscreenPanels);
+            UIElementsOverlaySource.Register();
         }
 
         public static void DisableRenderingAndInputCallbacks()
         {
+            UIElementsOverlaySource.Unregister();
             UIElementsRuntimeUtilityNative.UnsetRenderingCallbacks();
 
             if (s_DefaultEventSystem != null)

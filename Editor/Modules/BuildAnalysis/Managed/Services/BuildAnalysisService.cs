@@ -32,7 +32,7 @@ namespace UnityEditor.Build.Analysis
         private readonly Dictionary<GUID, Task<AnalyzedBuild>> m_InFlight = new Dictionary<GUID, Task<AnalyzedBuild>>();
         private readonly object m_InFlightLock = new object();
 
-        // Cancels all in-flight work on teardown (window close / domain reload). The window builds a fresh
+        // Cancels all in-flight work on teardown (window close / code reload). The window builds a fresh
         // service per OnEnable, so each session gets a fresh token (no reuse-after-cancel).
         private readonly CancellationTokenSource m_Cts = new CancellationTokenSource();
         private bool m_Disposed;
@@ -53,7 +53,7 @@ namespace UnityEditor.Build.Analysis
         }
 
         /// <summary>
-        /// Cancel any in-flight analysis without disposing (e.g. before a domain reload, where OnEnable
+        /// Cancel any in-flight analysis without disposing (e.g. before a code reload, where OnEnable
         /// rebuilds the service afterwards).
         /// </summary>
         public void CancelPending()

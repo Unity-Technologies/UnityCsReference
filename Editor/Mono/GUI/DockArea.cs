@@ -392,7 +392,7 @@ namespace UnityEditor
         {
             EditorGUIUtility.ResetGUIState();
 
-            // Exit if the window was destroyed after entering play mode or on domain-reload.
+            // Exit if the window was destroyed after entering play mode or on code-reload.
             if (window == null)
                 return;
 

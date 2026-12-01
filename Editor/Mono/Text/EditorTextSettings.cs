@@ -40,8 +40,6 @@ namespace UnityEditor
 
         [NoAutoStaticsCleanup] // cached EditorPrefs value (value type); persists across reload, kept in sync via SetEditorTextRenderingMode
         static EditorTextRenderingMode? currentEditorTextRenderingMode;
-        [NoAutoStaticsCleanup] // cached EditorPrefs value (value type); persists across reload, kept in sync via SetEditorTextGeneratorType
-        static TextGeneratorType? currentEditorTextGeneratorType = null;
         [NoAutoStaticsCleanup] // derived from currentEditorTextRenderingMode (value type); recomputed by SetEditorTextRenderingMode
         static bool isEditorTextRenderingModeRaster;
 
@@ -52,7 +50,6 @@ namespace UnityEditor
             TextGenerationSettings.IsEditorTextRenderingModeRaster = () => isEditorTextRenderingModeRaster;
             IMGUITextHandle.GetEditorTextSettings = () => defaultTextSettings;
             IMGUITextHandle.GetBlurryFontAssetMapping = GetBlurryFontAssetMapping;
-            IMGUITextHandle.GetEditorTextGeneratorType = GetEditorTextGeneratorType;
             IMGUITextHandle.GetHyperlinkColor = GetHyperlinkColor;
             UITKTextHandle.GetBlurryFontAssetMapping = GetBlurryFontAssetMapping;
             UITKTextHandle.GenerateBitmapFallbackFontAssets = CanGenerateFallbackFontAssets;
@@ -64,13 +61,13 @@ namespace UnityEditor
             if (EditorApplication.isBuildingAnyResources)
                 return;
 
-            // Force init after each domain reload (lazy init may hit a worker thread).
+            // Force init after each code reload (lazy init may hit a worker thread).
 #pragma warning disable UAL0018 // the value is discarded: this only forces the lazy initialization to happen on the main thread, nothing retains it
             _ = defaultTextSettings;
 #pragma warning restore UAL0018
         }
 
-        // Persisted across domain reloads; re-attached to the base runtime caches via UsePersistedCaches.
+        // Persisted across code reloads; re-attached to the base runtime caches via UsePersistedCaches.
         [SerializeField, HideInInspector]
         List<FontReferenceMap> m_PersistedFontReferences = new List<FontReferenceMap>();   // -> instance m_FontReferences
         [SerializeField, HideInInspector]
@@ -85,7 +82,6 @@ namespace UnityEditor
             // We cannot rely on lazy initialization since they might be called on a thread, which isn't valid
             GetEditorTextRenderingMode();
             GetEditorTextSharpness();
-            GetEditorTextGeneratorType();
         }
 
         internal static void SetEditorTextRenderingMode(EditorTextRenderingMode textRenderingMode)
@@ -144,20 +140,6 @@ namespace UnityEditor
                 SetCurrentEditorSharpness(EditorPrefs.GetFloat($"EditorTextSharpness_{EditorResources.GetFont(FontDef.Style.Normal).name}", 0.0f));
             }
             return (float)s_CurrentEditorSharpness;
-        }
-
-        internal static void SetEditorTextGeneratorType(TextGeneratorType type)
-        {
-            currentEditorTextGeneratorType = type;
-        }
-
-        internal static TextGeneratorType GetEditorTextGeneratorType()
-        {
-            if (currentEditorTextGeneratorType == null)
-            {
-                SetEditorTextGeneratorType((TextGeneratorType)EditorPrefs.GetInt("EditorTextGeneratorTypeV2", (int)TextGeneratorType.Advanced));
-            }
-            return (TextGeneratorType)currentEditorTextGeneratorType;
         }
 
         internal override Font GetEditorFont()

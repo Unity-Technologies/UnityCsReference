@@ -880,7 +880,7 @@ namespace UnityEditor.Build
             }
         }
 
-        //this variable is reinitialized on domain reload so any calls to Init after a domain reload will set things up correctly
+        //this variable is reinitialized on code reload so any calls to Init after a code reload will set things up correctly
         [AutoStaticsCleanupOnCodeReload]
         static BuildCallbacks previousFlags = BuildCallbacks.None;
         [AutoStaticsCleanupOnCodeReload]
@@ -893,7 +893,7 @@ namespace UnityEditor.Build
 
             if (findFlags == previousFlags
                 //Fix for UUM-109242 Some callback implementations may cache data tied to the active target in their constructor.
-                //This ensures that we rebuild the callback cache if we did not have a domain reload but the targets are different.
+                //This ensures that we rebuild the callback cache if we did not have a code reload but the targets are different.
                 && EditorUserBuildSettings.activeBuildTarget == previousTargetPlatform)
                 return;
 
@@ -1353,7 +1353,7 @@ namespace UnityEditor.Build
 
         internal static void OnPostprocessLaunch(ILaunchReport launchReport)
         {
-            // Domain reload happens after player build, so anything collected in InitializeBuildCallbacks gets invalidated
+            // Code reload happens after player build, so anything collected in InitializeBuildCallbacks gets invalidated
             // Thus collect callbacks here as necessary
             if (processors.launchPostprocessors == null)
             {

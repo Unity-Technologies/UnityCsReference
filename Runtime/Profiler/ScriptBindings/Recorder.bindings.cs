@@ -24,7 +24,7 @@ namespace UnityEngine.Profiling
             ProfilerRecorderOptions.WrapAroundWhenCapacityReached |
             ProfilerRecorderOptions.SumAllSamplesInFrame |
             ProfilerRecorderOptions.StartImmediately;
-        [NoAutoStaticsCleanup] // s_InvalidRecorder is a marker value for invalid recorders. It can be reused across domain reloads, and does not reference user code
+        [NoAutoStaticsCleanup] // s_InvalidRecorder is a marker value for invalid recorders. It can be reused across code reloads, and does not reference user code
         static internal Recorder s_InvalidRecorder = new Recorder();
 
         ProfilerRecorder m_RecorderCPU;

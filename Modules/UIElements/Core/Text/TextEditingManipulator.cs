@@ -3,9 +3,11 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using UnityEngine.TextCore.Text;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal class TextEditingManipulator
     {
         private readonly TextElement m_TextElement;
@@ -40,6 +42,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal TextEditingUtilities editingUtilities;
 
         private IVisualElementScheduledItem m_HardwareKeyboardPoller = null;

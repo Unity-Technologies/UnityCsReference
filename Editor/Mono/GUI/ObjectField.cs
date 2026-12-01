@@ -205,7 +205,7 @@ namespace UnityEditor
             ObjectFieldVisualType visualType = ObjectFieldVisualType.IconAndText;
             if (hasThumbnail && position.height <= kObjectFieldMiniThumbnailHeight && position.width <= kObjectFieldMiniThumbnailWidth)
                 visualType = ObjectFieldVisualType.MiniPreview;
-            else if (hasThumbnail && position.height > kSingleLineHeight)
+            else if (hasThumbnail && IsTallerThanSingleLine(position.height, GUIUtility.pixelsPerPoint))
                 visualType = ObjectFieldVisualType.LargePreview;
 
             Vector2 oldIconSize = EditorGUIUtility.GetIconSize();

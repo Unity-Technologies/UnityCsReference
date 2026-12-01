@@ -11,8 +11,11 @@ namespace Unity.Burst.Intrinsics
     {
         public unsafe partial class Neon
         {
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -21,8 +24,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -31,8 +37,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -41,8 +50,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -51,8 +63,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -61,8 +76,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -71,8 +89,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -81,8 +102,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -91,8 +115,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -101,8 +128,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -111,8 +141,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Vd.D[0],Xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Vd.D[0],Xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -121,8 +154,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8B,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8B,rn`
+            /// </remarks>
             /// <param name="a0">SByte a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -131,8 +167,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.16B,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.16B,rn`
+            /// </remarks>
             /// <param name="a0">SByte a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -141,8 +180,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4H,rn`
+            /// </remarks>
             /// <param name="a0">Int16 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -151,8 +193,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8H,rn`
+            /// </remarks>
             /// <param name="a0">Int16 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -161,8 +206,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2S,rn`
+            /// </remarks>
             /// <param name="a0">Int32 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -171,8 +219,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4S,rn`
+            /// </remarks>
             /// <param name="a0">Int32 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -181,8 +232,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Dd.D[0],xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Dd.D[0],xn`
+            /// </remarks>
             /// <param name="a0">Int64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -191,8 +245,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2D,rn`
+            /// </remarks>
             /// <param name="a0">Int64 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -201,8 +258,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8B,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8B,rn`
+            /// </remarks>
             /// <param name="a0">Byte a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -211,8 +271,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.16B,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.16B,rn`
+            /// </remarks>
             /// <param name="a0">Byte a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -221,8 +284,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4H,rn`
+            /// </remarks>
             /// <param name="a0">UInt16 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -231,8 +297,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8H,rn`
+            /// </remarks>
             /// <param name="a0">UInt16 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -241,8 +310,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2S,rn`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -251,8 +323,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4S,rn`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -261,8 +336,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Dd.D[0],xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Dd.D[0],xn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -271,8 +349,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2D,rn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -281,8 +362,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2S,rn`
+            /// </remarks>
             /// <param name="a0">Single a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -291,8 +375,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4S,rn`
+            /// </remarks>
             /// <param name="a0">Single a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -301,8 +388,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Insert vector element from another vector element. This instruction copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>INS Dd.D[0],xn</c></summary>
+            /// <summary>Copies the vector element of the source SIMD&amp;FP register to the specified vector element of the destination SIMD&amp;FP register.</summary>
+            /// <remarks>Insert vector element from another vector element. This instruction can insert data into individual elements within a SIMD&amp;FP register without clearing the remaining bits to zero. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `INS Dd.D[0],xn`
+            /// </remarks>
             /// <param name="a0">Double a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -311,8 +401,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2D,rn`
+            /// </remarks>
             /// <param name="a0">Double a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -321,8 +414,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8B,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8B,rn`
+            /// </remarks>
             /// <param name="a0">SByte a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -331,8 +427,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.16B,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.16B,rn`
+            /// </remarks>
             /// <param name="a0">SByte a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -341,8 +440,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4H,rn`
+            /// </remarks>
             /// <param name="a0">Int16 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -351,8 +453,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8H,rn`
+            /// </remarks>
             /// <param name="a0">Int16 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -361,8 +466,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2S,rn`
+            /// </remarks>
             /// <param name="a0">Int32 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -371,8 +479,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4S,rn`
+            /// </remarks>
             /// <param name="a0">Int32 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -381,8 +492,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,rn`
+            /// </remarks>
             /// <param name="a0">Int64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -391,8 +505,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2D,rn`
+            /// </remarks>
             /// <param name="a0">Int64 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -401,8 +518,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8B,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8B,rn`
+            /// </remarks>
             /// <param name="a0">Byte a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -411,8 +531,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.16B,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.16B,rn`
+            /// </remarks>
             /// <param name="a0">Byte a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -421,8 +544,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4H,rn`
+            /// </remarks>
             /// <param name="a0">UInt16 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -431,8 +557,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8H,rn`
+            /// </remarks>
             /// <param name="a0">UInt16 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -441,8 +570,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2S,rn`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -451,8 +583,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4S,rn`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -461,8 +596,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,rn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -471,8 +609,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2D,rn`
+            /// </remarks>
             /// <param name="a0">UInt64 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -481,8 +622,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2S,rn`
+            /// </remarks>
             /// <param name="a0">Single a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -491,8 +635,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4S,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4S,rn`
+            /// </remarks>
             /// <param name="a0">Single a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -501,8 +648,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,rn`
+            /// </remarks>
             /// <param name="a0">Double a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -511,8 +661,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.2D,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.2D,rn`
+            /// </remarks>
             /// <param name="a0">Double a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -521,8 +674,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -532,8 +688,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -543,8 +702,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -554,8 +716,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -565,8 +730,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -576,8 +744,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -587,8 +758,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -598,8 +772,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -609,8 +786,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -620,8 +800,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -631,8 +814,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">64-bit vector a0</param>
             /// <param name="a1">64-bit vector a1</param>
             /// <returns>128-bit vector</returns>
@@ -642,8 +828,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0, a1);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -652,8 +841,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -662,8 +854,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -672,8 +867,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -682,8 +880,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -692,8 +893,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -702,8 +906,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -712,8 +919,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -722,8 +932,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -732,8 +945,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -742,8 +958,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -752,8 +971,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -762,8 +984,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -772,8 +997,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -782,8 +1010,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -792,8 +1023,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -802,8 +1036,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -812,8 +1049,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -822,8 +1062,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -832,8 +1075,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -842,8 +1088,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.8B},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.8B},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -852,8 +1101,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.16B},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.16B},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -862,8 +1114,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.4H},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.4H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -872,8 +1127,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.8H},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.8H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -882,8 +1140,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.2S},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.2S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -892,8 +1153,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.4S},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.4S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -902,8 +1166,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.1D},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.1D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -912,8 +1179,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.2D},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.2D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -922,8 +1192,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.8B},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.8B},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -932,8 +1205,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.16B},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.16B},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -942,8 +1218,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.4H},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.4H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -952,8 +1231,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.8H},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.8H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -962,8 +1244,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.2S},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.2S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -972,8 +1257,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.4S},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.4S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -982,8 +1270,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.1D},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.1D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -992,8 +1283,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.2D},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.2D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -1002,8 +1296,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.2S},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.2S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -1012,8 +1309,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.4S},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.4S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -1022,8 +1322,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.1D},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.1D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -1032,8 +1335,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.2D},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.2D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -1044,8 +1350,11 @@ namespace Unity.Burst.Intrinsics
 
             // Intrinsics dealing with f16 type are still experimental, until we ship support for f16 type.
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4H,rn`
+            /// </remarks>
             /// <param name="a0">f16 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -1054,8 +1363,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8H,rn`
+            /// </remarks>
             /// <param name="a0">f16 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -1064,8 +1376,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.4H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.4H,rn`
+            /// </remarks>
             /// <param name="a0">f16 a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -1074,8 +1389,11 @@ namespace Unity.Burst.Intrinsics
                 return new v64(a0);
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.8H,rn</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.8H,rn`
+            /// </remarks>
             /// <param name="a0">f16 a0</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -1084,8 +1402,11 @@ namespace Unity.Burst.Intrinsics
                 return new v128(a0);
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.4H},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.4H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -1094,8 +1415,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v64*)a0;
             }
 
-            /// <summary>Load multiple single-element structures to a register. This instruction loads multiple single-element structures from memory and writes the result to a SIMD&amp;FP register.
-            /// <br/>Equivalent instruction: <c>LD1 {Vt.8H},[Xn]</c></summary>
+            /// <summary>Loads multiple single-element structures from memory.</summary>
+            /// <remarks>Load multiple single-element structures to a register. This instruction writes the result to a SIMD&amp;FP register.
+            ///
+            /// Equivalent instruction: `LD1 {Vt.8H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to load from</param>
             /// <returns>128-bit vector</returns>
             [DebuggerStepThrough]
@@ -1104,8 +1428,11 @@ namespace Unity.Burst.Intrinsics
                 return *(v128*)a0;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[0]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[0]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -1114,8 +1441,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Lo64;
             }
 
-            /// <summary>Duplicate vector element to vector or scalar. This instruction duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector, and writes the result to the destination SIMD&amp;FP register.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>DUP Vd.1D,Vn.D[1]</c></summary>
+            /// <summary>Duplicates the vector element at the specified element index in the source SIMD&amp;FP register into a scalar or each element in a vector.</summary>
+            /// <remarks>Duplicate vector element to vector or scalar. This instruction writes the result to the destination SIMD&amp;FP register. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `DUP Vd.1D,Vn.D[1]`
+            /// </remarks>
             /// <param name="a0">128-bit vector a0</param>
             /// <returns>64-bit vector</returns>
             [DebuggerStepThrough]
@@ -1124,8 +1454,11 @@ namespace Unity.Burst.Intrinsics
                 return a0.Hi64;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.4H},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.4H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1134,8 +1467,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*)a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.8H},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.8H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1144,8 +1480,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*)a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.8B},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.8B},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1154,8 +1493,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.16B},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.16B},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1164,8 +1506,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.4H},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.4H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1174,8 +1519,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.8H},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.8H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1184,8 +1532,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.2S},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.2S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1194,8 +1545,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.4S},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.4S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1204,8 +1558,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.1D},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.1D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1214,8 +1571,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.2D},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.2D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1224,8 +1584,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.8B},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.8B},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1234,8 +1597,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.16B},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.16B},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1244,8 +1610,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.4H},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.4H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1254,8 +1623,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.8H},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.8H},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1264,8 +1636,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.2S},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.2S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1274,8 +1649,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.4S},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.4S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1284,8 +1662,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.1D},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.1D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1294,8 +1675,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.2D},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.2D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1304,8 +1688,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.2S},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.2S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1314,8 +1701,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.4S},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.4S},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1324,8 +1714,11 @@ namespace Unity.Burst.Intrinsics
                 *(v128*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.1D},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.1D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">64-bit vector a1</param>
             [DebuggerStepThrough]
@@ -1334,8 +1727,11 @@ namespace Unity.Burst.Intrinsics
                 *(v64*) a0 = a1;
             }
 
-            /// <summary>Store multiple single-element structures from one, two, three, or four registers. This instruction stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving. Every element of each register is stored.Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
-            /// <br/>Equivalent instruction: <c>ST1 {Vt.2D},[Xn]</c></summary>
+            /// <summary>Stores elements to memory from one, two, three, or four SIMD&amp;FP registers, without interleaving.</summary>
+            /// <remarks>Store multiple single-element structures from one, two, three, or four registers. Every element of each register is stored. Depending on the settings in the CPACR_EL1, CPTR_EL2, and CPTR_EL3 registers, and the current Security state and Exception level, an attempt to execute the instruction might be trapped.
+            ///
+            /// Equivalent instruction: `ST1 {Vt.2D},[Xn]`
+            /// </remarks>
             /// <param name="a0">Pointer to the address to store to</param>
             /// <param name="a1">128-bit vector a1</param>
             [DebuggerStepThrough]

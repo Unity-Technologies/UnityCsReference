@@ -2,6 +2,7 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using System.Collections.Generic;
 using Unity.Collections;
 using Unity.ProjectAuditor.Editor.UI.Framework;
 using UnityEditor;
@@ -22,7 +23,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             m_ShowInfo = m_ShowWarn = m_ShowError = true;
         }
 
-        protected override void DrawDetailsSummary(ReportItem[] selectedIssues)
+        protected override void DrawDetailsSummary(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
             var logLevel = selectedIssues[0].LogLevel;
             var showLogLevel = true;
@@ -50,7 +51,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             EditorGUILayout.Space();
         }
 
-        public override void DrawDetails(ReportItem[] selectedIssues)
+        public override void DrawDetails(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
             var issue = selectedIssues[0];
             var singleId = selectedIssues.TrueForAll(
@@ -89,9 +90,9 @@ namespace Unity.ProjectAuditor.Editor.UI
 
             EditorGUI.BeginChangeCheck();
 
-            m_ShowInfo = GUILayout.Toggle(m_ShowInfo, Contents.ShowInfo, EditorStyles.toolbarButton, GUILayout.ExpandWidth(false));
-            m_ShowWarn = GUILayout.Toggle(m_ShowWarn, Contents.ShowWarnings, EditorStyles.toolbarButton, GUILayout.ExpandWidth(false));
-            m_ShowError = GUILayout.Toggle(m_ShowError, Contents.ShowErrors, EditorStyles.toolbarButton, GUILayout.ExpandWidth(false));
+            m_ShowInfo = DrawToolbarToggle(m_ShowInfo, Contents.ShowInfo, GUILayout.ExpandWidth(false));
+            m_ShowWarn = DrawToolbarToggle(m_ShowWarn, Contents.ShowWarnings, GUILayout.ExpandWidth(false));
+            m_ShowError = DrawToolbarToggle(m_ShowError, Contents.ShowErrors, GUILayout.ExpandWidth(false));
 
             if (EditorGUI.EndChangeCheck())
                 MarkDirty();

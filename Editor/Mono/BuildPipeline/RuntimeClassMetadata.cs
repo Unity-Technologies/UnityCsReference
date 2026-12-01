@@ -121,7 +121,7 @@ namespace UnityEditor
             string asmdefPath = null;
             if (isTargetAssembly || MsBuildCompilationInterface.IsEnabled())
             {
-                asmdefPath = CompilationPipeline.GetAssemblyDefinitionFilePathFromAssemblyName(assemblyName);
+                asmdefPath = CompilationPipeline.FindAssemblyDefinitionFilePathFromAssemblyName(assemblyName);
 
                 // MSBuild keeps asmdefs out of GetTargetAssemblyInfos, so an asmdef marks a target assembly there
                 isTargetAssembly |= asmdefPath != null;

@@ -40,6 +40,7 @@ namespace UnityEngine.UIElements
         [Obsolete("VisualElement.cacheAsBitmap is deprecated and has no effect")]
         public bool cacheAsBitmap { get => false; set {} }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool disableClipping
         {
             get => (transformFlags & VisualElementTransformFlags.DisableClipping) == VisualElementTransformFlags.DisableClipping;
@@ -90,9 +91,9 @@ namespace UnityEngine.UIElements
         /// </summary>
         /// <remarks>
         /// Unlike the <see cref="Hierarchy.parent"/> property, this property reflects for logical hierarchy.
-        /// For example, if you add an element to a <see cref="ScrollView"/>, the logical parent of this element is
+        /// For example, if you add an element to a <see cref="T:UnityEngine.UIElements.ScrollView"/>, the logical parent of this element is
         /// the ScrollView itself, whereas the physical parent returned by the <see cref="Hierarchy.parent"/> property
-        /// returns a child of <see cref="ScrollView"/> which acts as the parent of your element.
+        /// returns a child of <see cref="T:UnityEngine.UIElements.ScrollView"/> which acts as the parent of your element.
         /// </remarks>
         public VisualElement parent
         {
@@ -110,7 +111,7 @@ namespace UnityEngine.UIElements
         // this will be null until a visual tree is added to a panel
         internal BaseVisualElementPanel elementPanel
         {
-            [VisibleToOtherModules("UnityEditor.GraphToolkitModule", "UnityEditor.UIToolkitAuthoringModule")]
+            [VisibleToOtherModules("UnityEditor.GraphToolkitModule", "UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
             get;
             private set;
         }
@@ -134,13 +135,13 @@ namespace UnityEngine.UIElements
         /// If the content container is the same as the element itself, child elements are added directly to the element.
         /// This is true for most elements but can be overridden by more complex types.
         ///
-        /// The <see cref="ScrollView"/>, for example, has a content container that is different from itself.
+        /// The <see cref="T:UnityEngine.UIElements.ScrollView"/>, for example, has a content container that is different from itself.
         /// In that case, child elements added to the scroll view are added to its content container element instead.
         /// While the physical parent (<see cref="VisualElement.Hierarchy.parent"/>) of the child elements is the
         /// scroll view's content container element, their logical parent (<see cref="VisualElement.parent"/>)
         /// still refers to the scroll view itself.
         /// Since some of the scroll view's focusable children are not part of its logical hierarchy, like its
-        /// <see cref="Scroller"/> elements, these focusable children are not considered by default when using
+        /// <see cref="T:UnityEngine.UIElements.Scroller"/> elements, these focusable children are not considered by default when using
         /// sequential navigation.
         /// Refer to
         /// [[wiki:UIE-faq-event-and-input-system|How can I change what element is focused next]]
@@ -441,6 +442,7 @@ namespace UnityEngine.UIElements
         /// </summary>
         /// <param name="childIndexes">An array of indexes that represents the path of elements that this method follows through the visual tree.</param>
         /// <returns>The child element, or null if the child is not found.</returns>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal VisualElement ElementAtTreePath(List<int> childIndexes)
         {
             VisualElement child = this;
@@ -465,6 +467,7 @@ namespace UnityEngine.UIElements
         /// </summary>
         /// <param name="element">The element to look for.</param>
         /// <param name="outChildIndexes">An empty list that this method fills with the indexes of child elements.</param>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool FindElementInTree(VisualElement element, List<int> outChildIndexes)
         {
             var child = element;
@@ -601,11 +604,13 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Override this method to react to new elements being added to this element's children list.
         /// </summary>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal virtual void OnChildAdded(VisualElement child) { }
 
         /// <summary>
         /// Override this method to react to existing elements being removed from this element's children list.
         /// </summary>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal virtual void OnChildRemoved(VisualElement child) { }
 
         /// <summary>
@@ -679,6 +684,13 @@ namespace UnityEngine.UIElements
                 if (oldParent != null)
                 {
                     oldParent.hierarchy.Remove(child);
+
+                    var retainedParent = child.hierarchy.parent;
+                    if (retainedParent != null)
+                    {
+                        child.SetPanel(retainedParent.elementPanel);
+                        throw new InvalidOperationException("A detach or child-removed callback moved the VisualElement to another parent while it was being inserted.");
+                    }
 
                     // A detach or child-removed callback may have moved m_Owner under child.
                     if (child.m_Children.Count > 0 && child.Contains(m_Owner))
@@ -950,6 +962,7 @@ namespace UnityEngine.UIElements
                 }
             }
 
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             internal void BringToFront(VisualElement child)
             {
                 if (childCount > 1)
@@ -963,6 +976,7 @@ namespace UnityEngine.UIElements
                 }
             }
 
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
             internal void SendToBack(VisualElement child)
             {
                 if (childCount > 1)
@@ -1254,7 +1268,7 @@ namespace UnityEngine.UIElements
         /// </summary>
         /// <param name="predicate">The predicate to be satisfied by the ancestor to find.</param>
         /// <returns>The first ancestor satisfying the predicate or null otherwise.</returns>
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEditor.GraphToolkitModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEditor.GraphToolkitModule", "UnityEngine.UIElementsControlsModule")]
         internal VisualElement GetFirstAncestorWhere(Predicate<VisualElement> predicate)
         {
             VisualElement ancestor = hierarchy.parent;
@@ -1384,7 +1398,7 @@ namespace UnityEngine.UIElements
             return thisSide;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal VisualElement GetRoot()
         {
             if (panel != null)

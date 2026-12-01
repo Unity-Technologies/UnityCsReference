@@ -33,7 +33,7 @@ namespace Unity.Animations
 
         [BurstCompile]
         static void FindInheritedWeightIndex(
-            ref BlobAssetReference<RigDefinition> rigDefinition,
+            ref RigDefinition rigDefinition,
             ref BlobArray<StringHash> bindings,
             ref NativeHashMap<StringHash, BindingCacheEntry> bindingCache,
             StringHash searchedBinding,
@@ -57,7 +57,7 @@ namespace Unity.Animations
             }
 
             // Iterate through parent bindings in the skeleton.
-            var skeletonIndex = BindingUtility.FindBindingIndex(ref rigDefinition.Value.Skeleton.Ids, searchedBinding);
+            var skeletonIndex = BindingUtility.FindBindingIndex(ref rigDefinition.Skeleton.Ids, searchedBinding);
             if (skeletonIndex == -1)
             {
                 bindingIndex = -1;
@@ -66,10 +66,10 @@ namespace Unity.Animations
                 return;
             }
 
-            skeletonIndex = rigDefinition.Value.Skeleton.ParentIndexes[skeletonIndex];
+            skeletonIndex = rigDefinition.Skeleton.ParentIndexes[skeletonIndex];
             while (skeletonIndex != -1)
             {
-                bindingIndex = BindingUtility.FindBindingIndex(ref bindings, rigDefinition.Value.Skeleton.Ids[skeletonIndex]);
+                bindingIndex = BindingUtility.FindBindingIndex(ref bindings, rigDefinition.Skeleton.Ids[skeletonIndex]);
                 if (bindingIndex != -1)
                 {
                     bindingInherited = true;
@@ -77,7 +77,7 @@ namespace Unity.Animations
                     return;
                 }
 
-                skeletonIndex = rigDefinition.Value.Skeleton.ParentIndexes[skeletonIndex];
+                skeletonIndex = rigDefinition.Skeleton.ParentIndexes[skeletonIndex];
             }
 
             bindingIndex = -1;
@@ -86,42 +86,42 @@ namespace Unity.Animations
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static float GetTransformWeightValue(int bindingIndex, bool bindingInherited, ref BlobAssetReference<WeightMask> weightMask)
+        static float GetTransformWeightValue(int bindingIndex, bool bindingInherited, ref WeightMask weightMask)
         {
             if (bindingIndex == -1)
-                return weightMask.Value.DefaultTransformChannelWeight;
+                return weightMask.DefaultTransformChannelWeight;
 
             return math.select(
-                weightMask.Value.DefaultTransformChannelWeight,
-                weightMask.Value.TransformWeights[bindingIndex],
-                !bindingInherited || weightMask.Value.TransformPropagateWeights[bindingIndex >> k_BitShiftPerField].IsSet(bindingIndex % k_BitsPerField));
+                weightMask.DefaultTransformChannelWeight,
+                weightMask.TransformWeights[bindingIndex],
+                !bindingInherited || weightMask.TransformPropagateWeights[bindingIndex >> k_BitShiftPerField].IsSet(bindingIndex % k_BitsPerField));
         }
 
         [BurstCompile]
         static unsafe void CreateWeightMask(
-            ref BlobAssetReference<RigDefinition> rigDefinition,
-            ref BlobAssetReference<WeightMask> weightMask,
+            ref RigDefinition rigDefinition,
+            ref WeightMask weightMask,
             ref BlobAssetReference<WeightMaskInstance> result,
             int allocator)
         {
             using var blobBuilder = new BlobBuilder(Allocator.Temp);
 
             ref var weightMaskInstance = ref blobBuilder.ConstructRoot<WeightMaskInstance>();
-            weightMaskInstance.RigId = (ulong)rigDefinition.GetUnsafePtr();
+            weightMaskInstance.RigId = (ulong)BlobReferenceUtility.AddressOf(ref rigDefinition);
 
-            ref var rigBindings = ref rigDefinition.Value.Bindings;
+            ref var rigBindings = ref rigDefinition.Bindings;
             var weights = blobBuilder.Allocate(ref weightMaskInstance.Value, rigBindings.StreamMaskSize);
-            var streamMask = AnimationStreamMask.Create(rigDefinition, (WeightData*)weights.GetUnsafePtr(), weights.Length);
+            var streamMask = AnimationStreamMask.Create(ref rigDefinition, (WeightData*)weights.GetUnsafePtr(), weights.Length);
             streamMask.Clear();
 
-            var bindingCache = new NativeHashMap<StringHash, BindingCacheEntry>(rigDefinition.Value.Skeleton.BoneCount, Allocator.Temp);
+            var bindingCache = new NativeHashMap<StringHash, BindingCacheEntry>(rigDefinition.Skeleton.BoneCount, Allocator.Temp);
 
             // Fill in TRS for transform weight masks.
             for (int i = 0; i < rigBindings.TranslationBindings.Length; ++i)
             {
                 FindInheritedWeightIndex(
                     ref rigDefinition,
-                    ref weightMask.Value.TransformBindings,
+                    ref weightMask.TransformBindings,
                     ref bindingCache,
                     rigBindings.TranslationBindings[i],
                     out var bindingIndex, out var bindingInherited);
@@ -133,7 +133,7 @@ namespace Unity.Animations
             {
                 FindInheritedWeightIndex(
                     ref rigDefinition,
-                    ref weightMask.Value.TransformBindings,
+                    ref weightMask.TransformBindings,
                     ref bindingCache,
                     rigBindings.RotationBindings[i],
                     out var bindingIndex, out var bindingInherited);
@@ -145,7 +145,7 @@ namespace Unity.Animations
             {
                 FindInheritedWeightIndex(
                     ref rigDefinition,
-                    ref weightMask.Value.TransformBindings,
+                    ref weightMask.TransformBindings,
                     ref bindingCache,
                     rigBindings.ScaleBindings[i],
                     out var bindingIndex, out var bindingInherited);
@@ -154,71 +154,63 @@ namespace Unity.Animations
             }
 
             // Will override previous transform translation weight if an individual overlapping mask has been declared
-            for (int i = 0, count = weightMask.Value.TranslationBindings.Length; i < count; ++i)
+            for (int i = 0, count = weightMask.TranslationBindings.Length; i < count; ++i)
             {
-                var rigBindingIndex = BindingUtility.FindBindingIndex(ref rigBindings.TranslationBindings, weightMask.Value.TranslationBindings[i]);
+                var rigBindingIndex = BindingUtility.FindBindingIndex(ref rigBindings.TranslationBindings, weightMask.TranslationBindings[i]);
                 if (rigBindingIndex != -1)
-                    streamMask.SetTranslationWeight(rigBindingIndex, weightMask.Value.TranslationWeights[i]);
+                    streamMask.SetTranslationWeight(rigBindingIndex, weightMask.TranslationWeights[i]);
             }
 
             // Will override previous transform rotation weight if an individual overlapping mask has been declared
-            for (int i = 0, count = weightMask.Value.RotationBindings.Length; i < count; ++i)
+            for (int i = 0, count = weightMask.RotationBindings.Length; i < count; ++i)
             {
-                var rigBindingIndex = BindingUtility.FindBindingIndex(ref rigBindings.RotationBindings, weightMask.Value.RotationBindings[i]);
+                var rigBindingIndex = BindingUtility.FindBindingIndex(ref rigBindings.RotationBindings, weightMask.RotationBindings[i]);
                 if (rigBindingIndex != -1)
-                    streamMask.SetRotationWeight(rigBindingIndex, weightMask.Value.RotationWeights[i]);
+                    streamMask.SetRotationWeight(rigBindingIndex, weightMask.RotationWeights[i]);
             }
 
             // Will override previous transform scale weight if an individual overlapping mask has been declared
-            for (int i = 0, count = weightMask.Value.ScaleBindings.Length; i < count; ++i)
+            for (int i = 0, count = weightMask.ScaleBindings.Length; i < count; ++i)
             {
-                var rigBindingIndex = BindingUtility.FindBindingIndex(ref rigBindings.ScaleBindings, weightMask.Value.ScaleBindings[i]);
+                var rigBindingIndex = BindingUtility.FindBindingIndex(ref rigBindings.ScaleBindings, weightMask.ScaleBindings[i]);
                 if (rigBindingIndex != -1)
-                    streamMask.SetScaleWeight(rigBindingIndex, weightMask.Value.ScaleWeights[i]);
+                    streamMask.SetScaleWeight(rigBindingIndex, weightMask.ScaleWeights[i]);
             }
 
             // Fill in float values.
             for (int i = 0; i < rigBindings.FloatBindings.Length; ++i)
             {
-                var bindingIndex = BindingUtility.FindBindingIndex(ref weightMask.Value.FloatBindings, rigBindings.FloatBindings[i]);
-                streamMask.SetFloatWeight(i, bindingIndex != -1 ? weightMask.Value.FloatWeights[bindingIndex] : weightMask.Value.DefaultGenericChannelWeight);
+                var bindingIndex = BindingUtility.FindBindingIndex(ref weightMask.FloatBindings, rigBindings.FloatBindings[i]);
+                streamMask.SetFloatWeight(i, bindingIndex != -1 ? weightMask.FloatWeights[bindingIndex] : weightMask.DefaultGenericChannelWeight);
             }
 
             // Fill in integer values.
             for (int i = 0; i < rigBindings.IntBindings.Length; ++i)
             {
-                var bindingIndex = BindingUtility.FindBindingIndex(ref weightMask.Value.IntBindings, rigBindings.IntBindings[i]);
-                streamMask.SetIntWeight(i, bindingIndex != -1 ? weightMask.Value.IntWeights[bindingIndex] : weightMask.Value.DefaultGenericChannelWeight);
+                var bindingIndex = BindingUtility.FindBindingIndex(ref weightMask.IntBindings, rigBindings.IntBindings[i]);
+                streamMask.SetIntWeight(i, bindingIndex != -1 ? weightMask.IntWeights[bindingIndex] : weightMask.DefaultGenericChannelWeight);
             }
 
             // Fill in EntityId values
             for (int i = 0; i < rigBindings.EntityIdBindings.Length; ++i)
             {
-                var bindingIndex = BindingUtility.FindBindingIndex(ref weightMask.Value.EntityIdBindings, rigBindings.EntityIdBindings[i]);
-                streamMask.SetEntityIdWeight(i, bindingIndex != -1 ? weightMask.Value.EntityIdWeights[bindingIndex] : weightMask.Value.DefaultGenericChannelWeight);
+                var bindingIndex = BindingUtility.FindBindingIndex(ref weightMask.EntityIdBindings, rigBindings.EntityIdBindings[i]);
+                streamMask.SetEntityIdWeight(i, bindingIndex != -1 ? weightMask.EntityIdWeights[bindingIndex] : weightMask.DefaultGenericChannelWeight);
             }
 
             result = blobBuilder.CreateBlobAssetReference<WeightMaskInstance>((Allocator)allocator);
             bindingCache.Dispose();
         }
 
-        /// <summary>
-        /// Creates a <see cref="WeightMaskInstance"/> blob asset reference from specified BlobAssetReference{RigDefinition}
-        /// and BlobAssetReference{WeightMask}.
-        /// </summary>
-        /// <param name="rig">Rig definition</param>
-        /// <param name="weightMask"><see cref="WeightMask"/> blob asset reference</param>
-        /// <param name="allocator">The type of memory to allocate. Unless the asset has a very short life span, use
-        /// <see cref="Allocator.Persistent"/>.</param>
-        /// <returns>Returns a new BlobAssetReference{WeightMaskInstance}.</returns>
+        // Creates the weights of a weight mask for a rig. The sampler that holds the result disposes it.
         [GenerateTestsForBurstCompatibility]
         internal static BlobAssetReference<WeightMaskInstance> Create(
-            BlobAssetReference<RigDefinition> rig,
-            BlobAssetReference<WeightMask> weightMask,
+            ref RigDefinition rig,
+            ref WeightMask weightMask,
             Allocator allocator
         )
         {
-            if (weightMask == default || rig == default)
+            if (BlobReferenceUtility.IsNull(ref weightMask) || BlobReferenceUtility.IsNull(ref rig))
                 return default;
 
             using var marker = s_CreateMarker.Auto();

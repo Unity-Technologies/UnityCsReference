@@ -31,7 +31,7 @@ namespace Unity.Animations
         {
             var rigBuilder = RigBuilder.Create(avatar, Allocator.Temp);
 
-            var rigDefinition = rigBuilder.ToRigDefinition(Allocator.Temp);
+            var rigDefinition = rigBuilder.ToRigDefinition();
             avatar.SetBlobAsset(rigDefinition, RigDefinition.BlobVersion);
             rigDefinition.Dispose();
 
@@ -53,6 +53,8 @@ namespace Unity.Animations
             if (entityIdCount == 0)
                 return;
 
+            // The EntityIds can be 4 bytes off an 8-byte boundary. Only their address is passed: the native code finds their
+            // offset in the blob and reads them unaligned
             var defaultEntityIds = (EntityId*)((float*)rig.DefaultValues.GetUnsafePtr() + rig.Bindings.EntityIdSamplesOffset);
             avatar.RegisterEntityReferences(new Span<EntityId>(defaultEntityIds, entityIdCount));
         }

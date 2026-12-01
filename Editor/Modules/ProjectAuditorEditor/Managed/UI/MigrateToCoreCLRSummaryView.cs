@@ -141,17 +141,17 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         void DrawIssueBreakdownSection()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             EditorGUILayout.LabelField(Contents.IssuesBySeverity, SharedStyles.BoldLabel);
             DrawChartBar(() => BuildSeverityChartElements(m_Severities));
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         void DrawTopTenSection()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             EditorGUILayout.LabelField(Contents.TopTenIssuesContent, SharedStyles.BoldLabel);
 
@@ -161,7 +161,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
             DrawTopTenIssues(m_TopTen, IsIssueIgnoredOrFiltered);
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         static class Contents

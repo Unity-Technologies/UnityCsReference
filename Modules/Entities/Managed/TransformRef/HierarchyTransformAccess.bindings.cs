@@ -15,6 +15,7 @@ namespace Unity.Entities
     /// EntitiesTransformBindings, which take values as pointers to float3, quaternion and float4x4.
     /// </summary>
     [NativeHeader("Modules/Entities/Public/HierarchyTransformAccess.bindings.h")]
+    [VisibleToOtherModules("UnityEngine.CoreModule")]
     internal unsafe struct HierarchyTransformAccess
     {
         public IntPtr Hierarchy;

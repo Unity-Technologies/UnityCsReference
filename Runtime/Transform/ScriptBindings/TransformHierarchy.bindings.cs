@@ -22,6 +22,12 @@ namespace UnityEngine
             return SetParent_Internal_WithHierarchy(entityComponentStore, parentTransformAccess, childTransformAccess);
         }
 
+        [FreeFunction("TransformHierarchyBindings::QueueTransformChange", HasExplicitThis = false)]
+        internal static extern void QueueTransformChange(IntPtr hierarchy);
+
+        [FreeFunction("TransformHierarchyBindings::SyncHierarchy", HasExplicitThis = false, IsThreadSafe = true)]
+        internal static extern void SyncHierarchy(IntPtr hierarchy, bool write);
+
         // Hierarchy traversal functions for TransformRef
         // These are marked IsThreadSafe=true to allow calling from jobs. Thread safety is ensured by:
         // 1. These functions only read from the hierarchy arrays (parentIndices, childIndices, mainThreadOnlyEntityReferences)

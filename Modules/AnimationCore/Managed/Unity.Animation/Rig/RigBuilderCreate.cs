@@ -16,7 +16,7 @@ namespace Unity.Animations
     struct GenericBindingComparer : IComparer<GenericBinding>
     {
         // Sorts by kind first, as RigBuilder.Create pairs the properties of each kind with the bindings by index.
-        // The remaining keys make the order independent of the NativeHashSet iteration order.
+        // Then groups the bindings by component, so that SetValues calls AwakeFromLoad once per component.
         public int Compare(GenericBinding x, GenericBinding y)
         {
             int result = GetBindingOrder(x).CompareTo(GetBindingOrder(y));
@@ -27,11 +27,11 @@ namespace Unity.Animations
             if (result != 0)
                 return result;
 
-            result = x.propertyNameHash.CompareTo(y.propertyNameHash);
+            result = x.typeID.CompareTo(y.typeID);
             if (result != 0)
                 return result;
 
-            result = x.typeID.CompareTo(y.typeID);
+            result = x.scriptEntityId.CompareTo(y.scriptEntityId);
             if (result != 0)
                 return result;
 
@@ -39,7 +39,7 @@ namespace Unity.Animations
             if (result != 0)
                 return result;
 
-            return x.scriptEntityId.CompareTo(y.scriptEntityId);
+            return x.propertyNameHash.CompareTo(y.propertyNameHash);
         }
 
         static int GetBindingOrder(GenericBinding binding)
@@ -59,8 +59,9 @@ namespace Unity.Animations
         /// <summary>
         /// Collect transform and generic bindings from a collection of Animation Clips.
         /// </summary>
-        /// <param name="rootTransform">The transform that becomes the root bone. Character space is the space of its
-        /// parent.</param>
+        /// <param name="rootTransform">The transform that the clip paths are relative to.</param>
+        /// <param name="skeletonRootTransform">The transform that becomes the root bone. Only it and its children
+        /// become bones.</param>
         /// <param name="animationClips">Collection of Animation Clips.</param>
         /// <param name="allocator">Allocator for the generic bindings array Allocator is a member of the
         /// [Unity.Collections.Allocator](https://docs.unity3d.com/ScriptReference/Unity.Collections.Allocator.html) enumeration.
@@ -72,6 +73,7 @@ namespace Unity.Animations
         [ExcludeFromBurstCompatTesting("Takes managed Transform and AnimationClips")]
         internal static void CollectClipBindings(
             Transform rootTransform,
+            Transform skeletonRootTransform,
             AnimationClip[] animationClips,
             Allocator allocator,
             out Transform[] transforms,
@@ -106,7 +108,7 @@ namespace Unity.Animations
             }
 
             using var _ = ListPool<Transform>.Get(out var allTransforms);
-            rootTransform.GetComponentsInChildren(true, allTransforms);
+            skeletonRootTransform.GetComponentsInChildren(true, allTransforms);
 
             var allTransformFlags = new NativeArray<bool>(allTransforms.Count, Allocator.Temp);
             int totalCount = 0;
@@ -123,7 +125,7 @@ namespace Unity.Animations
                     ++totalCount;
 
                     Transform current = transform;
-                    while (current != rootTransform)
+                    while (current != skeletonRootTransform)
                     {
                         current = current.parent;
 
@@ -164,12 +166,16 @@ namespace Unity.Animations
         /// transform of each bone. Each other property that a clip animates becomes a float, integer, or entity ID
         /// channel.
         ///
+        /// Only Generic clips are supported. If a clip is a Humanoid clip, this method logs a warning once for the
+        /// clip and ignores the Humanoid curves of the clip.
+        ///
         /// When the clips animate a transform, <paramref name="rootTransform"/> becomes the root bone, at index 0.
         /// Character space is the space of the parent of the root bone. If you pass the animated object itself,
         /// character space is the space of its parent, and character-space methods such as
         /// <see cref="AnimationStream.GetLocalToCharacterRotation"/> don't return values relative to the character.
-        /// It's recommended to pass a direct child of the animated object, such as the top bone of the skeleton, so
-        /// that character space is the space of the animated object.
+        /// The root bone is also the transform that places the character in the world, so writing the pose to it
+        /// moves the character. To make the top bone of the skeleton the root bone instead, use
+        /// <see cref="Create(Transform, Transform, AnimationClip[], Allocator)"/>.
         ///
         /// The default values of the bones and channels are the values in the hierarchy when you call this method.
         /// They include the local transform of <paramref name="rootTransform"/>, which is its placement relative to
@@ -187,15 +193,16 @@ namespace Unity.Animations
         /// change the builder, for example to add sockets or bones that only your code animates. Dispose the builder
         /// when you no longer need it.
         ///
-        /// The following examples use the `System`, `Unity.Animations`, `Unity.Collections`, `Unity.Entities`,
-        /// `Unity.IntegerTime`, `Unity.Mathematics`, `UnityEngine`, and `UnityEngine.Animations` namespaces. Each
-        /// example is a `MonoBehaviour` that plays a clip on the hierarchy under its GameObject. It builds a rig
-        /// definition from the clip once. Each frame, it samples the clip. The first example writes the pose to the
-        /// transforms. The second example writes the float, integer, and object reference channels to the properties
-        /// of the components with <see cref="UnityEngine.Animations.GenericBindingUtility"/>.
+        /// Each of the following examples is a `MonoBehaviour` that plays a clip on the hierarchy under its GameObject.
+        /// It builds a rig definition from the clip once. Each frame, it samples the clip. The first example writes the
+        /// pose to the transforms with the Burst-compiled function in the second code block. The function isn't part of
+        /// the API, so copy it into your project. The second example writes the float, integer, and object reference
+        /// channels to the properties of the components with
+        /// <see cref="UnityEngine.Animations.GenericBindingUtility"/>.
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipToTransformsExample.cs#SampleClipToTransforms}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipToComponentsExample.cs#SampleClipToComponents}]]></code>
         /// </example>
         /// <param name="rootTransform">The transform that becomes the root bone. Character space is the space of its
@@ -212,10 +219,7 @@ namespace Unity.Animations
             AnimationClip[] animationClips,
             Allocator allocator)
         {
-            if (rootTransform == null)
-                throw new ArgumentNullException(nameof(rootTransform));
-
-            return Create(rootTransform, animationClips, null, allocator);
+            return Create(rootTransform, rootTransform, animationClips, null, allocator);
         }
 
         /// <summary>
@@ -254,29 +258,112 @@ namespace Unity.Animations
             Transform rootMotionTransform,
             Allocator allocator)
         {
+            return Create(rootTransform, rootTransform, animationClips, rootMotionTransform, allocator);
+        }
+
+        /// <summary>
+        /// Creates a RigBuilder with the bones and channels that a collection of Animation Clips animates, with the
+        /// top bone of the skeleton as the root bone.
+        /// </summary>
+        /// <remarks>
+        /// The method collects the bones and channels as <see cref="Create(Transform, AnimationClip[], Allocator)"/>
+        /// does, but only <paramref name="skeletonRootTransform"/> and its children become bones, and
+        /// <paramref name="skeletonRootTransform"/> becomes the root bone. The method ignores the curves of the clips
+        /// that animate other transforms, such as <paramref name="rootTransform"/>.
+        ///
+        /// Use this method when the clips animate a skeleton under the animated object, such as a model with an
+        /// armature. Character space is then the space of the parent of <paramref name="skeletonRootTransform"/>. The
+        /// rig has no bone for the animated object, so writing the pose to the transforms doesn't move the character.
+        ///
+        /// The identifier of each bone is still the <see cref="StringHash"/> of its path relative to
+        /// <paramref name="rootTransform"/>, as in the clips. To find the transform of each bone, pass
+        /// <paramref name="rootTransform"/> to <see cref="RigDefinitionUtility.BindTransforms"/>.
+        ///
+        /// The following example is a `MonoBehaviour` that cross-fades two clips on the skeleton under its GameObject.
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
+        /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/EaseCrossFadeExample.cs#EaseCrossFade}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
+        /// <param name="rootTransform">The animated object. The clips use paths relative to it.</param>
+        /// <param name="skeletonRootTransform">The transform that becomes the root bone. It must be
+        /// <paramref name="rootTransform"/> or one of its children.</param>
+        /// <param name="animationClips">Collection of Animation Clips. If null, the builder is empty.</param>
+        /// <param name="allocator">Allocator used for RigBuilder. Allocator is a member of the
+        /// [Unity.Collections.Allocator](https://docs.unity3d.com/ScriptReference/Unity.Collections.Allocator.html) enumeration.
+        /// </param>
+        /// <returns>A RigBuilder with the bones and channels that the clips animate.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="rootTransform"/> or
+        /// <paramref name="skeletonRootTransform"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="skeletonRootTransform"/> isn't
+        /// <paramref name="rootTransform"/> or one of its children.</exception>
+        [ExcludeFromBurstCompatTesting("Takes managed Transform and AnimationClips")]
+        public static RigBuilder Create(
+            Transform rootTransform,
+            Transform skeletonRootTransform,
+            AnimationClip[] animationClips,
+            Allocator allocator)
+        {
+            return Create(rootTransform, skeletonRootTransform, animationClips, null, allocator);
+        }
+
+        /// <summary>
+        /// Creates a RigBuilder with the bones and channels that a collection of Animation Clips animates, with the
+        /// top bone of the skeleton as the root bone and the root motion from a transform of the skeleton.
+        /// </summary>
+        /// <remarks>
+        /// The method collects the bones and channels as
+        /// <see cref="Create(Transform, Transform, AnimationClip[], Allocator)"/> does, and sets the root motion bone
+        /// as <see cref="Create(Transform, AnimationClip[], Transform, Allocator)"/> does.
+        /// </remarks>
+        /// <param name="rootTransform">The animated object. The clips use paths relative to it.</param>
+        /// <param name="skeletonRootTransform">The transform that becomes the root bone. It must be
+        /// <paramref name="rootTransform"/> or one of its children.</param>
+        /// <param name="animationClips">Collection of Animation Clips. If null, the builder is empty.</param>
+        /// <param name="rootMotionTransform">The transform whose motion gives the root motion. It must be
+        /// <paramref name="skeletonRootTransform"/> or one of its children. If null, the root motion bone is the root
+        /// bone.</param>
+        /// <param name="allocator">Allocator used for RigBuilder. Allocator is a member of the
+        /// [Unity.Collections.Allocator](https://docs.unity3d.com/ScriptReference/Unity.Collections.Allocator.html) enumeration.
+        /// </param>
+        /// <returns>A RigBuilder with the bones and channels that the clips animate.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="rootTransform"/> or
+        /// <paramref name="skeletonRootTransform"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="skeletonRootTransform"/> isn't
+        /// <paramref name="rootTransform"/> or one of its children, or <paramref name="rootMotionTransform"/> isn't
+        /// <paramref name="skeletonRootTransform"/> or one of its children.</exception>
+        [ExcludeFromBurstCompatTesting("Takes managed Transform and AnimationClips")]
+        public static RigBuilder Create(
+            Transform rootTransform,
+            Transform skeletonRootTransform,
+            AnimationClip[] animationClips,
+            Transform rootMotionTransform,
+            Allocator allocator)
+        {
             if (rootTransform == null)
                 throw new ArgumentNullException(nameof(rootTransform));
+            if (skeletonRootTransform == null)
+                throw new ArgumentNullException(nameof(skeletonRootTransform));
+
+            ThrowIfNotSelfOrChild(skeletonRootTransform, rootTransform, nameof(skeletonRootTransform));
 
             StringHash? rootMotionBoneId = null;
             if (rootMotionTransform != null)
             {
-                if (rootMotionTransform != rootTransform && !rootMotionTransform.IsChildOf(rootTransform))
-                {
-                    throw new ArgumentException(
-                        $"The root motion transform '{rootMotionTransform.name}' isn't '{rootTransform.name}' or one of its children.",
-                        nameof(rootMotionTransform));
-                }
-
+                ThrowIfNotSelfOrChild(rootMotionTransform, skeletonRootTransform, nameof(rootMotionTransform));
                 rootMotionBoneId = new StringHash(TransformUtility.ComputeRelativePath(rootMotionTransform, rootTransform));
             }
 
-            CollectClipBindings(rootTransform, animationClips ?? Array.Empty<AnimationClip>(), Allocator.Temp,
-                out var transforms, out var genericBindings, rootMotionBoneId);
+            HumanoidWarnings.WarnIfHumanoid(animationClips, "The Humanoid curves of the clip are ignored.");
+            CollectClipBindings(rootTransform, skeletonRootTransform, animationClips ?? Array.Empty<AnimationClip>(),
+                Allocator.Temp, out var transforms, out var genericBindings, rootMotionBoneId);
 
             RigBuilder rigBuilder;
             try
             {
-                rigBuilder = Create(rootTransform, transforms, ref genericBindings, allocator);
+                rigBuilder = Create(rootTransform, skeletonRootTransform, transforms, ref genericBindings, allocator);
             }
             finally
             {
@@ -289,11 +376,21 @@ namespace Unity.Animations
             return rigBuilder;
         }
 
+        static void ThrowIfNotSelfOrChild(Transform transform, Transform parent, string paramName)
+        {
+            if (transform != parent && !transform.IsChildOf(parent))
+            {
+                throw new ArgumentException(
+                    $"The transform '{transform.name}' isn't '{parent.name}' or one of its children.", paramName);
+            }
+        }
+
         /// <summary>
         /// Create RigBuilder from a list of transforms and generic bindings.
         /// </summary>
-        /// <param name="rootTransform">The transform that becomes the root bone. Character space is the space of its
-        /// parent.</param>
+        /// <param name="rootTransform">The transform that the bone paths are relative to.</param>
+        /// <param name="skeletonRootTransform">The transform that becomes the root bone. Character space is the space
+        /// of its parent.</param>
         /// <param name="transforms">List of Transforms to add to the RigBuilder.</param>
         /// <param name="genericBindings">List of generic bindings to add to the RigBuilder.</param>
         /// <param name="allocator">Allocator used for RigBuilder. Allocator is a member of the
@@ -303,13 +400,11 @@ namespace Unity.Animations
         [ExcludeFromBurstCompatTesting("Takes managed Transforms")]
         internal static RigBuilder Create(
             Transform rootTransform,
+            Transform skeletonRootTransform,
             Transform[] transforms,
             ref NativeArray<GenericBinding> genericBindings,
             Allocator allocator)
         {
-            if (rootTransform == null)
-                throw new ArgumentNullException(nameof(rootTransform));
-
             var rigBuilder = new RigBuilder(allocator);
 
             // Of the transforms that share a path, only the first one and its children become bones, like BindTransforms
@@ -323,7 +418,7 @@ namespace Unity.Animations
                 // IDs need to match those in GenericBinding.
                 var id = new StringHash(TransformUtility.ComputeRelativePath(transform, rootTransform));
                 var parentIndex = -1;
-                if (transform != rootTransform && !boneIndices.TryGetValue(transform.parent, out parentIndex))
+                if (transform != skeletonRootTransform && !boneIndices.TryGetValue(transform.parent, out parentIndex))
                     continue;
 
                 if (!boneIds.Add(id))
@@ -380,27 +475,33 @@ namespace Unity.Animations
         /// it is, read the rig definition that the Avatar stores with
         /// <see cref="AvatarExtensions.ToRigReference(Avatar)"/> instead of building a new one.
         ///
+        /// Only Generic Avatars are supported. If <paramref name="avatar"/> is a Humanoid Avatar, this method logs a
+        /// warning once for the Avatar and ignores the Humanoid mapping.
+        ///
         /// If the Avatar is a Generic Avatar with a **Root node**, set in the **Rig** tab of the Model Import Settings,
         /// the method sets that bone as the root motion bone of the builder, in <see cref="RootMotionBoneId"/>.
         ///
-        /// The following example uses the `Unity.Animations`, `Unity.Collections`, `Unity.Entities`,
-        /// `Unity.IntegerTime`, `Unity.Mathematics`, and `UnityEngine` namespaces. It is a `MonoBehaviour` that plays a
-        /// clip on the hierarchy under its GameObject with the rig definition that an Avatar stores.
+        /// The following example is a `MonoBehaviour` that plays a clip on the hierarchy under its GameObject with the
+        /// rig definition that an Avatar stores. The last code block is the Burst-compiled function that writes the pose
+        /// to the transforms. The function isn't part of the API, so copy it into your project.
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipWithAvatarExample.cs#SampleClipWithAvatar}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="avatar">Avatar asset</param>
         /// <param name="allocator">Allocator used for RigBuilder. Allocator is a member of the
         /// [Unity.Collections.Allocator](https://docs.unity3d.com/ScriptReference/Unity.Collections.Allocator.html) enumeration.
         /// </param>
         /// <returns>Returns a RigBuilder with channels extracted from the Avatar.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="avatar"/> is `null`.</exception>
         [ExcludeFromBurstCompatTesting("Takes managed Avatar")]
         public static RigBuilder Create(Avatar avatar, Allocator allocator)
         {
             if (avatar == null)
                 throw new ArgumentNullException(nameof(avatar));
 
+            HumanoidWarnings.WarnIfHumanoid(avatar, "The Humanoid mapping of the Avatar is ignored.");
             var rigBuilder = new RigBuilder(allocator);
             var boneCount = avatar.boneCount;
 

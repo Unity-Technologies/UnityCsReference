@@ -443,7 +443,7 @@ namespace UnityEditor
                             // consider the icon overridden for this platform
                             EditorGUI.BeginChangeCheck();
                             overrideIcons = (icons.Length == widths.Length);
-                            overrideIcons = GUILayout.Toggle(overrideIcons, IsInBuildProfileEditor() ? L10n.Tr("Override", null) : string.Format(L10n.Tr("Override for {0}", null), platform.title.text));
+                            overrideIcons = EditorGUILayout.ToggleLeft(IsInBuildProfileEditor() ? L10n.Tr("Override", null) : string.Format(L10n.Tr("Override for {0}", null), platform.title.text), overrideIcons);
                             EditorGUI.BeginDisabled(!overrideIcons);
                             var changed = EditorGUI.EndChangeCheck();
                             if (changed || (!overrideIcons && icons.Length > 0))
@@ -482,6 +482,7 @@ namespace UnityEditor
                             var previewWidth = Mathf.Min(kMaxPreviewSize, widths[i]);
                             var previewHeight = (int)((float)heights[i] * previewWidth / widths[i]);   // take into account the aspect ratio
                             var rect = GUILayoutUtility.GetRect(kSlotSize, Mathf.Max(kSlotSize, previewHeight) + kIconSpacing);
+                            rect.xMin += EditorGUI.indent;
                             var width = Mathf.Min(rect.width, EditorGUIUtility.labelWidth + 4 + kSlotSize + kIconSpacing + kMaxPreviewSize);
 
                             // Label

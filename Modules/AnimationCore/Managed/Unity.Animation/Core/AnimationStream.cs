@@ -9,7 +9,6 @@ using System.Runtime.InteropServices;
 
 using Unity.Burst;
 using Unity.Entities;
-using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
@@ -60,6 +59,36 @@ namespace Unity.Animations
         }
     }
 
+    // The EntityId samples follow the 4-byte samples of the stream, so they can be 4 bytes off an 8-byte boundary. A typed
+    // EntityId access lets the compiler assume 8-byte alignment, which can fault on 32-bit ARM, so use unaligned reads and writes
+    [GenerateTestsForBurstCompatibility]
+    unsafe readonly struct UnalignedEntityIdPtr
+    {
+        [NativeDisableUnsafePtrRestriction]
+        readonly internal byte* m_Ptr;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public UnalignedEntityIdPtr(void* ptr)
+        {
+            m_Ptr = (byte*)ptr;
+            Core.ValidateIsNotNull(m_Ptr);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly EntityId Get(int index)
+        {
+            Core.ValidateIsNotNull(m_Ptr);
+            return Unsafe.ReadUnaligned<EntityId>(m_Ptr + index * sizeof(EntityId));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly void Set(int index, in EntityId value)
+        {
+            Core.ValidateIsNotNull(m_Ptr);
+            Unsafe.WriteUnaligned(m_Ptr + index * sizeof(EntityId), value);
+        }
+    }
+
     /// <summary>
     /// A proxy for reading and writing the animated channel values of a rig, such as translations, rotations, floats,
     /// integers, and entity IDs.
@@ -81,27 +110,29 @@ namespace Unity.Animations
     /// its index with <see cref="BindingUtility.FindBindingIndex"/>, then use a method such as
     /// <see cref="GetFloat(int)"/> or <see cref="SetFloat(int, float)"/>.
     ///
-    /// A stream is a native container. How the safety system checks it depends on how you create it:
+    /// A stream is a `ref struct`, so it lives only on the stack, for the scope where you create it. It can't be a
+    /// field of a class, of a job or of another struct. To work on a stream in a job, store the
+    /// <see cref="BlobObjectReference{T}"/> of the rig definition and the buffer of <see cref="AnimatedData"/> in the
+    /// job, and create the stream in the `Execute` method of the job. The rig definition must stay valid while you use
+    /// the stream.
     ///
-    ///- <see cref="Create(BlobAssetReference{RigDefinition}, Allocator)"/> allocates a buffer that the stream owns.
-    /// Call <see cref="Dispose()"/> or <see cref="Dispose(JobHandle)"/> to free it.
-    ///- <see cref="Create(BlobAssetReference{RigDefinition}, NativeArray{AnimatedData})"/> and
-    /// <see cref="CreateReadOnly(BlobAssetReference{RigDefinition}, NativeArray{AnimatedData})"/> return a view of the
-    /// array that uses the safety handle of the array. The array keeps its memory, and you dispose it as usual.
+    /// How the safety system checks a stream depends on how you create it:
+    ///
+    ///- <see cref="Create(ref RigDefinition, Allocator)"/> allocates a buffer that the stream owns. Call
+    /// <see cref="Dispose()"/> to free it, for example with a `using` statement.
+    ///- <see cref="Create(ref RigDefinition, NativeArray{AnimatedData})"/> and
+    /// <see cref="CreateReadOnly(ref RigDefinition, NativeArray{AnimatedData})"/> return a view of the
+    /// array that uses the safety handle of the array. The array keeps its memory, and you dispose it as usual. The
+    /// job system checks the array when you pass it to jobs.
     ///- <see cref="FromDefaultValues"/> and <see cref="GetDefaultValues"/> return streams that the safety system can't
     /// check.
     ///
     /// If safety checks are enabled, a stream throws an `ObjectDisposedException` if you use it after you dispose its
-    /// memory. The job system throws an `InvalidOperationException` if two jobs that can run at the same time write to
-    /// copies of the same stream. Safety checks are always enabled in the Editor and never in a built Player.
+    /// memory. Safety checks are always enabled in the Editor and never in a built Player.
     ///
-    /// The job system rejects a job field that holds a stream the safety system can't check. To use such a stream in a
-    /// job field, mark the field with `[NativeDisableContainerSafetyRestriction]`. You are then responsible for
-    /// keeping the memory valid and for avoiding concurrent writes.
-    ///
-    /// The following example requires the `Unity.Burst`, `Unity.Collections`, `Unity.Collections.LowLevel.Unsafe`,
-    /// `Unity.Entities`, and `Unity.Jobs` namespaces. It runs one job on a stream that owns its buffer, and one job
-    /// on a stream that views the default values of a rig. The safety system checks only the first stream.
+    /// The following example requires the `Unity.Burst`, `Unity.Collections`, `Unity.Entities`, `Unity.Jobs`, and
+    /// `UnityEngine` namespaces. It runs a job that creates a stream on an array of animated data, and a job that reads
+    /// the default values of a rig.
     /// </remarks>
     /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AnimationStreamJobExample.cs#AnimationStreamJobs}]]></code>
@@ -111,8 +142,7 @@ namespace Unity.Animations
     /// <seealso cref="AnimatedData"/>
     [DebuggerTypeProxy(typeof(AnimationStreamDebugView))]
     [GenerateTestsForBurstCompatibility]
-    [NativeContainer]
-    public partial struct AnimationStream : IDisposable
+    public ref partial struct AnimationStream
     {
         const int k_InvalidIndex = -1;
         const int k_BufferAlignment = 16;
@@ -127,12 +157,12 @@ namespace Unity.Animations
         /// </summary>
         internal UnsafeBitArray m_ChannelFrameMasks;
 
-        internal readonly BlobAssetReference<RigDefinition> m_Rig;
+        internal readonly Ptr<RigDefinition> m_Rig;
         internal readonly Ptr<float3> m_LocalTranslationData;
         internal readonly Ptr<float3> m_LocalScaleData;
         internal readonly Ptr<float> m_FloatData;
         internal readonly Ptr<int> m_IntData;
-        internal readonly Ptr<EntityId> m_EntityIdData;
+        internal readonly UnalignedEntityIdPtr m_EntityIdData;
         internal readonly Ptr<quaternion4> m_LocalRotationData;
 
         [MarshalAs(UnmanagedType.U1)]
@@ -146,7 +176,7 @@ namespace Unity.Animations
 
         internal AtomicSafetyHandle m_Safety;
 
-        static readonly SharedStatic<int> s_SafetyId = SharedStatic<int>.GetOrCreate<AnimationStream>();
+        static readonly SharedStatic<int> s_SafetyId = SharedStatic<int>.GetOrCreate<AnimationStreamSafetyIdKey>();
 
         /// <summary>
         /// Whether the stream is read-only.
@@ -167,47 +197,42 @@ namespace Unity.Animations
         public readonly bool IsCreated
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get { unsafe { return m_Rig != default && m_LocalTranslationData.m_Ptr != null; } }
+            get { unsafe { return m_Rig.m_Ptr != null && m_LocalTranslationData.m_Ptr != null; } }
         }
 
         /// <summary>
-        /// Returns the <see cref="RigDefinition"/> used by this AnimationStream.
-        /// </summary>
-        public readonly BlobAssetReference<RigDefinition> RigDefinition
-        {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => m_Rig;
-        }
-
-        /// <summary>
-        /// Returns a reference to the <see cref="RigDefinition"/>. This is used internally when implementing the
-        /// AnimationStream to prevent <see cref="BlobAssetReference{T}"/> defensive copies when accessing properties of
-        /// the RigDefinition.
+        /// The <see cref="RigDefinition"/> that describes the layout of the stream.
         /// </summary>
         /// <remarks>
-        /// To clarify, the defensive copies generated in IL relate only to what a BlobAssetReference defines.
-        /// They aren't a deep copy of the RigDefinition itself.
+        /// The returned reference points to the rig definition that you passed to create the stream. It is valid as
+        /// long as that rig definition is. Don't modify the rig definition.
         /// </remarks>
+        public readonly ref RigDefinition RigDefinition
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => ref Rig;
+        }
+
         internal readonly ref RigDefinition Rig
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => ref m_Rig.Value;
+            get => ref m_Rig.Get();
         }
 
-        internal unsafe AnimationStream(BlobAssetReference<RigDefinition> rig, void* ptr, bool isReadOnly)
+        internal unsafe AnimationStream(RigDefinition* rig, void* ptr, bool isReadOnly)
         {
-            ref var bindings = ref rig.Value.Bindings;
+            ref var bindings = ref rig->Bindings;
             float* floatPtr = (float*)ptr;
 
             var maskSizeInBytes = Core.AlignUp(bindings.BindingCount, 64) / 8;
             var maskSizeIn4Bytes = Core.AlignUp(bindings.BindingCount, 64) / 32;
 
-            m_Rig = rig;
+            m_Rig = new Ptr<RigDefinition>(rig);
             m_LocalTranslationData = new Ptr<float3>((float3*)(floatPtr + bindings.TranslationSamplesOffset));
             m_LocalScaleData = new Ptr<float3>((float3*)(floatPtr + bindings.ScaleSamplesOffset));
             m_FloatData = new Ptr<float>((floatPtr + bindings.FloatSamplesOffset));
             m_IntData = new Ptr<int>((int*)(floatPtr + bindings.IntSamplesOffset));
-            m_EntityIdData = new Ptr<EntityId>((EntityId*)(floatPtr + bindings.EntityIdSamplesOffset));
+            m_EntityIdData = new UnalignedEntityIdPtr(floatPtr + bindings.EntityIdSamplesOffset);
             m_LocalRotationData = new Ptr<quaternion4>((quaternion4*)(floatPtr + bindings.RotationSamplesOffset));
             m_ChannelPassMasks = new UnsafeBitArray(floatPtr + bindings.ChannelMaskOffset, maskSizeInBytes, AllocatorManager.None);
             m_ChannelFrameMasks = new UnsafeBitArray(floatPtr + bindings.ChannelMaskOffset + maskSizeIn4Bytes, maskSizeInBytes, AllocatorManager.None);
@@ -215,10 +240,10 @@ namespace Unity.Animations
             m_Allocator = Allocator.Invalid;
 
             m_Safety = AtomicSafetyHandle.GetTempUnsafePtrSliceHandle();
-            CollectionHelper.SetStaticSafetyId<AnimationStream>(ref m_Safety, ref s_SafetyId.Data);
+            CollectionHelper.SetStaticSafetyId(ref m_Safety, ref s_SafetyId.Data, "AnimationStream");
         }
 
-        static unsafe AnimationStream CreateView(BlobAssetReference<RigDefinition> rig, NativeArray<AnimatedData> buffer, void* ptr, bool isReadOnly)
+        static unsafe AnimationStream CreateView(RigDefinition* rig, NativeArray<AnimatedData> buffer, void* ptr, bool isReadOnly)
         {
             var stream = new AnimationStream(rig, ptr, isReadOnly);
             stream.m_Safety = NativeArrayUnsafeUtility.GetAtomicSafetyHandle(buffer);
@@ -234,10 +259,10 @@ namespace Unity.Animations
 
         // Single place for the buffer size rule, so that every creation path validates the same way.
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
-        internal static void ValidateAnimatedDataLength(BlobAssetReference<RigDefinition> rig, int length)
+        internal static void ValidateAnimatedDataLength(ref RigDefinition rig, int length)
         {
-            if (length != rig.Value.Bindings.StreamSize)
-                throw new InvalidOperationException($"AnimationStream: animated data length '{length}' does not match the RigDefinition stream size '{rig.Value.Bindings.StreamSize}'.");
+            if (length != rig.Bindings.StreamSize)
+                throw new InvalidOperationException($"AnimationStream: animated data length '{length}' does not match the RigDefinition stream size '{rig.Bindings.StreamSize}'.");
         }
 
         /// <summary>
@@ -251,20 +276,17 @@ namespace Unity.Animations
         ///
         /// Use this overload, for example, when the animated data is part of a larger buffer that isn't a `NativeArray`
         /// of exactly one stream.
-        ///
-        /// The safety system can't check this stream. To use it in a job field, mark the field with
-        /// `[NativeDisableContainerSafetyRestriction]`.
         /// </remarks>
         /// <param name="rig">The rig definition that describes the layout of the animated data in the buffer.</param>
         /// <param name="buffer">The pointer to the first element of the <see cref="AnimatedData"/> buffer.</param>
         /// <returns>A read-write <see cref="AnimationStream"/>. Returns a default stream if <paramref name="rig"/> is
-        /// the default value or <paramref name="buffer"/> is `null`.</returns>
-        internal static unsafe AnimationStream Create(BlobAssetReference<RigDefinition> rig, AnimatedData* buffer)
+        /// a null reference or <paramref name="buffer"/> is `null`.</returns>
+        internal static unsafe AnimationStream Create(ref RigDefinition rig, AnimatedData* buffer)
         {
-            if (rig == default || buffer == null)
+            if (BlobReferenceUtility.IsNull(ref rig) || buffer == null)
                 return default;
 
-            return new AnimationStream(rig, buffer, false);
+            return new AnimationStream(BlobReferenceUtility.AddressOf(ref rig), buffer, false);
         }
 
         /// <summary>
@@ -280,21 +302,21 @@ namespace Unity.Animations
         /// <param name="buffer">The <see cref="NativeArray{T}"/> of <see cref="AnimatedData"/> that the stream views.
         /// Its length must equal <see cref="BindingSet.StreamSize"/>.</param>
         /// <returns>A read-write <see cref="AnimationStream"/>. Returns a default stream if <paramref name="rig"/> is
-        /// the default value, or if <paramref name="buffer"/> is empty and the rig has a nonempty stream.</returns>
+        /// a null reference, or if <paramref name="buffer"/> is empty and the rig has a nonempty stream.</returns>
         /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and the length of
         /// <paramref name="buffer"/> differs from <see cref="BindingSet.StreamSize"/>. An empty buffer for a rig whose
         /// stream isn't empty doesn't throw, and the method returns a default stream instead. Without safety checks,
         /// the method returns a default stream for any length mismatch.</exception>
-        public static AnimationStream Create(BlobAssetReference<RigDefinition> rig, NativeArray<AnimatedData> buffer)
+        public static AnimationStream Create(ref RigDefinition rig, NativeArray<AnimatedData> buffer)
         {
-            if (rig == default || (buffer.Length == 0 && rig.Value.Bindings.StreamSize != 0))
+            if (BlobReferenceUtility.IsNull(ref rig) || (buffer.Length == 0 && rig.Bindings.StreamSize != 0))
                 return default;
 
-            ValidateAnimatedDataLength(rig, buffer.Length);
-            if (buffer.Length != rig.Value.Bindings.StreamSize)
+            ValidateAnimatedDataLength(ref rig, buffer.Length);
+            if (buffer.Length != rig.Bindings.StreamSize)
                 return default;
 
-            unsafe { return CreateView(rig, buffer, buffer.GetUnsafePtr(), false); }
+            unsafe { return CreateView(BlobReferenceUtility.AddressOf(ref rig), buffer, buffer.GetUnsafePtr(), false); }
         }
 
         /// <summary>
@@ -303,30 +325,27 @@ namespace Unity.Animations
         /// <remarks>
         /// The stream reads and writes the memory of <paramref name="buffer"/>. The stream doesn't copy the data or
         /// take ownership of the list. The list must stay valid, and must not reallocate, while you use the stream.
-        ///
-        /// The safety system can't check this stream. To use it in a job field, mark the field with
-        /// `[NativeDisableContainerSafetyRestriction]`.
         /// </remarks>
         /// <param name="rig">The rig definition that describes the layout of the animated data in
         /// <paramref name="buffer"/>.</param>
         /// <param name="buffer">The <see cref="UnsafeList{T}"/> of <see cref="AnimatedData"/> that the stream views.
         /// Its length must equal <see cref="BindingSet.StreamSize"/>.</param>
         /// <returns>A read-write <see cref="AnimationStream"/>. Returns a default stream if <paramref name="rig"/> is
-        /// the default value, or if <paramref name="buffer"/> is empty and the rig has a nonempty stream.</returns>
+        /// a null reference, or if <paramref name="buffer"/> is empty and the rig has a nonempty stream.</returns>
         /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and the length of
         /// <paramref name="buffer"/> differs from <see cref="BindingSet.StreamSize"/>. An empty buffer for a rig whose
         /// stream isn't empty doesn't throw, and the method returns a default stream instead. Without safety checks,
         /// the method returns a default stream for any length mismatch.</exception>
-        internal static AnimationStream Create(BlobAssetReference<RigDefinition> rig, UnsafeList<AnimatedData> buffer)
+        internal static AnimationStream Create(ref RigDefinition rig, UnsafeList<AnimatedData> buffer)
         {
-            if (rig == default || (buffer.Length == 0 && rig.Value.Bindings.StreamSize != 0))
+            if (BlobReferenceUtility.IsNull(ref rig) || (buffer.Length == 0 && rig.Bindings.StreamSize != 0))
                 return default;
 
-            ValidateAnimatedDataLength(rig, buffer.Length);
-            if (buffer.Length != rig.Value.Bindings.StreamSize)
+            ValidateAnimatedDataLength(ref rig, buffer.Length);
+            if (buffer.Length != rig.Bindings.StreamSize)
                 return default;
 
-            unsafe { return new AnimationStream(rig, buffer.Ptr, false); }
+            unsafe { return new AnimationStream(BlobReferenceUtility.AddressOf(ref rig), buffer.Ptr, false); }
         }
 
         /// <summary>
@@ -342,21 +361,21 @@ namespace Unity.Animations
         /// <param name="buffer">The <see cref="NativeArray{T}"/> of <see cref="AnimatedData"/> that the stream views.
         /// Its length must equal <see cref="BindingSet.StreamSize"/>.</param>
         /// <returns>A read-only <see cref="AnimationStream"/>. Returns a default stream if <paramref name="rig"/> is
-        /// the default value, or if <paramref name="buffer"/> is empty and the rig has a nonempty stream.</returns>
+        /// a null reference, or if <paramref name="buffer"/> is empty and the rig has a nonempty stream.</returns>
         /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and the length of
         /// <paramref name="buffer"/> differs from <see cref="BindingSet.StreamSize"/>. An empty buffer for a rig whose
         /// stream isn't empty doesn't throw, and the method returns a default stream instead. Without safety checks,
         /// the method returns a default stream for any length mismatch.</exception>
-        public static AnimationStream CreateReadOnly(BlobAssetReference<RigDefinition> rig, NativeArray<AnimatedData> buffer)
+        public static AnimationStream CreateReadOnly(ref RigDefinition rig, NativeArray<AnimatedData> buffer)
         {
-            if (rig == default || (buffer.Length == 0 && rig.Value.Bindings.StreamSize != 0))
+            if (BlobReferenceUtility.IsNull(ref rig) || (buffer.Length == 0 && rig.Bindings.StreamSize != 0))
                 return default;
 
-            ValidateAnimatedDataLength(rig, buffer.Length);
-            if (buffer.Length != rig.Value.Bindings.StreamSize)
+            ValidateAnimatedDataLength(ref rig, buffer.Length);
+            if (buffer.Length != rig.Bindings.StreamSize)
                 return default;
 
-            unsafe { return CreateView(rig, buffer, buffer.GetUnsafeReadOnlyPtr(), true); }
+            unsafe { return CreateView(BlobReferenceUtility.AddressOf(ref rig), buffer, buffer.GetUnsafeReadOnlyPtr(), true); }
         }
 
         /// <summary>
@@ -365,30 +384,27 @@ namespace Unity.Animations
         /// <remarks>
         /// The stream reads the memory of <paramref name="buffer"/>. The stream doesn't copy the data or take
         /// ownership of the list. The list must stay valid, and must not reallocate, while you use the stream.
-        ///
-        /// The safety system can't check this stream. To use it in a job field, mark the field with
-        /// `[NativeDisableContainerSafetyRestriction]`.
         /// </remarks>
         /// <param name="rig">The rig definition that describes the layout of the animated data in
         /// <paramref name="buffer"/>.</param>
         /// <param name="buffer">The <see cref="UnsafeList{T}"/> of <see cref="AnimatedData"/> that the stream views.
         /// Its length must equal <see cref="BindingSet.StreamSize"/>.</param>
         /// <returns>A read-only <see cref="AnimationStream"/>. Returns a default stream if <paramref name="rig"/> is
-        /// the default value, or if <paramref name="buffer"/> is empty and the rig has a nonempty stream.</returns>
+        /// a null reference, or if <paramref name="buffer"/> is empty and the rig has a nonempty stream.</returns>
         /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and the length of
         /// <paramref name="buffer"/> differs from <see cref="BindingSet.StreamSize"/>. An empty buffer for a rig whose
         /// stream isn't empty doesn't throw, and the method returns a default stream instead. Without safety checks,
         /// the method returns a default stream for any length mismatch.</exception>
-        internal static AnimationStream CreateReadOnly(BlobAssetReference<RigDefinition> rig, UnsafeList<AnimatedData> buffer)
+        internal static AnimationStream CreateReadOnly(ref RigDefinition rig, UnsafeList<AnimatedData> buffer)
         {
-            if (rig == default || (buffer.Length == 0 && rig.Value.Bindings.StreamSize != 0))
+            if (BlobReferenceUtility.IsNull(ref rig) || (buffer.Length == 0 && rig.Bindings.StreamSize != 0))
                 return default;
 
-            ValidateAnimatedDataLength(rig, buffer.Length);
-            if (buffer.Length != rig.Value.Bindings.StreamSize)
+            ValidateAnimatedDataLength(ref rig, buffer.Length);
+            if (buffer.Length != rig.Bindings.StreamSize)
                 return default;
 
-            unsafe { return new AnimationStream(rig, buffer.Ptr, true); }
+            unsafe { return new AnimationStream(BlobReferenceUtility.AddressOf(ref rig), buffer.Ptr, true); }
         }
 
         /// <summary>
@@ -396,19 +412,16 @@ namespace Unity.Animations
         /// </summary>
         /// <remarks>
         /// The stream reads the default values that are stored in <paramref name="rig"/>. It doesn't allocate or copy
-        /// them. Use <see cref="Create(BlobAssetReference{RigDefinition}, Allocator)"/> when you need default values
+        /// them. Use <see cref="Create(ref RigDefinition, Allocator)"/> when you need default values
         /// that you can write to.
-        ///
-        /// The safety system can't check this stream. To use it in a job field, mark the field with
-        /// `[NativeDisableContainerSafetyRestriction]`.
         /// </remarks>
         /// <param name="rig">The rig definition whose default values the stream views.</param>
         /// <returns>A read-only <see cref="AnimationStream"/> that views the default values of
-        /// <paramref name="rig"/>. Returns a default stream if <paramref name="rig"/> is the default value.</returns>
+        /// <paramref name="rig"/>. Returns a default stream if <paramref name="rig"/> is a null reference.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static AnimationStream FromDefaultValues(BlobAssetReference<RigDefinition> rig)
+        public static AnimationStream FromDefaultValues(ref RigDefinition rig)
         {
-            unsafe { return rig == default ? default : new AnimationStream(rig, rig.Value.DefaultValues.GetUnsafePtr(), true); }
+            unsafe { return BlobReferenceUtility.IsNull(ref rig) ? default : new AnimationStream(BlobReferenceUtility.AddressOf(ref rig), rig.DefaultValues.GetUnsafePtr(), true); }
         }
 
         /// <summary>
@@ -416,37 +429,37 @@ namespace Unity.Animations
         /// </summary>
         /// <remarks>
         /// The method fills the buffer, which holds <see cref="BindingSet.StreamSize"/> elements, with the default
-        /// values of the rig, and clears the channel masks. Call <see cref="Dispose()"/> or
-        /// <see cref="Dispose(JobHandle)"/> on one copy of the stream to free the buffer. If safety checks are enabled,
+        /// values of the rig, and clears the channel masks. Call <see cref="Dispose()"/> to free the buffer,
+        /// for example with a `using` statement. If safety checks are enabled,
         /// any copy of the stream throws an `ObjectDisposedException` when you use it after you dispose the stream.
         /// </remarks>
         /// <param name="rig">The rig definition that describes the layout of the animated data.</param>
         /// <param name="allocator">The <see cref="Allocator"/> to use to allocate the buffer. The stream frees the
         /// buffer with the same allocator.</param>
         /// <returns>A read-write <see cref="AnimationStream"/>. Returns a default stream if <paramref name="rig"/> is
-        /// the default value.</returns>
+        /// a null reference.</returns>
         /// <exception cref="ArgumentException">Thrown if safety checks are enabled and <paramref name="allocator"/> is
         /// <see cref="Allocator.Invalid"/> or <see cref="Allocator.None"/>.</exception>
-        public static AnimationStream Create(BlobAssetReference<RigDefinition> rig, Allocator allocator)
+        public static AnimationStream Create(ref RigDefinition rig, Allocator allocator)
         {
-            if (rig == default)
+            if (BlobReferenceUtility.IsNull(ref rig))
                 return default;
 
             ValidateAllocator(allocator);
 
-            var length = rig.Value.Bindings.StreamSize;
+            var length = rig.Bindings.StreamSize;
             unsafe
             {
                 var buffer = AllocateBuffer(length, allocator);
-                UnsafeUtility.MemCpy(buffer, rig.Value.DefaultValues.GetUnsafePtr(), UnsafeUtility.SizeOf<AnimatedData>() * length);
+                UnsafeUtility.MemCpy(buffer, rig.DefaultValues.GetUnsafePtr(), UnsafeUtility.SizeOf<AnimatedData>() * length);
 
-                var stream = new AnimationStream(rig, buffer, false);
+                var stream = new AnimationStream(BlobReferenceUtility.AddressOf(ref rig), buffer, false);
                 stream.m_ChannelPassMasks.Clear();
                 stream.m_ChannelFrameMasks.Clear();
                 stream.m_Allocator = allocator;
                 stream.m_BufferLength = length;
                 stream.m_Safety = CollectionHelper.CreateSafetyHandle(allocator);
-                CollectionHelper.SetStaticSafetyId<AnimationStream>(ref stream.m_Safety, ref s_SafetyId.Data);
+                CollectionHelper.SetStaticSafetyId(ref stream.m_Safety, ref s_SafetyId.Data, "AnimationStream");
                 return stream;
             }
         }
@@ -462,7 +475,7 @@ namespace Unity.Animations
         /// Releases the stream.
         /// </summary>
         /// <remarks>
-        /// For a stream created with <see cref="Create(BlobAssetReference{RigDefinition}, Allocator)"/>, this method
+        /// For a stream created with <see cref="Create(ref RigDefinition, Allocator)"/>, this method
         /// frees the buffer. Copies of the stream share the buffer, so call this method on only one copy. For any other
         /// stream, this method resets only the copy that you call it on to a default stream. It doesn't touch the
         /// memory that the stream points to. If you call it on a default stream, it has no effect. A stream that owned
@@ -492,54 +505,6 @@ namespace Unity.Animations
             ResetAfterFree();
         }
 
-        /// <summary>
-        /// Releases the stream after a job completes.
-        /// </summary>
-        /// <remarks>
-        /// For a stream created with <see cref="Create(BlobAssetReference{RigDefinition}, Allocator)"/>, this method
-        /// schedules a job that frees the buffer after <paramref name="inputDeps"/> completes. The stream resets to a
-        /// default stream immediately, but the buffer isn't freed until the scheduled job runs. Pass the handles of
-        /// all jobs that use the stream or its copies as <paramref name="inputDeps"/>. For any other stream, this
-        /// method resets only the copy that you call it on and returns <paramref name="inputDeps"/>.
-        /// </remarks>
-        /// <param name="inputDeps">The jobs that must complete before the buffer is freed.</param>
-        /// <returns>The handle of the job that frees the buffer. Returns <paramref name="inputDeps"/> if the stream
-        /// doesn't own its buffer or isn't created.</returns>
-        /// <exception cref="ObjectDisposedException">Thrown if safety checks are enabled and the buffer of the stream
-        /// is already freed.</exception>
-        [ExcludeFromBurstCompatTesting("Schedules a job")]
-        public JobHandle Dispose(JobHandle inputDeps)
-        {
-            if (!IsCreated)
-            {
-                ValidateNotAlreadyDisposed();
-                return inputDeps;
-            }
-
-            if (m_Allocator <= Allocator.None)
-            {
-                this = default;
-                return inputDeps;
-            }
-
-            JobHandle jobHandle;
-            unsafe
-            {
-                var dispose = new AnimationStreamDispose
-                {
-                    m_Buffer = this.GetUnsafePtr(),
-                    m_Length = m_BufferLength,
-                    m_Allocator = m_Allocator,
-                    m_Safety = m_Safety,
-                };
-                jobHandle = new AnimationStreamDisposeJob { Data = dispose }.Schedule(inputDeps);
-            }
-
-            AtomicSafetyHandle.Release(m_Safety);
-            ResetAfterFree();
-            return jobHandle;
-        }
-
         // Keeps the released safety handle, so that disposing the same stream again throws
         void ResetAfterFree()
         {
@@ -564,14 +529,14 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns a read-only AnimationStream containing the default values of the RigDefintion.
+        /// Returns a read-only AnimationStream containing the default values of the RigDefinition.
         /// </summary>
         /// <returns>A read-only AnimationStream initialized with the rig's default values.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public readonly AnimationStream GetDefaultValues()
         {
             ValidateIsNotNull();
-            unsafe { return new AnimationStream(m_Rig, Rig.DefaultValues.GetUnsafePtr(), true); }
+            unsafe { return new AnimationStream(m_Rig.m_Ptr, Rig.DefaultValues.GetUnsafePtr(), true); }
         }
 
         /// <summary>
@@ -726,7 +691,7 @@ namespace Unity.Animations
             CheckRead();
             ValidateIndexBoundsForEntityId(index);
 
-            return m_EntityIdData.GetRO(index);
+            return m_EntityIdData.Get(index);
         }
 
         /// <summary>
@@ -1685,7 +1650,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the read only interpolated data chunks.
+        /// The interpolated data chunks of the stream, as a read-only array.
         /// </summary>
         public readonly NativeArray<float4>.ReadOnly InterpolatedDataChunksReadOnly
         {
@@ -1713,7 +1678,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the read only discrete data chunks.
+        /// The discrete data chunks of the stream, as a read-only array.
         /// </summary>
         public readonly NativeArray<int4>.ReadOnly DiscreteDataChunksReadOnly
         {
@@ -1741,7 +1706,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the read only rotation data chunks.
+        /// The rotation data chunks of the stream, as a read-only array.
         /// </summary>
         public readonly NativeArray<quaternion4>.ReadOnly RotationDataChunksReadOnly
         {
@@ -1781,7 +1746,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the bone translation count.
+        /// The number of translation channels in the stream.
         /// </summary>
         public readonly int TranslationCount
         {
@@ -1790,7 +1755,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total rotation count.
+        /// The number of rotation channels in the stream.
         /// </summary>
         public readonly int RotationCount
         {
@@ -1799,7 +1764,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total bone scale count.
+        /// The number of scale channels in the stream.
         /// </summary>
         public readonly int ScaleCount
         {
@@ -1808,7 +1773,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total generic float count
+        /// The number of generic float channels in the stream.
         /// </summary>
         public readonly int FloatCount
         {
@@ -1817,7 +1782,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total generic integer count
+        /// The number of generic integer channels in the stream.
         /// </summary>
         public readonly int IntCount
         {
@@ -1862,8 +1827,12 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Pass channel masks, cleared at the beginning of each frame.
+        /// Channel masks that record which channels have been modified during the current pass.
         /// </summary>
+        /// <remarks>
+        /// A pass is one evaluation of the animation graph within a frame, such as the default or the late animation graph pass.
+        /// The pass channel masks are cleared at the beginning of each pass.
+        /// </remarks>
         public readonly ChannelMask PassMask
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1871,8 +1840,11 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Frame channel masks, cleared at the beginning of each frame.
+        /// Channel masks that record which channels have been modified during the current frame.
         /// </summary>
+        /// <remarks>
+        /// The frame channel masks are cleared at the beginning of each frame.
+        /// </remarks>
         public readonly ChannelMask FrameMask
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2310,24 +2282,8 @@ namespace Unity.Animations
         }
     }
 
-    [NativeContainer]
-    unsafe struct AnimationStreamDispose
+    struct AnimationStreamSafetyIdKey
     {
-        [NativeDisableUnsafePtrRestriction]
-        internal void* m_Buffer;
-        internal int m_Length;
-        internal Allocator m_Allocator;
-
-        internal AtomicSafetyHandle m_Safety;
-
-        public void Dispose() => AnimationStream.FreeBuffer(m_Buffer, m_Length, m_Allocator);
-    }
-
-    struct AnimationStreamDisposeJob : IJob
-    {
-        internal AnimationStreamDispose Data;
-
-        public void Execute() => Data.Dispose();
     }
 
     sealed class AnimationStreamDebugView
@@ -2368,7 +2324,7 @@ namespace Unity.Animations
             EntityIdCount = stream.EntityIdCount;
             EntityIds = new EntityId[EntityIdCount];
             for (var i = 0; i < EntityIdCount; i++)
-                EntityIds[i] = stream.m_EntityIdData.GetRO(i);
+                EntityIds[i] = stream.m_EntityIdData.Get(i);
 
             ChannelPassMask = stream.m_ChannelPassMasks;
             ChannelFrameMask = stream.m_ChannelFrameMasks;

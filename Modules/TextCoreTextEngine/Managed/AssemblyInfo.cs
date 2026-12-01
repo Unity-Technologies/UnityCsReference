@@ -26,6 +26,7 @@ using System.Runtime.CompilerServices;
 
 // Make internal visible to UIElements module.
 [assembly: InternalsVisibleTo("UnityEngine.UIElementsModule")]
+[assembly: InternalsVisibleTo("UnityEngine.UIElementsControlsModule")]
 [assembly: InternalsVisibleTo("UnityEngine.ImguiModule")]
 [assembly: InternalsVisibleTo("UnityEngine.UI.Tests")]
 [assembly: InternalsVisibleTo("EditorGUI.Tests.Playmode")]

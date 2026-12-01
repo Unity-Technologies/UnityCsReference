@@ -17,9 +17,9 @@ namespace Unity.Animations
     /// <see cref="BlobObjectReference{T}"/> instead. The copy stays alive until you dispose the reference, so you can
     /// give it to jobs, and you can dispose the blob asset right away.
     ///
-    /// The following example uses the `Unity.Animations`, `Unity.Collections`, `Unity.Entities`, `Unity.Jobs`, and
-    /// `UnityEngine` namespaces. It builds a rig definition, copies it into a `BlobObjectReference`, disposes the blob
-    /// asset, and reads the rig from a job.
+    /// The following example uses the `Unity.Animations`, `Unity.Burst`, `Unity.Collections`, `Unity.Entities`,
+    /// `Unity.Jobs`, and `UnityEngine` namespaces. It builds a custom blob asset with a `BlobBuilder`, copies it into a
+    /// `BlobObjectReference`, disposes the blob asset, and reads the copy from a job.
     /// </remarks>
     /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/BlobAssetReferenceExtensionsExample.cs#ToBlobObjectReference}]]></code>

@@ -127,6 +127,7 @@ namespace UnityEngine.UIElements
         ComponentManager,
         ComponentTypeSet,
         NativeTransformUtils, // holds a pointer into InitialStyle data, so it must stay after it
+        PanelRenderers,
         Count
     }
 
@@ -206,7 +207,7 @@ namespace UnityEngine.UIElements
         }
     }
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEditor.GraphToolkitModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEditor.GraphToolkitModule", "UnityEngine.UIElementsControlsModule")]
     internal static partial class UIElementsUtility
     {
 
@@ -231,9 +232,11 @@ namespace UnityEngine.UIElements
         [AutoStaticsCleanupOnCodeReload]
         internal static Color editorPlayModeTintColor = Color.white;
         // The usual height used for a control, such as a one-line text field. See --unity-metrics-single_line-height and EditorGUIUtility.singleLineHeight.
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static readonly float singleLineHeight = 18;
 
         public const string hiddenClassName = "unity-hidden";
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static readonly UniqueStyleString hiddenClassNameUnique = new(hiddenClassName);
 
         internal const ExtraVertexChannels k_AllExtraChannels =
@@ -266,7 +269,11 @@ namespace UnityEngine.UIElements
         }
 
         // The host OS, not Application.platform: Web builds report WebGLPlayer on every host.
-        internal static bool isCommandActionKeyPlatform => SystemInfo.operatingSystemFamily == OperatingSystemFamily.MacOSX;
+        internal static bool isCommandActionKeyPlatform
+        {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+            get => SystemInfo.operatingSystemFamily == OperatingSystemFamily.MacOSX;
+        }
 
         [AutoStaticsCleanupOnCodeReload]
         static internal List<Panel> s_PanelsIterationList = new List<Panel>();
@@ -360,6 +367,7 @@ namespace UnityEngine.UIElements
             return s_UIElementsCache.GetEnumerator();
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static float PixelsPerUnitScaleForElement(VisualElement ve, Sprite sprite)
         {
             if (ve == null || ve.elementPanel == null || sprite == null)
@@ -374,6 +382,7 @@ namespace UnityEngine.UIElements
         [NoAutoStaticsCleanup]
         internal static char[] s_Modifiers = new char[5] { '&', '%', '^', '#', '_' };
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static string ParseMenuName(string menuName)
         {
             if (string.IsNullOrEmpty(menuName))
@@ -443,7 +452,7 @@ namespace UnityEngine.UIElements
 
         internal static void MarkStyleSheetAsUnloaded(StyleSheet styleSheet)
         {
-            // In some situations (i.e. domain reload), all StyleSheets will be unloaded
+            // In some situations (i.e. code reload), all StyleSheets will be unloaded
             // We don't want to record those since the cache won't be used anymore
             if (!s_StopRecordingStyleSheetUnloads)
                 SelectorAccelerationCache.shared.Remove(styleSheet);

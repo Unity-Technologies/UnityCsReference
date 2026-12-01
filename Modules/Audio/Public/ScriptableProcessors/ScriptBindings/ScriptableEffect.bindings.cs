@@ -199,7 +199,7 @@ namespace UnityEngine.Audio
         /// the shared processor type.
         /// </remarks>
         /// <seealso cref="ControlContext.AllocateEffect"/>
-        public struct CreationParameters
+        public ref struct CreationParameters
         {
             /// <summary>
             /// Control under what circumstances <see cref="ProcessorInstance.IControl{TRealtime}.Update"/> will be called.

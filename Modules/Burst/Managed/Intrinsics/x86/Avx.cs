@@ -1152,7 +1152,7 @@ namespace Unity.Burst.Intrinsics
             [DebuggerStepThrough]
             public static v128 mm256_extractf128_ps(v256 a, int imm8)
             {
-                return imm8 != 0 ? a.Hi128 : a.Lo128;
+                return (imm8 & 1) != 0 ? a.Hi128 : a.Lo128;
             }
 
             /// <summary>
@@ -1167,7 +1167,7 @@ namespace Unity.Burst.Intrinsics
             [DebuggerStepThrough]
             public static v128 mm256_extractf128_pd(v256 a, int imm8)
             {
-                return imm8 != 0 ? a.Hi128 : a.Lo128;
+                return (imm8 & 1) != 0 ? a.Hi128 : a.Lo128;
             }
 
             /// <summary>
@@ -1182,7 +1182,7 @@ namespace Unity.Burst.Intrinsics
             [DebuggerStepThrough]
             public static v128 mm256_extractf128_si256(v256 a, int imm8)
             {
-                return imm8 != 0 ? a.Hi128 : a.Lo128;
+                return (imm8 & 1) != 0 ? a.Hi128 : a.Lo128;
             }
 
             /// <summary>

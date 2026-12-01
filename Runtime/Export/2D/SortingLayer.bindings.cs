@@ -2,6 +2,7 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using System;
 using UnityEngine.Bindings;
 using UnityEngine.Internal;
 using Unity.Scripting.LifecycleManagement;
@@ -35,14 +36,13 @@ namespace UnityEngine
 
         // Delegate for layer add/remove/changed events
         public delegate void LayerCallback(SortingLayer layer);
-        internal delegate void LayerChangedCallback();
 
         [AutoStaticsCleanupOnCodeReload]
         public static LayerCallback onLayerAdded;
         [AutoStaticsCleanupOnCodeReload]
         public static LayerCallback onLayerRemoved;
         [AutoStaticsCleanupOnCodeReload]
-        internal static LayerChangedCallback onLayerChanged;
+        internal static Action onLayerChanged;
 
         [FreeFunction("GetTagManager().GetSortingLayerIDs")]
         extern private static int[] GetSortingLayerIDsInternal();

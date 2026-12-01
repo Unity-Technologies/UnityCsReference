@@ -9,9 +9,11 @@ using Unity.Collections.LowLevel.Unsafe;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine.TextCore;
 using UnityEngine.TextCore.Text;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal partial class UITKTextHandle
     {
         internal ATGTextEventHandler m_ATGTextEventHandler;
@@ -69,15 +71,16 @@ namespace UnityEngine.UIElements
 
             EnsureNonEmptyBufferForInputField();
 
+            var scale = GetPixelsPerPoint();
             if (widthMode == VisualElement.MeasureMode.Undefined || widthMode == VisualElement.MeasureMode.MinContent || float.IsNaN(width) || float.IsNegative(width))
                 nativeSettings.screenWidth = TextLib.k_unconstrainedScreenSize;
             else
-                nativeSettings.screenWidth = (int)(width * 64.0f);
+                nativeSettings.screenWidth = Mathf.RoundToInt(width * 64.0f * scale);
 
             if (heightMode == VisualElement.MeasureMode.Undefined || heightMode == VisualElement.MeasureMode.MinContent || float.IsNaN(height) || float.IsNegative(height))
                 nativeSettings.screenHeight = TextLib.k_unconstrainedScreenSize;
             else
-                nativeSettings.screenHeight = (int)(height * 64.0f);
+                nativeSettings.screenHeight = Mathf.RoundToInt(height * 64.0f * scale);
 
             nativeSettings.minContentMeasure = widthMode == VisualElement.MeasureMode.MinContent;
 
@@ -86,7 +89,8 @@ namespace UnityEngine.UIElements
                 textGenerationInfo = TextGenerationInfo.Create(IsCachedPermanent);
             }
 
-            pixelPreferedSize = textLib.MeasureText(nativeSettings, textGenerationInfo);
+            var size = textLib.MeasureText(nativeSettings, textGenerationInfo);
+            pixelPreferedSize = new Vector2(Mathf.Ceil(size.x), Mathf.Ceil(size.y));
         }
 
         public (NativeTextInfo, bool) UpdateNative()
@@ -117,6 +121,7 @@ namespace UnityEngine.UIElements
                     if (!IsCachedPermanentATG)
                     {
                         m_TextElement.uitkTextHandle.CacheTextGenerationInfo();
+                        m_TextElement.uitkTextHandle.editingStateNeedsSync = true;
                         textInfo = textLib.GenerateText(nativeSettings, textGenerationInfo, ref wasCached);
                     }
                 }
@@ -252,6 +257,22 @@ namespace UnityEngine.UIElements
         }
 
 #nullable enable
+        // Wraps against the size layout measured with, not the pixel-snapped rect, so text sized to its content fits at its own width.
+        internal Vector2 GetUnsnappedContentSize()
+        {
+            ref var node = ref m_TextElement.layoutNode;
+            if (node.IsUndefined)
+                return m_TextElement.contentRect.size;
+
+            ref var cachedLayout = ref node.Cache.CachedLayout;
+            if (cachedLayout.ComputedWidth < 0 || cachedLayout.ComputedHeight < 0)
+                return m_TextElement.contentRect.size;
+
+            float width = cachedLayout.ComputedWidth - node.LayoutPaddingLeft - node.LayoutPaddingRight - node.LayoutBorderLeft - node.LayoutBorderRight;
+            float height = cachedLayout.ComputedHeight - node.LayoutPaddingTop - node.LayoutPaddingBottom - node.LayoutBorderTop - node.LayoutBorderBottom;
+            return new Vector2(Mathf.Max(0, width), Mathf.Max(0, height));
+        }
+
         internal bool ConvertUssToNativeTextGenerationSettings(string? textToMeasure = null, float? fontsize = null)
         {
             var scale = GetPixelsPerPoint();
@@ -309,34 +330,8 @@ namespace UnityEngine.UIElements
             nativeSettings.fontWeight = (sourcefontStyle & FontStyles.Bold) == FontStyles.Bold ? TextFontWeight.Bold : TextFontWeight.Regular;
 
             // The screenRect in TextCore is not properly implemented with regards to the offset part, so zero it out for now and we will add it ourselves later
-            var size = m_TextElement.contentRect.size;
+            var size = GetUnsnappedContentSize();
 
-            if (textGenerationInfo != IntPtr.Zero)
-            {
-                LayoutTextMeasureNative.GetTGIMeasuredWidths(textGenerationInfo, out var tgiMeasuredWidth, out var tgiRoundedWidth, out var tgiPixelsPerPoint);
-                if (tgiRoundedWidth != 0 && tgiPixelsPerPoint == scale)
-                {
-                    ATGMeasuredWidth = tgiMeasuredWidth;
-                    ATGRoundedWidth = tgiRoundedWidth;
-                    LastPixelPerPoint = scale;
-                }
-            }
-
-            // If the size is the last rounded size, we use the cached size before the rounding that was calculated
-            if (ATGMeasuredWidth.HasValue && Mathf.Abs(size.x - ATGRoundedWidth) < 0.01f && LastPixelPerPoint == scale)
-            {
-                size.x = ATGMeasuredWidth.Value;
-            }
-            else
-            {
-                //the size has change, we need to save that information
-                ATGRoundedWidth = size.x;
-                ATGMeasuredWidth = null;
-            }
-
-            // The Value should already be aligned (to the nearest pixel if the value is from the layout, to 1/64 pixels if
-            // it is from a previous text measurement) but the float representation might be inexact with some scale factor.
-            // Doing an extra round prevent problems unlike truncating.
             nativeSettings.screenWidth = Mathf.RoundToInt(size.x * 64.0f * scale);
             nativeSettings.screenHeight =  Mathf.RoundToInt(size.y * 64.0f * scale);
 
@@ -465,6 +460,7 @@ namespace UnityEngine.UIElements
         {
             if (IsCachedPermanentATG)
             {
+                m_TextElement.SyncSelectionStateFromNative();
                 m_ATGTextEventHandler?.UnRegisterHyperlinkCallbacks();
             }
             m_TextElement.DisposeProcessedTextBuffer();

@@ -18,7 +18,7 @@ namespace UnityEditor.AdaptivePerformance.Editor
         internal const string k_LegacyRootPath = "Assets/Adaptive Performance";
 
         // Migration runs at most once per editor session, so a project that cannot be migrated
-        // (read-only assets, colliding names) does not retry and re-log on every domain reload.
+        // (read-only assets, colliding names) does not retry and re-log on every code reload.
         const string k_SessionKey_Migrated = "AdaptivePerformance.MigratedSettingsFolder";
 
         [InitializeOnLoadMethod]

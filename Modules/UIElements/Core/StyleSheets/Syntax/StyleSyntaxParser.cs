@@ -8,6 +8,7 @@ using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements.StyleSheets.Syntax
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal class StyleSyntaxParser
     {
         private List<Expression> m_ProcessExpressionList = new List<Expression>();

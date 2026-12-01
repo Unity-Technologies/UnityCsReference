@@ -225,7 +225,7 @@ namespace UnityEngine.UIElements
             return copy;
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal static Background FromObject(object obj)
         {
             var texture = obj as Texture2D;

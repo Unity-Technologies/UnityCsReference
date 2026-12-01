@@ -55,7 +55,7 @@ namespace UnityEditor.Overlays
         }
     }
 
-    // An overlay background color preference is expected to persist across sessions and domain reloads, but it will NOT persist across theme
+    // An overlay background color preference is expected to persist across sessions and code reloads, but it will NOT persist across theme
     // changes, since the overlay text color will change and likely be incompatible with the previous background color, hindering accessibility.
     // All floating (displayed OVER window) overlays are expected to take on the custom color.
     // All docked (displacing window) overlays are expected to maintain the default toolbar color, since they do not obstruct the view.

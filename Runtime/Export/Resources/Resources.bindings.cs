@@ -84,9 +84,12 @@ namespace UnityEngine
             }
 
             [RequiredByNativeCode]
-            private static void GetAdditionalRoots(IntPtr state)
+            private static unsafe void GetAdditionalRoots(IntPtr state)
             {
-                Unity.Entities.UnityObjectRefUtility.MarkAssetGarbageCollectionRoots(state);
+                var entitiesRoots = new UnsafeList<EntityId>(256, Allocator.Temp);
+                Unity.Entities.UnityObjectRefUtility.CollectAssetGarbageCollectionRoots(&entitiesRoots);
+                MarkEntityIdsAsRoot((IntPtr)entitiesRoots.Ptr, entitiesRoots.Length, state);
+                entitiesRoots.Dispose();
                 AdditionalRootsHandler?.Invoke(state);
             }
         }

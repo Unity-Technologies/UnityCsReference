@@ -102,7 +102,7 @@ namespace UnityEditor
 
             public void Load(string reference, bool useGUID)
             {
-                var referencePath = CompilationPipeline.GetAssemblyDefinitionFilePathFromAssemblyReference(reference);
+                var referencePath = CompilationPipeline.FindAssemblyDefinitionFilePathFromAssemblyReference(reference);
                 if (!string.IsNullOrEmpty(referencePath))
                 {
                     asset = AssetDatabase.LoadAssetAtPath<AssemblyDefinitionAsset>(referencePath);
@@ -236,7 +236,7 @@ namespace UnityEditor
 
             extraDataSerializedObject.Update();
 
-            var platforms = CompilationPipeline.GetAssemblyDefinitionPlatforms();
+            var platforms = CompilationPipeline.FindAssemblyDefinitionPlatforms();
             using (new EditorGUI.DisabledScope(m_AssetIsReadonly))
             {
                 if (targets.Length > 1)
@@ -450,7 +450,7 @@ namespace UnityEditor
 
         static void InversePlatformCompatibility(AssemblyDefinitionState state)
         {
-            var platforms = CompilationPipeline.GetAssemblyDefinitionPlatforms();
+            var platforms = CompilationPipeline.FindAssemblyDefinitionPlatforms();
             for (int i = 0; i < platforms.Length; ++i)
                 state.platformCompatibility[i] = !state.platformCompatibility[i];
         }
@@ -840,7 +840,7 @@ namespace UnityEditor
                         };
 
                         // If any references is a GUID, use GUIDs.
-                        var isGuid = CompilationPipeline.GetAssemblyDefinitionReferenceType(reference) == AssemblyDefinitionReferenceType.Guid;
+                        var isGuid = GUIDReference.IsGUIDReference(reference);
                         if (isGuid)
                         {
                             state.useGUIDs = true;
@@ -891,7 +891,7 @@ namespace UnityEditor
                 }
             }
 
-            var platforms = CompilationPipeline.GetAssemblyDefinitionPlatforms();
+            var platforms = CompilationPipeline.FindAssemblyDefinitionPlatforms();
             state.platformCompatibility = new bool[platforms.Length];
 
             state.compatibleWithAnyPlatform = true;
@@ -927,7 +927,7 @@ namespace UnityEditor
         static void SaveAssemblyDefinitionState(AssemblyDefinitionState state)
         {
             var references = state.references;
-            var platforms = CompilationPipeline.GetAssemblyDefinitionPlatforms();
+            var platforms = CompilationPipeline.FindAssemblyDefinitionPlatforms();
 
             CustomScriptAssemblyData data = new CustomScriptAssemblyData();
 
@@ -945,7 +945,7 @@ namespace UnityEditor
                     if (string.IsNullOrEmpty(guid))
                         return r.serializedReference;
 
-                    return CompilationPipeline.GUIDToAssemblyDefinitionReferenceGUID(guid);
+                    return GUIDReference.GUIDToGUIDReference(guid);
                 }).ToArray();
             }
             else
@@ -996,7 +996,7 @@ namespace UnityEditor
             AssetDatabase.ImportAsset(state.path);
         }
 
-        static int GetPlatformIndex(AssemblyDefinitionPlatform[] platforms, string name)
+        static int GetPlatformIndex(CustomScriptAssemblyPlatform[] platforms, string name)
         {
             for (int i = 0; i < platforms.Length; ++i)
             {

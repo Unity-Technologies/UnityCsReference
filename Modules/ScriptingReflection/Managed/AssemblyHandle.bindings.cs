@@ -29,6 +29,9 @@ namespace Unity.Scripting.Reflection
         [NativeMethod(IsThreadSafe = true)]
         static extern IntPtr AssemblyHandleFromAssembly(Assembly assembly);
 
+        [NativeMethod(IsThreadSafe = true)]
+        static extern Assembly GetSystemAssembly(IntPtr assembly);
+
         // Unresolvable types, and skipTypeAndNested with its nested types, are written as zero to keep row order
         [NativeMethod(IsThreadSafe = true)]
         static extern int GetAssemblyTypes(IntPtr assembly, IntPtr skipTypeAndNested, IntPtr outClasses, int capacity);

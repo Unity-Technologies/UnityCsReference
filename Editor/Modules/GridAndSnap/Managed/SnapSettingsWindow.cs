@@ -91,6 +91,7 @@ namespace UnityEditor.Snap
             var gridSettings = GridSettings.instance;
           
             m_GridSize = new LinkedVector3Field(L10n.Tr("Grid Size", null)) { name = "GridSize" };
+            m_GridSize.AddToClassList(Vector3Field.axisColorUssClassName);
             m_GridSize.value = gridSettings.gridSize;
             m_GridSize.style.flexGrow = 1;
             m_GridSize.linked = Mathf.Approximately(m_GridSize.value.x, m_GridSize.value.y) && Mathf.Approximately(m_GridSize.value.x, m_GridSize.value.z);
@@ -109,6 +110,7 @@ namespace UnityEditor.Snap
             rootVisualElement.Q<VisualElement>("GridSizeContainer").Add(m_GridSize);
 
             m_IncrementSnapSize = new LinkedVector3Field(L10n.Tr("Increment Snap", null)) { name = "IncrementSnapSize" };
+            m_IncrementSnapSize.AddToClassList(Vector3Field.axisColorUssClassName);
             m_IncrementSnapSize.value = EditorSnapSettings.move;
             m_IncrementSnapSize.style.flexGrow = 1;
             m_IncrementSnapSize.linked = Mathf.Approximately(m_IncrementSnapSize.value.x, m_IncrementSnapSize.value.y) &&
@@ -128,6 +130,7 @@ namespace UnityEditor.Snap
             rootVisualElement.Q<VisualElement>("IncrementSnapSizeContainer").Add(m_IncrementSnapSize);
 
             m_GridPosition = rootVisualElement.Q<Vector3Field>("GridPositionField");
+            m_GridPosition.AddToClassList(Vector3Field.axisColorUssClassName);
             m_GridPosition.value = gridSettings.position;
             m_GridPosition.isDelayed = true;
             m_GridPosition.tooltip = L10n.Tr("The origin position of the Scene view grid in world space.", null);
@@ -140,6 +143,7 @@ namespace UnityEditor.Snap
             });
 
             m_GridRotation = rootVisualElement.Q<Vector3Field>("GridRotationField");
+            m_GridRotation.AddToClassList(Vector3Field.axisColorUssClassName);
             RefreshGridRotationField();
 
             m_GridRotation.tooltip = L10n.Tr("The rotation of the Scene view grid in world space.", null);

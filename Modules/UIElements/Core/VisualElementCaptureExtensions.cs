@@ -156,7 +156,7 @@ namespace UnityEngine.UIElements
             return CaptureInto(element, panel, destination);
         }
 
-        internal static RenderTextureReadWrite GetCaptureReadWrite(BaseVisualElementPanel panel)
+        static RenderTextureReadWrite GetCaptureReadWrite(BaseVisualElementPanel panel)
         {
             // Takes its sRGB mode from the panel so gamma output is not encoded twice.
             bool gammaOutput = panel.panelRenderer?.effectiveForceGammaRendering ?? false;

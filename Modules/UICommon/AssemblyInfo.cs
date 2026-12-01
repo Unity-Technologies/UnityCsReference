@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 // Modules with broad use of Event's internals (marshalling, event queue, Event.current seams)
 [assembly: InternalsVisibleTo("UnityEngine.IMGUIModule")]
 [assembly: InternalsVisibleTo("UnityEngine.UIElementsModule")]
+[assembly: InternalsVisibleTo("UnityEngine.UIElementsControlsModule")]
 [assembly: InternalsVisibleTo("UnityEngine.InputForUIModule")]
 [assembly: InternalsVisibleTo("UnityEditor.CoreModule")] // Event.CopyFromPtr, internal EventCommandNames
 [assembly: InternalsVisibleTo("UnityEditor.ClothModule")] // EventCommandNames.ModifierKeysChanged

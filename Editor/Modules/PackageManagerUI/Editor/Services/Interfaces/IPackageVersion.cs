@@ -48,7 +48,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         // productDescription is the product description we fetch from the Asset Store server
         string description { get; }
 
-        string minimumUnityVersion { get; }
+        EditorCompatibilityInfo editorCompatibility { get; }
 
         string category { get; }
 

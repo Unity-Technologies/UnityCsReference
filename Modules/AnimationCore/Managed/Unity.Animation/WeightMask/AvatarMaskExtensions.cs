@@ -12,8 +12,8 @@ namespace Unity.Animations
     /// <remarks>
     /// Call <see cref="ToWeightMaskReference(AvatarMask)"/> to get a reference to the weight mask of an avatar mask.
     /// The weight mask has the weight of each transform of the avatar mask. Humanoid body parts aren't part of the
-    /// weight mask. Convert the reference with <see cref="BlobObjectReference{T}.AsBlobAssetReference"/> to read the
-    /// data from jobs. Call <see cref="ToWeightMaskSampler(AvatarMask, BlobAssetReference{RigDefinition}, Allocator)"/>
+    /// weight mask. Read the data through <see cref="BlobObjectReference{T}.Value"/>, also from
+    /// jobs. Call <see cref="ToWeightMaskSampler(AvatarMask, ref RigDefinition, Allocator)"/>
     /// to get the weights of the avatar mask for a rig.
     /// </remarks>
     /// <seealso cref="WeightMask"/>
@@ -53,18 +53,18 @@ namespace Unity.Animations
         /// <param name="allocator">The allocator to use for the memory of the sampler. Use a valid allocator.
         /// <see cref="Allocator.Invalid"/> and <see cref="Allocator.None"/> aren't allowed.</param>
         /// <returns>The new sampler. <see cref="WeightMaskSampler.IsCreated"/> is `false` if
-        /// <paramref name="mask"/> is `null` or `rig.IsCreated` is `false`.</returns>
+        /// <paramref name="mask"/> is `null` or <paramref name="rig"/> is a null reference.</returns>
         /// <exception cref="System.ArgumentException">Thrown if safety checks are enabled and <paramref name="allocator"/>
         /// isn't a valid allocator.</exception>
-        public static WeightMaskSampler ToWeightMaskSampler(this AvatarMask mask, BlobAssetReference<RigDefinition> rig, Allocator allocator)
+        public static WeightMaskSampler ToWeightMaskSampler(this AvatarMask mask, ref RigDefinition rig, Allocator allocator)
         {
             WeightMaskSampler.ValidateAllocator(allocator);
 
-            if (mask == null || !rig.IsCreated)
+            if (mask == null || BlobReferenceUtility.IsNull(ref rig))
                 return default;
 
             using var weightMask = mask.ToWeightMaskReference();
-            return weightMask.IsValid ? weightMask.AsBlobAssetReference().ToWeightMaskSampler(rig, allocator) : default;
+            return weightMask.IsValid ? weightMask.Value.ToWeightMaskSampler(ref rig, allocator) : default;
         }
     }
 }

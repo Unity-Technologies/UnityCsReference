@@ -12,7 +12,7 @@ using UnityEngine.Scripting;
 
 namespace UnityEditor.Shaders
 {
-    [NativeHeader("Modules/ShaderBuildSettingsEditor/Native/ShaderBuildSettings.h")]
+    [NativeHeader("Editor/Modules/ShaderBuildSettingsEditor/Native/ShaderBuildSettings.h")]
     [StaticAccessor("ShaderBuildSettingsScripting", StaticAccessorType.DoubleColon)]
     [RequiredByNativeCode (GenerateProxy = false)]
     [Serializable]

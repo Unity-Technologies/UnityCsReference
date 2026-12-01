@@ -5,9 +5,11 @@
 using Unity.Scripting.LifecycleManagement;
 using System;
 using System.Collections.Generic;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static partial class GroupBoxUtility
     {
         // Keyed by live elements that only (un)register via Attach/DetachToPanelEvent; clearing on

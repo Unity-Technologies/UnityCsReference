@@ -52,7 +52,7 @@ namespace UnityEditor.AdaptivePerformance.Editor
         }
 
         // Reset the metadata to its original state.
-        // Dynamic settings need to be preserved through domain reload.
+        // Dynamic settings need to be preserved through code reload.
         internal void UpdateMetadata()
         {
             m_LoaderMetadata = new Dictionary<string, LoaderInformation>();

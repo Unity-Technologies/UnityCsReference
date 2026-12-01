@@ -35,7 +35,7 @@ namespace UnityEditor.Experimental.Rendering
                     return;
                 }
 
-                // We always allow the BuiltinBakedReflectionSystem, it is set by Unity on domain reload
+                // We always allow the BuiltinBakedReflectionSystem, it is set by Unity on code reload
                 // However, we issue a warning when multiple different IScriptableBakedReflectionSystem have been assigned.
                 if (!(system is BuiltinBakedReflectionSystem)
                     && !(value is BuiltinBakedReflectionSystem)

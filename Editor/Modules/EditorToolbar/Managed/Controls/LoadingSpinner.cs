@@ -13,7 +13,7 @@ namespace UnityEditor.Toolbars;
 
 class LoadingSpinner : Image
 {
-    [NoAutoStaticsCleanup] // Lazy cache of builtin editor icons fetched by fixed name (IconContent); icons survive domain reload, safe to persist.
+    [NoAutoStaticsCleanup] // Lazy cache of builtin editor icons fetched by fixed name (IconContent); icons survive code reload, safe to persist.
     static GUIContent[] s_Wheels;
 
     ValueAnimation<float> m_Animation;

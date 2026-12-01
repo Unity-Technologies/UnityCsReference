@@ -3,6 +3,7 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
+using UnityEngine.Bindings;
 namespace UnityEngine.UIElements;
 
 /// <summary>
@@ -18,6 +19,7 @@ namespace UnityEngine.UIElements;
 /// individually.
 /// </summary>
 /// <typeparam name="TArg">The type of value that can be set on each callback group instantiated using this factory.</typeparam>
+[VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
 internal class EventCallbackGroupFactory<TArg>
 {
     private readonly Func<EventArg<TArg>, EventCallbackGroup> m_CreateGroup;

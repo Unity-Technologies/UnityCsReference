@@ -19,8 +19,8 @@ namespace UnityEngine
     [NativeHeader("Runtime/GameCode/AsyncInstantiate/AsyncInstantiateOperation.h")]
     public partial class AsyncInstantiateOperation : AsyncOperation
     {
-        // Reset on code reload to mirror the old domain-reload behaviour (AsyncInstantiateManager
-        // re-creates it only when domain reload is disabled): dispose the stale source and start fresh.
+        // Reset on code reload to mirror the old code-reload behaviour (AsyncInstantiateManager
+        // re-creates it only when code reload is disabled): dispose the stale source and start fresh.
         [AutoStaticsCleanupOnCodeReload]
         internal static CancellationTokenSource s_GlobalCancellation = new();
 

@@ -16,6 +16,7 @@ namespace UnityEngine
     /// Reference to immutable blob data, that is guaranteed to be alive until the reference is disposed.
     /// </summary>
     [NativeHeader("Modules/Animation/BlobObject/BlobObject.h")]
+    [NativeHeader("Modules/Animation/BlobObject/BlobObject.bindings.h")]
     [StructLayout(LayoutKind.Sequential)]
     [VisibleToOtherModules("UnityEngine.AnimationCoreModule")]
     internal unsafe struct BlobObjectReference : IDisposable
@@ -63,6 +64,12 @@ namespace UnityEngine
         [FreeFunction("BlobObjectReference::CreateOrphan", IsThreadSafe = true)]
         [VisibleToOtherModules("UnityEngine.AnimationCoreModule")]
         internal static extern BlobObjectReference CreateOrphan(ulong typeHash, void* ptr, uint size, int version);
+
+        [FreeFunction("BlobObjectBindings::AcquireBlobObjectLeakToken", IsThreadSafe = true)]
+        internal static extern ulong AcquireLeakToken(int callstacksToSkip);
+
+        [FreeFunction("BlobObjectBindings::ReleaseBlobObjectLeakToken", IsThreadSafe = true)]
+        internal static extern bool ReleaseLeakToken(ulong token);
     }
 
     /// <summary>
@@ -77,8 +84,8 @@ namespace UnityEngine
     /// provides. The management includes garbage collection, deduplication of the `BlobObject` instances that the same
     /// <see cref="MonoBehaviour"/> references, and authoring in the Unity Editor.
     ///
-    /// To store data, call <see cref="SetBlobAsset{T}(BlobAssetReference{T}, int)"/> with a
-    /// <see cref="BlobAssetReference{T}"/>. To read the data, call <see cref="AcquireReference{T}"/> to get a
+    /// To store data, call <see cref="SetBlobAsset{T}(BlobObjectReference{T}, int)"/> with a
+    /// <see cref="BlobObjectReference{T}"/>. To read the data, call <see cref="AcquireReference{T}"/> to get a
     /// reference, read the data through <see cref="BlobObjectReference{T}.Value"/>, and dispose the reference when you
     /// finish with it.
     ///
@@ -285,35 +292,27 @@ namespace UnityEngine
         }
 
         /// <summary>
-        /// Replaces the data stored in this object with a copy of a blob asset.
+        /// Replaces the data stored in this object with a copy of the blob data of a reference.
         /// </summary>
         /// <remarks>
-        /// The object stores a copy of the blob, so you can dispose <paramref name="blobAssetReference"/> after the
-        /// call. The object also stores the type of <typeparamref name="T"/> and the version, and
+        /// The object stores a copy of the blob, so you can dispose <paramref name="reference"/> after the call. The
+        /// object also stores the type of <typeparamref name="T"/> and the version, and
         /// <see cref="AcquireReference{T}(int)"/> returns a valid reference only for the same type and version.
+        ///
+        /// To store a blob asset that you built with a `BlobBuilder`, copy it into a reference first with
+        /// `BlobAssetReferenceExtensions.ToBlobObjectReference`.
         ///
         /// Call this method from the main thread. References that you acquired earlier keep pointing to the previous
         /// data until you dispose them.
         /// </remarks>
-        /// <param name="blobAssetReference">The blob asset to copy. If its `IsCreated` property is `false`, the object
-        /// becomes empty.</param>
+        /// <param name="reference">The reference to the blob data to copy. If it is invalid, the object becomes
+        /// empty.</param>
         /// <param name="version">The version of the layout of <typeparamref name="T"/>. To read the data back, pass the
         /// same version to `AcquireReference`. The default value is 0.</param>
         /// <typeparam name="T">The type of the root of the blob. The type must be unmanaged.</typeparam>
-        public unsafe void SetBlobAsset<T>(BlobAssetReference<T> blobAssetReference, int version = 0) where T : unmanaged
+        public unsafe void SetBlobAsset<T>(BlobObjectReference<T> reference, int version = 0) where T : unmanaged
         {
-            var typeHash = BlobObjectReference<T>.TypeHash;
-            if (blobAssetReference.IsCreated)
-            {
-                SetBlobDataAndHeader(typeHash,
-                    blobAssetReference.GetUnsafePtr(),
-                    (uint)blobAssetReference.m_data.Header->Length,
-                    version);
-            }
-            else
-            {
-                SetBlobDataAndHeader(typeHash, null, 0, version);
-            }
+            SetBlobDataAndHeader(BlobObjectReference<T>.TypeHash, reference.GetUnsafeRootPtr(), reference.PayloadSize, version);
         }
 
         // Points into the live blob data; the pointer is invalidated when the data is replaced or unshared

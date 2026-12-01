@@ -136,6 +136,12 @@ namespace UnityEngine.TextCore.Text
         [NativeMethod(Name = "TextSelectionService::SelectDown")]
         internal static extern int SelectDown(IntPtr textGenerationInfo);
 
+        [NativeMethod(Name = "TextSelectionService::SelectPageUp")]
+        internal static extern int SelectPageUp(IntPtr textGenerationInfo, float pageHeight);
+
+        [NativeMethod(Name = "TextSelectionService::SelectPageDown")]
+        internal static extern int SelectPageDown(IntPtr textGenerationInfo, float pageHeight);
+
         [NativeMethod(Name = "TextSelectionService::SelectTextStart")]
         internal static extern int SelectTextStart(IntPtr textGenerationInfo);
 
@@ -195,6 +201,12 @@ namespace UnityEngine.TextCore.Text
 
         [NativeMethod(Name = "TextSelectionService::MoveDown")]
         internal static extern int MoveDown(IntPtr textGenerationInfo);
+
+        [NativeMethod(Name = "TextSelectionService::MovePageUp")]
+        internal static extern int MovePageUp(IntPtr textGenerationInfo, float pageHeight);
+
+        [NativeMethod(Name = "TextSelectionService::MovePageDown")]
+        internal static extern int MovePageDown(IntPtr textGenerationInfo, float pageHeight);
 
         [NativeMethod(Name = "TextSelectionService::MoveLineStart")]
         internal static extern int MoveLineStart(IntPtr textGenerationInfo);

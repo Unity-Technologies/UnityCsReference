@@ -59,7 +59,7 @@ namespace UnityEditor.VersionControl
         private int refreshInterval = 1000; // this is in MS
         private bool scheduleRefresh = false;
 
-        // Workaround to reload vcs info upon domain reload. TODO: Fix VersionControl.ListControl to get rid of this
+        // Workaround to reload vcs info upon code reload. TODO: Fix VersionControl.ListControl to get rid of this
         [AutoStaticsCleanupOnCodeReload]
         static bool s_DidReload = false;
 

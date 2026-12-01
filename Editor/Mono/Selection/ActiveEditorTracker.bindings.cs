@@ -360,6 +360,18 @@ namespace UnityEditor
         internal static void RebuildAllIfNecessary() { Internal_RebuildAllIfNecessary(); }
 
         [FreeFunction]
+        static extern void Internal_RebuildIfNotBuiltForSelection(
+            [UnityMarshalAs(NativeType.Custom, CustomMarshaller = typeof(NativeHandleMarshaller))]
+            ActiveEditorTracker self);
+        // Unless the editors were built for the current selection and context, rebuilds them if their targets changed, even
+        // while a Scene view rect selection delays rebuilds. Compilation and assembly reloads still block it, as they block every rebuild.
+        internal void RebuildIfNotBuiltForSelection()
+        {
+            EnsureNativeAllocated();
+            Internal_RebuildIfNotBuiltForSelection(this);
+        }
+
+        [FreeFunction]
         static extern void Internal_ForceRebuild(
             [UnityMarshalAs(NativeType.Custom, CustomMarshaller = typeof(NativeHandleMarshaller))]
             ActiveEditorTracker self);

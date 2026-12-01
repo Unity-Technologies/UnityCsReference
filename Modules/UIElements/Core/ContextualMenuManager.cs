@@ -2,6 +2,7 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using UnityEngine.Bindings;
 namespace UnityEngine.UIElements
 {
     /// <summary>
@@ -12,6 +13,7 @@ namespace UnityEngine.UIElements
         // Case 1268159 - Work around for events registered on mouse down, that want to modify the UI. GenericMenu freezes
         // the editor UI when shown, hence latest changes are not displayed if they occured on the frame. So we need to
         // allow to work in 2 steps on Mac. On windows it can already work because menu is displayed on mouse up.
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal bool displayMenuHandledOSX { get; set; }
 
         /// <summary>

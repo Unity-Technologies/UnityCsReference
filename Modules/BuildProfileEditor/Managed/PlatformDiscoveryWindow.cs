@@ -70,6 +70,7 @@ namespace UnityEditor.Build.Profile
         VisualElement m_PlatformConfigs;
         VisualElement m_NameLinks;
         HelpBox m_VariantSelectionWarning;
+        HelpBox m_NDAVariantsBlockedHelpBox;
 
         VisualElement m_SupportedPlatformStatusContainer;
 
@@ -301,6 +302,7 @@ namespace UnityEditor.Build.Profile
             m_ConfigLabel.text = TrText.buildProfileConfigurationLabel;
             m_VariantSelectionWarning = rootVisualElement.Q<HelpBox>("multi-target-platform-variant-selection-warning");
             m_VariantSelectionWarning.text = TrText.noVariantSelectionWarning;
+            m_NDAVariantsBlockedHelpBox = rootVisualElement.Q<HelpBox>("nda-variants-blocked-helpbox");
             m_PlatformConfigs = rootVisualElement.Q<VisualElement>("platform-configs");
 
             m_BuildProfileNameTextField = rootVisualElement.Q<TextField>("build-profile-name");
@@ -410,6 +412,7 @@ namespace UnityEditor.Build.Profile
 
         void OnPackageInfoUpdated()
         {
+            UpdateVariantAccess();
             UpdatePackageSection(m_SelectedCard);
         }
 
@@ -422,6 +425,7 @@ namespace UnityEditor.Build.Profile
                 provider.OnPackageInfoUpdated += OnPackageInfoUpdated;
             }
 
+            UpdateVariantAccess();
             UpdatePackageSection(m_SelectedCard);
             UpdateAddBuildProfileButton();
         }
@@ -466,8 +470,8 @@ namespace UnityEditor.Build.Profile
             {
                 foreach (PlatformPackageEntry entry in listView.itemsSource)
                 {
-                    // Required and already-installed entries are always selected.
-                    if (entry.required || entry.isInstalled)
+                    // Required and already-installed entries are always selected, blocked ones never.
+                    if (entry.required || entry.isInstalled || entry.blocked)
                         continue;
 
                     entry.shouldInstalled = selection;
@@ -499,7 +503,7 @@ namespace UnityEditor.Build.Profile
             {
                 foreach (var package in platformPackageEntries)
                 {
-                    if (!package.isInstalled && !package.required)
+                    if (!package.isInstalled && !package.required && !package.blocked)
                         return false;
                 }
                 return true;
@@ -536,6 +540,7 @@ namespace UnityEditor.Build.Profile
         void ClearWindowData()
         {
             m_PlatformConfigs.Clear();
+            m_NDAVariantsBlockedHelpBox.Hide();
             m_ConfigHelpBox.Clear();
             m_NameLinks.Clear();
             m_AddtionalInfoLabel.Clear();
@@ -590,8 +595,6 @@ namespace UnityEditor.Build.Profile
                     m_SupportedPlatformStatusContainer.Show();
             }
 
-            UpdatePackageSection(card);
-
             if (card.description.Length > 0)
             {
                 m_SelectedDescriptionLabel.text = card.description;
@@ -644,6 +647,10 @@ namespace UnityEditor.Build.Profile
                 m_ConfigLabel.Hide();
                 m_ConfigPanel.Hide();
             }
+
+            // Variant access can deselect variants, so it runs before the package section reads the selection.
+            UpdateVariantAccess();
+            UpdatePackageSection(card);
 
             // Displays the buttons with url.
             var nameAndLinkList = BuildProfileModuleUtil.GetPlatformNameLinkList(card.platformId);
@@ -741,6 +748,67 @@ namespace UnityEditor.Build.Profile
             m_PartnerPackageListView.RefreshItems();
         }
 
+        void UpdateVariantAccess()
+        {
+            var anyBlocked = false;
+            foreach (PreconfiguredSettingsItem item in m_PlatformConfigs.Children())
+            {
+                var accessible = IsVariantAccessible(item.variant, m_SelectedCard);
+                item.SetAccessible(accessible);
+                anyBlocked |= !accessible;
+            }
+
+            if (!anyBlocked)
+            {
+                m_NDAVariantsBlockedHelpBox.Hide();
+                return;
+            }
+
+            m_NDAVariantsBlockedHelpBox.text = GetNDAVariantsBlockedHelpBoxText(m_SelectedCard);
+            m_NDAVariantsBlockedHelpBox.Show();
+        }
+
+        static string GetNDAVariantsBlockedHelpBoxText(BuildProfileCard card)
+        {
+            var ndaAccessMessage = BuildProfileModuleUtil.BuildPlatformNDAAccessMessage(card.platformId);
+            var hasPlatformMessage = !string.IsNullOrEmpty(ndaAccessMessage);
+            var message = hasPlatformMessage ? ndaAccessMessage : TrText.ndaVariantsBlockedHelpBox;
+
+            if (!BuildProfileContext.packageServiceInfoProvider.isUserLoggedIn)
+                return message + "\n\n" + TrText.ndaSignInToCheckAccess;
+
+            return hasPlatformMessage ? message : message + " " + TrText.ndaContactAccountManager;
+        }
+
+        static bool IsVariantAccessible(PreconfiguredSettingsVariant variant, BuildProfileCard card)
+        {
+            if (!variant.IsNDA)
+                return true;
+
+            var platformGuid = Array.IndexOf(card.supportedPlatformGuids, variant.PlatformGuid) >= 0 ? variant.PlatformGuid : card.platformId;
+            return BuildProfileModuleUtil.IsBuildProfileLicensed(platformGuid) && !RequiresBlockedPackage(variant, card);
+        }
+
+        internal static bool RequiresBlockedPackage(PreconfiguredSettingsVariant variant, BuildProfileCard card)
+        {
+            return RequiresBlocked(card.internalPackages) || RequiresBlocked(card.partnerPackages);
+
+            bool RequiresBlocked(BuildTargetDiscovery.PlatformPackageList packageList)
+            {
+                foreach (var package in packageList.recommendedPackages)
+                {
+                    if (Array.IndexOf(variant.RequiredPackages, package.qualifiedName) < 0)
+                        continue;
+
+                    var isInstalled = PackageManager.PackageInfo.IsPackageRegistered(package.qualifiedName);
+                    if (PlatformPackageEntry.IsBlocked(package, isInstalled))
+                        return true;
+                }
+
+                return false;
+            }
+        }
+
         void UpdateSignInRequiredHelpBoxText(BuildProfileCard card)
         {
             var hasRequiredPackages = card.internalPackages.requiredPackages.Length > 0 || card.partnerPackages.requiredPackages.Length > 0
@@ -760,7 +828,7 @@ namespace UnityEditor.Build.Profile
         {
             m_LicenseLines.Clear();
 
-            var licenses = CollectLicenses(entry => true);
+            var licenses = CollectLicenses(entry => !entry.blocked);
             if (licenses.Count == 0)
             {
                 m_LicenseContainer.Hide();

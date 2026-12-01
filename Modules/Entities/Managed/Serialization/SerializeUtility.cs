@@ -608,7 +608,7 @@ namespace Unity.Entities.Serialization
         {
             if (archetype->EntityCount <= 0 || archetype->HasSystemInstanceComponents)
                 return false;
-            if (archetype->HasGameObjectEntities)
+            if (archetype->HasGameObjectEntities || archetype->HasSceneEntities)
                 return false;
             return true;
         }
@@ -631,15 +631,16 @@ namespace Unity.Entities.Serialization
         /// </summary>
         /// <param name="entityManager">The <see cref="EntityManager"/> of the serialized world.</param>
         /// <param name="writer">The serialization object.</param>
-        /// <param name="referencedObjects">The UnityEngine.Object references from the serialized world.</param>
-        public static void SerializeWorld(EntityManager entityManager, BinaryWriter writer, out object[] referencedObjects)
+        /// <param name="referencedObjects">The EntityIds of the UnityEngine.Object references from the serialized world.</param>
+        /// <param name="allocator">The allocator for <paramref name="referencedObjects"/>.</param>
+        public static void SerializeWorld(EntityManager entityManager, BinaryWriter writer, out NativeArray<EntityId> referencedObjects, Allocator allocator)
         {
             var remapSize = entityManager.HighestEntityIndex() + 1;
             var entityRemapInfos = new NativeArray<EntityRemapUtility.EntityRemapInfo>(remapSize, Allocator.Temp);
             var unityObjectRefs = new UnityObjectRefMap(Allocator.Temp);
             SerializeWorldInternal(entityManager, writer, unityObjectRefs, entityRemapInfos,default, Settings.Default);
 
-            referencedObjects = unityObjectRefs.ToObjectArray();
+            referencedObjects = unityObjectRefs.EntityIds.ToArray(allocator);
 
             entityRemapInfos.Dispose();
             unityObjectRefs.Dispose();
@@ -661,14 +662,57 @@ namespace Unity.Entities.Serialization
         /// </summary>
         /// <param name="entityManager">The <see cref="EntityManager"/> of the serialized world.</param>
         /// <param name="writer">The serialization object.</param>
-        /// <param name="referencedObjects">The UnityEngine.Object references from the serialized world.</param>
+        /// <param name="referencedObjects">The EntityIds of the UnityEngine.Object references from the serialized world.</param>
         /// <param name="entityRemapInfos">The entity remapping to apply during serialization.</param>
-        public static void SerializeWorld(EntityManager entityManager, BinaryWriter writer, out object[] referencedObjects, NativeArray<EntityRemapUtility.EntityRemapInfo> entityRemapInfos)
+        /// <param name="allocator">The allocator for <paramref name="referencedObjects"/>.</param>
+        public static void SerializeWorld(EntityManager entityManager, BinaryWriter writer, out NativeArray<EntityId> referencedObjects, NativeArray<EntityRemapUtility.EntityRemapInfo> entityRemapInfos, Allocator allocator)
         {
             var unityObjectRefs = new UnityObjectRefMap(Allocator.Temp);
             SerializeWorldInternal(entityManager, writer, unityObjectRefs, entityRemapInfos, default, Settings.Default);
-            referencedObjects = unityObjectRefs.ToObjectArray();
+            referencedObjects = unityObjectRefs.EntityIds.ToArray(allocator);
             unityObjectRefs.Dispose();
+        }
+
+        const string k_ObjectArrayObsolete = "Use the NativeArray<EntityId> overload, or SerializeUtilityHybrid to work with UnityEngine.Object references.";
+
+        // CoreModule sets these so the obsolete object[] overloads can convert UnityEngine.Object, which this module sits below.
+        [Obsolete("Only backs the obsolete object[] overloads of SerializeWorld and DeserializeWorld; don't add callers.")]
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+        [UnityEngine.Bindings.VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static Func<NativeArray<EntityId>, object[]> EntityIdsToObjects;
+
+        [Obsolete("Only backs the obsolete object[] overloads of SerializeWorld and DeserializeWorld; don't add callers.")]
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+        [UnityEngine.Bindings.VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static Func<object, EntityId> ObjectToEntityId;
+
+        /// <summary>
+        /// Uses a <see cref="BinaryWriter"/> to serialize a <see cref="World"/>.
+        /// </summary>
+        /// <param name="entityManager">The <see cref="EntityManager"/> of the serialized world.</param>
+        /// <param name="writer">The serialization object.</param>
+        /// <param name="referencedObjects">The UnityEngine.Object references from the serialized world.</param>
+        [Obsolete(k_ObjectArrayObsolete)]
+        public static void SerializeWorld(EntityManager entityManager, BinaryWriter writer, out object[] referencedObjects)
+        {
+            SerializeWorld(entityManager, writer, out NativeArray<EntityId> entityIds, Allocator.Temp);
+            referencedObjects = EntityIdsToObjects(entityIds);
+            entityIds.Dispose();
+        }
+
+        /// <summary>
+        /// Uses a <see cref="BinaryWriter"/> to serialize a <see cref="World"/>.
+        /// </summary>
+        /// <param name="entityManager">The <see cref="EntityManager"/> of the serialized world.</param>
+        /// <param name="writer">The serialization object.</param>
+        /// <param name="referencedObjects">The UnityEngine.Object references from the serialized world.</param>
+        /// <param name="entityRemapInfos">The entity remapping to apply during serialization.</param>
+        [Obsolete(k_ObjectArrayObsolete)]
+        public static void SerializeWorld(EntityManager entityManager, BinaryWriter writer, out object[] referencedObjects, NativeArray<EntityRemapUtility.EntityRemapInfo> entityRemapInfos)
+        {
+            SerializeWorld(entityManager, writer, out NativeArray<EntityId> entityIds, entityRemapInfos, Allocator.Temp);
+            referencedObjects = EntityIdsToObjects(entityIds);
+            entityIds.Dispose();
         }
 
         /// <summary>
@@ -1056,25 +1100,27 @@ namespace Unity.Entities.Serialization
         /// </summary>
         /// <param name="manager">The <see cref="ExclusiveEntityTransaction"/> object ensuring that the deserialization is atomic.</param>
         /// <param name="reader">The deserialization object.</param>
-        /// <param name="unityObjectArray">The UnityEngine.Object references that are patched in during deserialization.</param>
-        public static unsafe void DeserializeWorld(ExclusiveEntityTransaction manager, BinaryReader reader, object[] unityObjectArray = null)
+        /// <param name="unityObjects">The EntityIds of the UnityEngine.Object references that are patched in during deserialization.</param>
+        public static unsafe void DeserializeWorld(ExclusiveEntityTransaction manager, BinaryReader reader, NativeArray<EntityId> unityObjects = default)
         {
-            // So we do this to keep compatibility
-            NativeArray<EntityId> unityObjects = default;
-            if (unityObjectArray != null && unityObjectArray.Length > 0)
-            {
-                unityObjects = new NativeArray<EntityId>(unityObjectArray.Length, Allocator.Temp);
-
-                for (int i = 0; i < unityObjectArray.Length; i++)
-                {
-                    unityObjects[i] = CoreModuleLightShim.Hooks.GetEntityId(unityObjectArray[i]);
-                }
-            }
-            else
-            {
+            if (!unityObjects.IsCreated)
                 unityObjects = new NativeArray<EntityId>(0, Allocator.Temp);
-            }
             DeserializeWorldInternal(manager, reader, out _, 0, 0, unityObjects);
+        }
+
+        /// <summary>
+        /// Deserializes a <see cref="World"/> object.
+        /// </summary>
+        /// <param name="manager">The <see cref="ExclusiveEntityTransaction"/> object ensuring that the deserialization is atomic.</param>
+        /// <param name="reader">The deserialization object.</param>
+        /// <param name="unityObjectArray">The UnityEngine.Object references that are patched in during deserialization.</param>
+        [Obsolete(k_ObjectArrayObsolete)]
+        public static void DeserializeWorld(ExclusiveEntityTransaction manager, BinaryReader reader, object[] unityObjectArray)
+        {
+            var unityObjects = new NativeArray<EntityId>(unityObjectArray?.Length ?? 0, Allocator.Temp);
+            for (int i = 0; i < unityObjects.Length; i++)
+                unityObjects[i] = ObjectToEntityId(unityObjectArray[i]);
+            DeserializeWorld(manager, reader, unityObjects);
             unityObjects.Dispose();
         }
 
@@ -1088,7 +1134,7 @@ namespace Unity.Entities.Serialization
                     var filePath = ((StreamBinaryReader) reader).FilePath;
                     var readCommands = new UnsafeList<ReadCommand>(1, Allocator.Persistent);
                     FillReadCommands(dotsReader, &readCommands, out var status);
-                    CoreModuleLightShim.Hooks.ReadFile(filePath, readCommands.Ptr, (uint)readCommands.Length, AssetLoadingSubsystem.EntitiesScene);
+                    FileRead.ReadFile(filePath, readCommands.Ptr, (uint)readCommands.Length, (int)AssetLoadingSubsystem.EntitiesScene);
                     readCommands.Dispose();
                     EndDeserializeWorld(manager, dotsReader, ref status, out deserializationResult, externalEntitiesRefRange, sceneSectionIndex, unityObjects);
                     return;

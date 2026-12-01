@@ -6,11 +6,13 @@ using Unity.Scripting.LifecycleManagement;
 using System;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements.UIR;
+using UnityEngine.Bindings;
 
 #pragma warning disable CS0618 // TextSettings.defaultFontAsset is obsolete
 
 namespace UnityEngine.UIElements
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static partial class TextUtilities
     {
         [AutoStaticsCleanupOnCodeReload]
@@ -57,22 +59,16 @@ namespace UnityEngine.UIElements
                 measuredHeight = Mathf.Min(measuredHeight, height);
             }
 
+            if (IsAdvancedTextEnabledForElement(te))
+                return new Vector2(measuredWidth, measuredHeight);
+
             float roundedWidth = AlignmentUtils.CeilToPixelGrid(measuredWidth, pixelsPerPoint, 0.0f);
             float roundedHeight = AlignmentUtils.CeilToPixelGrid(measuredHeight, pixelsPerPoint, 0.0f);
             var roundedValues = new Vector2(roundedWidth, roundedHeight);
 
-            if (IsAdvancedTextEnabledForElement(te))
-            {
-                te.uitkTextHandle.ATGMeasuredWidth = measuredWidth;
-                te.uitkTextHandle.ATGRoundedWidth = roundedWidth;
-                te.uitkTextHandle.LastPixelPerPoint = pixelsPerPoint;
-            }
-            else
-            {
-                te.uitkTextHandle.MeasuredWidth = measuredWidth;
-                te.uitkTextHandle.RoundedWidth = roundedWidth;
-                te.uitkTextHandle.LastPixelPerPoint = pixelsPerPoint;
-            }
+            te.uitkTextHandle.MeasuredWidth = measuredWidth;
+            te.uitkTextHandle.RoundedWidth = roundedWidth;
+            te.uitkTextHandle.LastPixelPerPoint = pixelsPerPoint;
 
             return roundedValues;
         }
@@ -82,6 +78,7 @@ namespace UnityEngine.UIElements
             Debug.LogError($"Static font assets aren't supported by the Advanced Text Generator. Convert '{fontAsset.faceInfo.familyName}' in the <a openfontassetmigration=\"true\">Font Asset Migration window</a>.");
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static Vector2 MeasureVisualElementTextSize(TextElement te, string textToMeasure, float width, VisualElement.MeasureMode widthMode, float height, VisualElement.MeasureMode heightMode, float? fontsize = null)
         {
             if (!IsFontAssigned(te))
@@ -101,6 +98,7 @@ namespace UnityEngine.UIElements
         }
 
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static Vector2 MeasureVisualElementTextSize(TextElement te, in RenderedText textToMeasure, float width, VisualElement.MeasureMode widthMode, float height, VisualElement.MeasureMode heightMode, float? fontsize = null)
         {
             if (!IsFontAssigned(te))

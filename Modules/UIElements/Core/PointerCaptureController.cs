@@ -2,6 +2,7 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
@@ -96,6 +97,7 @@ namespace UnityEngine.UIElements
             panel?.dispatcher?.pointerState.ActivateCompatibilityMouseEvents(pointerId);
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static void PreventCompatibilityMouseEvents(this IPanel panel, int pointerId)
         {
             panel?.dispatcher?.pointerState.PreventCompatibilityMouseEvents(pointerId);
@@ -106,6 +108,7 @@ namespace UnityEngine.UIElements
             return panel?.dispatcher?.pointerState.ShouldSendCompatibilityMouseEvents(evt) ?? true;
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static void ProcessPointerCapture(this IPanel panel, int pointerId)
         {
             panel?.dispatcher?.pointerState.ProcessPointerCapture(pointerId);

@@ -8,6 +8,7 @@ namespace UnityEngine
 {
     ///<summary>Utility class containing helper methods for working with  <see cref="RectTransform" />.</summary>
     [NativeHeader("Runtime/Camera/Camera.h"),
+     NativeHeader("Runtime/Geometry/Ray.h"),
      NativeHeader("Modules/UI/Canvas.h"),
      NativeHeader("Modules/UI/RectTransformUtil.h"),
      NativeHeader("Runtime/Transform/RectTransform.h"),
@@ -27,5 +28,8 @@ namespace UnityEngine
         public static extern Rect PixelAdjustRect(RectTransform rectTransform, Canvas canvas);
 
         private static extern bool PointInRectangle(Vector2 screenPoint, RectTransform rect, Camera cam, Vector4 offset);
+
+        // Lets a caller that tests many rects against one pointer build the camera ray once.
+        internal static extern bool RayIntersectsRectangle(Ray ray, RectTransform rect, Vector4 offset);
     }
 }

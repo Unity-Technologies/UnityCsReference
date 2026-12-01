@@ -46,7 +46,7 @@ namespace Unity.ProjectAuditor.Editor
             {
                 var hash = 17;
                 hash = hash * 23 + Id.GetHashCode();
-                hash = hash * 23 + Filter.GetHashCode();
+                hash = hash * 23 + (Filter ?? string.Empty).GetHashCode();
                 hash = hash * 23 + Severity.GetHashCode();
                 return hash;
             }

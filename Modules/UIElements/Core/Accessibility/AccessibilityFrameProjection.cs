@@ -3,6 +3,7 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using UnityEngine.Accessibility;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
@@ -17,6 +18,7 @@ namespace UnityEngine.UIElements
     /// top-left origin, so the projection is only the panel scale factor — the inverse of
     /// <see cref="BaseRuntimePanel.ScreenToPanel(Vector2)"/> — with no y-flip.
     /// </remarks>
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static class AccessibilityFrameProjection
     {
         /// <summary>
@@ -71,12 +73,7 @@ namespace UnityEngine.UIElements
                 if (!ancestor.ShouldClip())
                     continue;
 
-                // The class pre-filter spares ordinary clipping containers an ancestor walk on
-                // this per-frame path; the owning-scroll-view check confirms identity, so a
-                // ScrollView structure change cannot silently break the exemption.
-                if (ancestor.ClassListContains(ScrollView.viewportUssClassNameUnique) &&
-                    ancestor.GetFirstAncestorOfType<ScrollView>() is { } scrollView &&
-                    scrollView.contentViewport == ancestor)
+                if (IsContentHostViewport(ancestor))
                 {
                     // The element's own segment ends at this viewport (see
                     // IsFullyOutOfView(VisualElement) for the segment rules).
@@ -91,6 +88,23 @@ namespace UnityEngine.UIElements
             // panel renders is within them).
             state.Clip(panel.visualTree.layout);
             return state;
+        }
+
+        // The class pre-filter spares ordinary clipping containers an ancestor walk on this
+        // per-frame path; the owning-host check confirms identity, so a host structure change
+        // cannot silently break the exemption.
+        static bool IsContentHostViewport(VisualElement element)
+        {
+            if (!AccessibilityRoleRegistry.HasContentViewportClass(element))
+                return false;
+
+            for (var ancestor = element.hierarchy.parent; ancestor != null; ancestor = ancestor.hierarchy.parent)
+            {
+                if (AccessibilityTreeGenerator.TryGetContentHost(ancestor, out _, out var viewport))
+                    return viewport == element;
+            }
+
+            return false;
         }
 
         /// <summary>

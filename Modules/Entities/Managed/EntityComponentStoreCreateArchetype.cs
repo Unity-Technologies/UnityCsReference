@@ -55,7 +55,8 @@ namespace Unity.Entities
                 {
                     var type = srcArchetype->Types[t];
 
-                    if (type.IsCleanupComponent)
+                    // A scene's id outlives its destroyed entity, so the residue must still detach it
+                    if (type.IsCleanupComponent || type.TypeIndex == m_IsSceneType)
                     {
                         if (!cleanupAdded && (cleanupEntityType < srcArchetype->Types[t]))
                         {
@@ -123,7 +124,7 @@ namespace Unity.Entities
 
                 hasCleanup |= type.TypeIndex == m_CleanupEntityType;
 
-                var skip = type.IsCleanupComponent || (removePrefab && type.TypeIndex == m_PrefabType);
+                var skip = type.IsCleanupComponent || type.TypeIndex == m_IsSceneType || (removePrefab && type.TypeIndex == m_PrefabType);
                 if (skip)
                     ++removedTypes;
                 else

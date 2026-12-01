@@ -12,7 +12,7 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultItems>false</EnableDefaultItems>
-    <DefineConstants>$(DefineConstants);ALLOW_IMPLICIT_INTERNAL_VISIBILITY;ALLOW_IMPLICIT_INTERNAL_VISIBILITY;COMBINED_ASSEMBLIES;DEBUGGER_LISTENS_FIXED_PORT;EDITOR_ONLY_NAVMESH_BUILDER_DEPRECATED;ENABLE_ACCELERATOR_CLIENT_DEBUGGING;ENABLE_ALTERNATIVE_LISTEN_PORT;ENABLE_AMD;ENABLE_AUDIO;ENABLE_AUDIO_MANAGER_BASED_SCHEDULING;ENABLE_AUDIO_SCRIPTABLE_PIPELINE;ENABLE_BURST;ENABLE_CACHING;ENABLE_CLOTH;ENABLE_CLOUD_LICENSE;ENABLE_CLOUD_SERVICES;ENABLE_CLOUD_SERVICES_ADS;ENABLE_CLOUD_SERVICES_ANALYTICS;ENABLE_CLOUD_SERVICES_BUILD;ENABLE_CLOUD_SERVICES_CRASH_REPORTING;ENABLE_CLOUD_SERVICES_ENGINE_DIAGNOSTICS;ENABLE_CLOUD_SERVICES_PURCHASING;ENABLE_CLOUD_SERVICES_USE_WEBREQUEST;ENABLE_CLUSTERINPUT;ENABLE_CLUSTER_SYNC;ENABLE_CORECLR;ENABLE_CORECLR_FIXME;ENABLE_CRUNCH_TEXTURE_COMPRESSION;ENABLE_DIRECTOR_AUDIO;ENABLE_DIRECTOR_TEXTURE;ENABLE_EDITOR_GAME_SERVICES;ENABLE_EDITOR_HUB_LICENSE;ENABLE_ETC_COMPRESSION;ENABLE_EVENT_QUEUE;ENABLE_GAMECENTER_API;ENABLE_GENERATE_NATIVE_PLUGINS_FOR_ASSEMBLIES_API;ENABLE_LOCALIZATION_RUNTIME;ENABLE_LZMA;ENABLE_MANAGED_ANIMATION_JOBS;ENABLE_MANAGED_AUDIO_JOBS;ENABLE_MANAGED_CAPTURE;ENABLE_MANAGED_JOBS;ENABLE_MANAGED_TRANSFORM_JOBS;ENABLE_MANAGED_UNITYTLS;ENABLE_MARSHALLING_TESTS;ENABLE_METALFX;ENABLE_MICROPHONE;ENABLE_MULTIPLE_DISPLAYS;ENABLE_MULTI_WINDOWING;ENABLE_NAVIGATION_OFFMESHLINK_TO_NAVMESHLINK;ENABLE_NETWORK;ENABLE_NINTENDO_CORE_SCRIPT_BINDINGS;ENABLE_NVIDIA;ENABLE_PHYSICS;ENABLE_PROFILER;ENABLE_SCRIPTING_GC_SAFE;ENABLE_SCRIPTING_GC_WBARRIERS;ENABLE_SMARTSTRINGS;ENABLE_TEXTURE_STREAMING;ENABLE_UNITYEVENTS;ENABLE_UNITYWEBREQUEST;ENABLE_UNITY_CLOUD_IDENTIFIERS;ENABLE_UNITY_COLLECTIONS_CHECKS;ENABLE_UNITY_COLLECTIONS_CHECKS;ENABLE_UNITY_CONSENT;ENABLE_UNITY_GAME_SERVICES_ANALYTICS_SUPPORT;ENABLE_VERSION_CONTROL_INTEGRATION;ENABLE_VIDEO;ENABLE_VIRTUALTEXTURING;ENABLE_VR;ENABLE_WEBCAM;ENABLE_WEBSOCKET_CLIENT;ENABLE_WINDOW_ABSTRACTION;ENABLE_WWW;ENABLE_XESS;INCLUDE_DYNAMIC_GI;INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND;INCLUDE_UNIFIED_RAYTRACING_HARDWARE_BACKEND;NET_BCL_ATTRS_VISIBLE_TO_MODULES;PLATFORM_SUPPORTS_GAMEPAD_AUDIO;PLAYERCONNECTION_LISTENS_FIXED_PORT;RENDER_SOFTWARE_CURSOR;TEXTCORE_1_0_OR_NEWER;TRACE;UNITY_ANDROID_API;UNITY_ASSEMBLIES_API;UNITY_ASSERTIONS;UNITY_ASSERTIONS;UNITY_CURL_BUILT_IN;UNITY_DOTS_DEBUG;UNITY_EDITOR;UNITY_EDITOR_API;UNITY_IPHONE_API;UNITY_METRO_API;UNITY_PS4_API;UNITY_PS5_API;UNITY_STANDALONE_LINUX_API;UNITY_STANDALONE_OSX_API;UNITY_STANDALONE_WIN_API;UNITY_TINYPROFILING_INTERNAL;UNITY_TVOS_API;UNITY_WEBGL_API;USE_PROPERTIES_MODULE</DefineConstants>
+    <DefineConstants>$(DefineConstants);ALLOW_IMPLICIT_INTERNAL_VISIBILITY;ALLOW_IMPLICIT_INTERNAL_VISIBILITY;COMBINED_ASSEMBLIES;DEBUGGER_LISTENS_FIXED_PORT;EDITOR_ONLY_NAVMESH_BUILDER_DEPRECATED;ENABLE_ACCELERATOR_CLIENT_DEBUGGING;ENABLE_ALTERNATIVE_LISTEN_PORT;ENABLE_AMD;ENABLE_AUDIO;ENABLE_AUDIO_MANAGER_BASED_SCHEDULING;ENABLE_AUDIO_SCRIPTABLE_PIPELINE;ENABLE_BURST;ENABLE_CACHING;ENABLE_CLOTH;ENABLE_CLOUD_LICENSE;ENABLE_CLOUD_SERVICES;ENABLE_CLOUD_SERVICES_ADS;ENABLE_CLOUD_SERVICES_ANALYTICS;ENABLE_CLOUD_SERVICES_BUILD;ENABLE_CLOUD_SERVICES_CRASH_REPORTING;ENABLE_CLOUD_SERVICES_ENGINE_DIAGNOSTICS;ENABLE_CLOUD_SERVICES_PURCHASING;ENABLE_CLOUD_SERVICES_USE_WEBREQUEST;ENABLE_CLUSTERINPUT;ENABLE_CLUSTER_SYNC;ENABLE_CORECLR;ENABLE_CORECLR_FIXME;ENABLE_CRUNCH_TEXTURE_COMPRESSION;ENABLE_DIRECTOR_AUDIO;ENABLE_DIRECTOR_TEXTURE;ENABLE_EDITOR_GAME_SERVICES;ENABLE_EDITOR_HUB_LICENSE;ENABLE_ETC_COMPRESSION;ENABLE_EVENT_QUEUE;ENABLE_GAMECENTER_API;ENABLE_GENERATE_NATIVE_PLUGINS_FOR_ASSEMBLIES_API;ENABLE_HAPTICS;ENABLE_LOCALIZATION_RUNTIME;ENABLE_LZMA;ENABLE_MANAGED_ANIMATION_JOBS;ENABLE_MANAGED_AUDIO_JOBS;ENABLE_MANAGED_CAPTURE;ENABLE_MANAGED_JOBS;ENABLE_MANAGED_TRANSFORM_JOBS;ENABLE_MANAGED_UNITYTLS;ENABLE_MARSHALLING_TESTS;ENABLE_METALFX;ENABLE_MICROPHONE;ENABLE_MULTIPLE_DISPLAYS;ENABLE_MULTI_WINDOWING;ENABLE_NAVIGATION_OFFMESHLINK_TO_NAVMESHLINK;ENABLE_NETWORK;ENABLE_NINTENDO_CORE_SCRIPT_BINDINGS;ENABLE_NVIDIA;ENABLE_OPEN_IMAGE_DENOISE;ENABLE_PHYSICS;ENABLE_PROFILER;ENABLE_SCRIPTING_GC_SAFE;ENABLE_SCRIPTING_GC_WBARRIERS;ENABLE_SMARTSTRINGS;ENABLE_TEXTURE_STREAMING;ENABLE_UNITYEVENTS;ENABLE_UNITYWEBREQUEST;ENABLE_UNITY_CLOUD_IDENTIFIERS;ENABLE_UNITY_COLLECTIONS_CHECKS;ENABLE_UNITY_COLLECTIONS_CHECKS;ENABLE_UNITY_CONSENT;ENABLE_UNITY_GAME_SERVICES_ANALYTICS_SUPPORT;ENABLE_VERSION_CONTROL_INTEGRATION;ENABLE_VIDEO;ENABLE_VIRTUALTEXTURING;ENABLE_VR;ENABLE_WEBCAM;ENABLE_WEBSOCKET_CLIENT;ENABLE_WINDOW_ABSTRACTION;ENABLE_WWW;ENABLE_XESS;INCLUDE_DYNAMIC_GI;INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND;INCLUDE_UNIFIED_RAYTRACING_HARDWARE_BACKEND;NET_BCL_ATTRS_VISIBLE_TO_MODULES;PLATFORM_SUPPORTS_GAMEPAD_AUDIO;PLAYERCONNECTION_LISTENS_FIXED_PORT;RENDER_SOFTWARE_CURSOR;TEXTCORE_1_0_OR_NEWER;TRACE;UNITY_ANDROID_API;UNITY_ASSEMBLIES_API;UNITY_ASSERTIONS;UNITY_ASSERTIONS;UNITY_CURL_BUILT_IN;UNITY_DOTS_DEBUG;UNITY_EDITOR;UNITY_EDITOR_API;UNITY_IPHONE_API;UNITY_METRO_API;UNITY_PS4_API;UNITY_PS5_API;UNITY_STANDALONE_LINUX_API;UNITY_STANDALONE_OSX_API;UNITY_STANDALONE_WIN_API;UNITY_TINYPROFILING_INTERNAL;UNITY_TVOS_API;UNITY_WEBGL_API;USE_PROPERTIES_MODULE</DefineConstants>
     <LangVersion>14.0</LangVersion>
     <NoWarn>1701;626;8632</NoWarn>
     <Nullable>disable</Nullable>
@@ -144,6 +144,9 @@
     </Compile>
     <Compile Include="..\..\External\ScriptingCore\Unity.Scripting\LifecycleManagement\AssemblyLoadedScopeIl2Cpp.cs">
       <Link>External\ScriptingCore\Unity.Scripting\LifecycleManagement\AssemblyLoadedScopeIl2Cpp.cs</Link>
+    </Compile>
+    <Compile Include="..\..\External\ScriptingCore\Unity.Scripting\LifecycleManagement\BindingsCheckHooks.cs">
+      <Link>External\ScriptingCore\Unity.Scripting\LifecycleManagement\BindingsCheckHooks.cs</Link>
     </Compile>
     <Compile Include="..\..\External\ScriptingCore\Unity.Scripting\LifecycleManagement\BurstScope.cs">
       <Link>External\ScriptingCore\Unity.Scripting\LifecycleManagement\BurstScope.cs</Link>
@@ -790,6 +793,9 @@
     <Compile Include="..\..\Modules\AnimationCore\Managed\Unity.Animation\Rig\AvatarExtensions.cs">
       <Link>Modules\AnimationCore\Managed\Unity.Animation\Rig\AvatarExtensions.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\AnimationCore\Managed\Unity.Animation\Rig\HumanoidWarnings.cs">
+      <Link>Modules\AnimationCore\Managed\Unity.Animation\Rig\HumanoidWarnings.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\AnimationCore\Managed\Unity.Animation\Rig\PlayableBindings.cs">
       <Link>Modules\AnimationCore\Managed\Unity.Animation\Rig\PlayableBindings.cs</Link>
     </Compile>
@@ -828,6 +834,9 @@
     </Compile>
     <Compile Include="..\..\Modules\AnimationCore\Managed\Unity.Animation\Utils\BlobObjectExtensions.cs">
       <Link>Modules\AnimationCore\Managed\Unity.Animation\Utils\BlobObjectExtensions.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\AnimationCore\Managed\Unity.Animation\Utils\BlobReferenceUtility.cs">
+      <Link>Modules\AnimationCore\Managed\Unity.Animation\Utils\BlobReferenceUtility.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\AnimationCore\Managed\Unity.Animation\Utils\CollectionUtility.cs">
       <Link>Modules\AnimationCore\Managed\Unity.Animation\Utils\CollectionUtility.cs</Link>
@@ -1627,9 +1636,6 @@
     <Compile Include="..\..\Modules\Entities\Managed\CopyUtility.cs">
       <Link>Modules\Entities\Managed\CopyUtility.cs</Link>
     </Compile>
-    <Compile Include="..\..\Modules\Entities\Managed\CoreModuleLightShim.cs">
-      <Link>Modules\Entities\Managed\CoreModuleLightShim.cs</Link>
-    </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\DOTSCompilerGeneratedAttribute.cs">
       <Link>Modules\Entities\Managed\DOTSCompilerGeneratedAttribute.cs</Link>
     </Compile>
@@ -1909,6 +1915,9 @@
     <Compile Include="..\..\Modules\Entities\Managed\RuntimeApplication.cs">
       <Link>Modules\Entities\Managed\RuntimeApplication.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\Entities\Managed\SceneEntityBridge.cs">
+      <Link>Modules\Entities\Managed\SceneEntityBridge.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\ScratchpadAllocator.cs">
       <Link>Modules\Entities\Managed\ScratchpadAllocator.cs</Link>
     </Compile>
@@ -1929,6 +1938,9 @@
     </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\Serialization\EntitiesSerializationAttributes.cs">
       <Link>Modules\Entities\Managed\Serialization\EntitiesSerializationAttributes.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\Entities\Managed\Serialization\FileRead.bindings.cs">
+      <Link>Modules\Entities\Managed\Serialization\FileRead.bindings.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\Serialization\ImHexSettings.cs">
       <Link>Modules\Entities\Managed\Serialization\ImHexSettings.cs</Link>
@@ -1974,6 +1986,9 @@
     </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\SystemState.cs">
       <Link>Modules\Entities\Managed\SystemState.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\Entities\Managed\ThreadChecks.bindings.cs">
+      <Link>Modules\Entities\Managed\ThreadChecks.bindings.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\TransformHierarchy\TransformHierarchy.cs">
       <Link>Modules\Entities\Managed\TransformHierarchy\TransformHierarchy.cs</Link>
@@ -2037,6 +2052,9 @@
     </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\Types\EntityDebugProxy.cs">
       <Link>Modules\Entities\Managed\Types\EntityDebugProxy.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\Entities\Managed\Types\EntityIdExtensions.cs">
+      <Link>Modules\Entities\Managed\Types\EntityIdExtensions.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\Types\FastEquality.cs">
       <Link>Modules\Entities\Managed\Types\FastEquality.cs</Link>
@@ -2403,6 +2421,9 @@
     </Compile>
     <Compile Include="..\..\Modules\IMGUI\LayoutGroup.cs">
       <Link>Modules\IMGUI\LayoutGroup.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\IMGUI\NativeTextStringCache.cs">
+      <Link>Modules\IMGUI\NativeTextStringCache.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\IMGUI\ObjectGUIState.bindings.cs">
       <Link>Modules\IMGUI\ObjectGUIState.bindings.cs</Link>
@@ -3376,6 +3397,21 @@
     <Compile Include="..\..\Modules\NVIDIA\ScriptBindings\Plugin.bindings.cs">
       <Link>Modules\NVIDIA\ScriptBindings\Plugin.bindings.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\OpenImageDenoise\AssemblyInfo.cs">
+      <Link>Modules\OpenImageDenoise\AssemblyInfo.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\OpenImageDenoise\CommandBufferDenoiser.cs">
+      <Link>Modules\OpenImageDenoise\CommandBufferDenoiser.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\OpenImageDenoise\HostMemoryDenoiser.cs">
+      <Link>Modules\OpenImageDenoise\HostMemoryDenoiser.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\OpenImageDenoise\OIDNNative.cs">
+      <Link>Modules\OpenImageDenoise\OIDNNative.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\OpenImageDenoise\OpenImageDenoise.bindings.cs">
+      <Link>Modules\OpenImageDenoise\OpenImageDenoise.bindings.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\ParticleSystem\Managed\IJobParticleSystem.cs">
       <Link>Modules\ParticleSystem\Managed\IJobParticleSystem.cs</Link>
     </Compile>
@@ -4003,6 +4039,9 @@
     <Compile Include="..\..\Modules\Scripting\Scripting\Il2CppEagerStaticClassConstructionAttribute.cs">
       <Link>Modules\Scripting\Scripting\Il2CppEagerStaticClassConstructionAttribute.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\Scripting\Scripting\LoadCallbackBindingsCheck.bindings.cs">
+      <Link>Modules\Scripting\Scripting\LoadCallbackBindingsCheck.bindings.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\Scripting\Scripting\Marshalling\ArrayHandleOnStack.cs">
       <Link>Modules\Scripting\Scripting\Marshalling\ArrayHandleOnStack.cs</Link>
     </Compile>
@@ -4551,9 +4590,6 @@
     </Compile>
     <Compile Include="..\..\Modules\TextCoreTextEngine\Managed\TextGenerator\GlyphRenderInfo.bindings.cs">
       <Link>Modules\TextCoreTextEngine\Managed\TextGenerator\GlyphRenderInfo.bindings.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\TextCoreTextEngine\Managed\TextGenerator\LayoutTextMeasure.bindings.cs">
-      <Link>Modules\TextCoreTextEngine\Managed\TextGenerator\LayoutTextMeasure.bindings.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\TextCoreTextEngine\Managed\TextGenerator\NativeRichTextParser.bindings.cs">
       <Link>Modules\TextCoreTextEngine\Managed\TextGenerator\NativeRichTextParser.bindings.cs</Link>
@@ -5218,8 +5254,461 @@
     <Compile Include="..\..\Modules\UICommon\RangeSelectionHelper.cs">
       <Link>Modules\UICommon\RangeSelectionHelper.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Accessibility\ControlsAccessibility.cs">
+      <Link>Modules\UIElementsControls\Accessibility\ControlsAccessibility.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\AssemblyInfo.cs">
+      <Link>Modules\UIElementsControls\AssemblyInfo.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\BaseListViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\BaseListViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\BaseTreeViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\BaseTreeViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\CollectionViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\CollectionViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\DefaultMultiColumnTreeViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\DefaultMultiColumnTreeViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\DefaultTreeViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\DefaultTreeViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\IDefaultTreeViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\IDefaultTreeViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\ISerializedObjectList.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\ISerializedObjectList.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\ListViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\ListViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\MultiColumnListViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\MultiColumnListViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\MultiColumnTreeViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\MultiColumnTreeViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\TreeDataController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\TreeDataController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Controllers\TreeViewController.cs">
+      <Link>Modules\UIElementsControls\Collections\Controllers\TreeViewController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\CollectionVirtualizationController.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\CollectionVirtualizationController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\DynamicHeightVirtualizationController.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\DynamicHeightVirtualizationController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\FixedHeightVirtualizationController.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\FixedHeightVirtualizationController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\ReusableCollectionItem.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\ReusableCollectionItem.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\ReusableListViewItem.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\ReusableListViewItem.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\ReusableMultiColumnListViewItem.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\ReusableMultiColumnListViewItem.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\ReusableMultiColumnTreeViewItem.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\ReusableMultiColumnTreeViewItem.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\ReusableTreeViewItem.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\ReusableTreeViewItem.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Collections\Virtualization\VerticalVirtualizationController.cs">
+      <Link>Modules\UIElementsControls\Collections\Virtualization\VerticalVirtualizationController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BaseBoolField.cs">
+      <Link>Modules\UIElementsControls\Controls\BaseBoolField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BaseCompositeField.cs">
+      <Link>Modules\UIElementsControls\Controls\BaseCompositeField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BaseListView.cs">
+      <Link>Modules\UIElementsControls\Controls\BaseListView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BasePopupField.cs">
+      <Link>Modules\UIElementsControls\Controls\BasePopupField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BaseSlider.cs">
+      <Link>Modules\UIElementsControls\Controls\BaseSlider.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BaseTreeView.cs">
+      <Link>Modules\UIElementsControls\Controls\BaseTreeView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BaseVerticalCollectionView.cs">
+      <Link>Modules\UIElementsControls\Controls\BaseVerticalCollectionView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BoundsField.cs">
+      <Link>Modules\UIElementsControls\Controls\BoundsField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\BoundsIntField.cs">
+      <Link>Modules\UIElementsControls\Controls\BoundsIntField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Box.cs">
+      <Link>Modules\UIElementsControls\Controls\Box.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Button.cs">
+      <Link>Modules\UIElementsControls\Controls\Button.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\ButtonStripField.cs">
+      <Link>Modules\UIElementsControls\Controls\ButtonStripField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\CollectionView.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\CollectionView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\CollectionViewClipAnimation.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\CollectionViewClipAnimation.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\CollectionViewDragger.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\CollectionViewDragger.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\CollectionViewScroller.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\CollectionViewScroller.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\CollectionViewSelection.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\CollectionViewSelection.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\ICollectionViewAnimation.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\ICollectionViewAnimation.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\LayoutConfiguration.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\LayoutConfiguration.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewColumnMover.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewColumnMover.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewColumnResizer.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewColumnResizer.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewFrozenColumnUtility.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewFrozenColumnUtility.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewMultiColumnCollectionHeader.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewMultiColumnCollectionHeader.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewMultiColumnHeaderColumn.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\MultiColumn\CollectionViewMultiColumnHeaderColumn.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\MultiColumn\ColumnFreezeState.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\MultiColumn\ColumnFreezeState.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\MultiColumn\StickyRowController.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\MultiColumn\StickyRowController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\RecycledItem.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\RecycledItem.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\ReorderableDragAndDropController.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\ReorderableDragAndDropController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CollectionView\ScrollContainer.cs">
+      <Link>Modules\UIElementsControls\Controls\CollectionView\ScrollContainer.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\CompoundFields.cs">
+      <Link>Modules\UIElementsControls\Controls\CompoundFields.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\DoubleField.cs">
+      <Link>Modules\UIElementsControls\Controls\DoubleField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\DropdownField.cs">
+      <Link>Modules\UIElementsControls\Controls\DropdownField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\EntityIdField.cs">
+      <Link>Modules\UIElementsControls\Controls\EntityIdField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\EnumField.cs">
+      <Link>Modules\UIElementsControls\Controls\EnumField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\FloatField.cs">
+      <Link>Modules\UIElementsControls\Controls\FloatField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Foldout.cs">
+      <Link>Modules\UIElementsControls\Controls\Foldout.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\GUIDField.cs">
+      <Link>Modules\UIElementsControls\Controls\GUIDField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\GenericDropdownMenu.cs">
+      <Link>Modules\UIElementsControls\Controls\GenericDropdownMenu.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\GridViewComponent.cs">
+      <Link>Modules\UIElementsControls\Controls\GridViewComponent.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\GridViewComponentState.cs">
+      <Link>Modules\UIElementsControls\Controls\GridViewComponentState.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\GridViewControl.cs">
+      <Link>Modules\UIElementsControls\Controls\GridViewControl.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\GroupBox.cs">
+      <Link>Modules\UIElementsControls\Controls\GroupBox.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Hash128Field.cs">
+      <Link>Modules\UIElementsControls\Controls\Hash128Field.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\HelpBox.cs">
+      <Link>Modules\UIElementsControls\Controls\HelpBox.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\IMixedValueSupport.cs">
+      <Link>Modules\UIElementsControls\Controls\IMixedValueSupport.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Image.cs">
+      <Link>Modules\UIElementsControls\Controls\Image.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\InputField\AbstractBaseField.cs">
+      <Link>Modules\UIElementsControls\Controls\InputField\AbstractBaseField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\InputField\BaseField.cs">
+      <Link>Modules\UIElementsControls\Controls\InputField\BaseField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\InputField\TextField.cs">
+      <Link>Modules\UIElementsControls\Controls\InputField\TextField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\InputField\TextInputFieldBase.cs">
+      <Link>Modules\UIElementsControls\Controls\InputField\TextInputFieldBase.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\InputField\TextInputUtilities.cs">
+      <Link>Modules\UIElementsControls\Controls\InputField\TextInputUtilities.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\IntegerField.cs">
+      <Link>Modules\UIElementsControls\Controls\IntegerField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Label.cs">
+      <Link>Modules\UIElementsControls\Controls\Label.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\ListView.cs">
+      <Link>Modules\UIElementsControls\Controls\ListView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\LongField.cs">
+      <Link>Modules\UIElementsControls\Controls\LongField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Mask64Field.cs">
+      <Link>Modules\UIElementsControls\Controls\Mask64Field.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MaskField.cs">
+      <Link>Modules\UIElementsControls\Controls\MaskField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MaskFieldUtilities.cs">
+      <Link>Modules\UIElementsControls\Controls\MaskFieldUtilities.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MinMaxSlider.cs">
+      <Link>Modules\UIElementsControls\Controls\MinMaxSlider.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\Column.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\Column.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\ColumnLayout.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\ColumnLayout.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\ColumnMover.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\ColumnMover.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\ColumnResizer.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\ColumnResizer.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\Columns.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\Columns.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\MultiColumnCollectionHeader.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\MultiColumnCollectionHeader.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\MultiColumnController.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\MultiColumnController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\MultiColumnHeaderColumn.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\MultiColumnHeaderColumn.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\MultiColumnHeaderColumnResizeHandle.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\MultiColumnHeaderColumnResizeHandle.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\MultiColumnListView.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\MultiColumnListView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\MultiColumnTreeView.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\MultiColumnTreeView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\SortColumnDescription.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\SortColumnDescription.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\MultiColumn\SortColumnDescriptions.cs">
+      <Link>Modules\UIElementsControls\Controls\MultiColumn\SortColumnDescriptions.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\PopupField.cs">
+      <Link>Modules\UIElementsControls\Controls\PopupField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\PopupWindow.cs">
+      <Link>Modules\UIElementsControls\Controls\PopupWindow.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\ProgressBar.cs">
+      <Link>Modules\UIElementsControls\Controls\ProgressBar.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\QuaternionEulerField.cs">
+      <Link>Modules\UIElementsControls\Controls\QuaternionEulerField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\RadioButton.cs">
+      <Link>Modules\UIElementsControls\Controls\RadioButton.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\RadioButtonGroup.cs">
+      <Link>Modules\UIElementsControls\Controls\RadioButtonGroup.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\RepeatButton.cs">
+      <Link>Modules\UIElementsControls\Controls\RepeatButton.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\ScrollView.cs">
+      <Link>Modules\UIElementsControls\Controls\ScrollView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Scroller.cs">
+      <Link>Modules\UIElementsControls\Controls\Scroller.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Slider.cs">
+      <Link>Modules\UIElementsControls\Controls\Slider.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\SliderInt.cs">
+      <Link>Modules\UIElementsControls\Controls\SliderInt.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\SliderUtilities.cs">
+      <Link>Modules\UIElementsControls\Controls\SliderUtilities.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\AngleField.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\AngleField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\EnumToggleField.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\EnumToggleField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\LengthField.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\LengthField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\RotateField.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\RotateField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\ScaleField.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\ScaleField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\StylePropertyValidation.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\StylePropertyValidation.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\StylePropertyValidationCollection.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\StylePropertyValidationCollection.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\TimeValueField.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\TimeValueField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\StyleField\TranslateField.cs">
+      <Link>Modules\UIElementsControls\Controls\StyleField\TranslateField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Tab.cs">
+      <Link>Modules\UIElementsControls\Controls\Tab.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\TabDragger.cs">
+      <Link>Modules\UIElementsControls\Controls\TabDragger.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\TabView.cs">
+      <Link>Modules\UIElementsControls\Controls\TabView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\TextValueField.cs">
+      <Link>Modules\UIElementsControls\Controls\TextValueField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\Toggle.cs">
+      <Link>Modules\UIElementsControls\Controls\Toggle.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\ToggleButtonGroup\ToggleButtonGroup.cs">
+      <Link>Modules\UIElementsControls\Controls\ToggleButtonGroup\ToggleButtonGroup.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\ToggleButtonGroup\ToggleButtonGroupState.cs">
+      <Link>Modules\UIElementsControls\Controls\ToggleButtonGroup\ToggleButtonGroupState.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\ToggleButtonGroup\ToggleButtonGroupStatePropertiesAttribute.cs">
+      <Link>Modules\UIElementsControls\Controls\ToggleButtonGroup\ToggleButtonGroupStatePropertiesAttribute.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\TreeView.cs">
+      <Link>Modules\UIElementsControls\Controls\TreeView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\TreeViewHelpers.cs">
+      <Link>Modules\UIElementsControls\Controls\TreeViewHelpers.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\TreeViewItemData.cs">
+      <Link>Modules\UIElementsControls\Controls\TreeViewItemData.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\TwoPaneSplitView.cs">
+      <Link>Modules\UIElementsControls\Controls\TwoPaneSplitView.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\TwoPaneSplitViewResizer.cs">
+      <Link>Modules\UIElementsControls\Controls\TwoPaneSplitViewResizer.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\UnsignedIntegerField.cs">
+      <Link>Modules\UIElementsControls\Controls\UnsignedIntegerField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Controls\UnsignedLongField.cs">
+      <Link>Modules\UIElementsControls\Controls\UnsignedLongField.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\BaseReorderableDragAndDropController.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\BaseReorderableDragAndDropController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\DragAndDropUtility.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\DragAndDropUtility.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\DragEventsProcessor.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\DragEventsProcessor.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\ICollectionDragAndDropController.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\ICollectionDragAndDropController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\IDragAndDrop.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\IDragAndDrop.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\IDragAndDropArgs.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\IDragAndDropArgs.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\IDragAndDropController.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\IDragAndDropController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\IReorderable.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\IReorderable.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\ListViewDragger.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\ListViewDragger.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\ListViewDraggerAnimated.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\ListViewDraggerAnimated.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\ListViewReorderableDragAndDropController.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\ListViewReorderableDragAndDropController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\DragAndDrop\TreeViewReorderableDragAndDropController.cs">
+      <Link>Modules\UIElementsControls\DragAndDrop\TreeViewReorderableDragAndDropController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Manipulators\ClampedDragger.cs">
+      <Link>Modules\UIElementsControls\Manipulators\ClampedDragger.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Manipulators\Clickable.cs">
+      <Link>Modules\UIElementsControls\Manipulators\Clickable.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Manipulators\ContextualMenuManipulator.cs">
+      <Link>Modules\UIElementsControls\Manipulators\ContextualMenuManipulator.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Manipulators\FieldMouseDragger.cs">
+      <Link>Modules\UIElementsControls\Manipulators\FieldMouseDragger.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\Manipulators\KeyboardNavigationManipulator.cs">
+      <Link>Modules\UIElementsControls\Manipulators\KeyboardNavigationManipulator.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElementsControls\UpgradeConstants.cs">
+      <Link>Modules\UIElementsControls\UpgradeConstants.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\UIElements\AssemblyInfo.cs">
       <Link>Modules\UIElements\AssemblyInfo.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\AbstractGenericMenu.cs">
+      <Link>Modules\UIElements\Core\AbstractGenericMenu.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Accessibility\AccessibilityAdapter.cs">
+      <Link>Modules\UIElements\Core\Accessibility\AccessibilityAdapter.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Accessibility\AccessibilityFrameProjection.cs">
       <Link>Modules\UIElements\Core\Accessibility\AccessibilityFrameProjection.cs</Link>
@@ -5232,6 +5721,9 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Accessibility\AccessibilityTreeGenerator.cs">
       <Link>Modules\UIElements\Core\Accessibility\AccessibilityTreeGenerator.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Accessibility\IAccessibleDropdownMenu.cs">
+      <Link>Modules\UIElements\Core\Accessibility\IAccessibleDropdownMenu.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Accessibility\UITKAccessibilityBridge.cs">
       <Link>Modules\UIElements\Core\Accessibility\UITKAccessibilityBridge.cs</Link>
@@ -5326,11 +5818,17 @@
     <Compile Include="..\..\Modules\UIElements\Core\Bindings\DataSourceContext.cs">
       <Link>Modules\UIElements\Core\Bindings\DataSourceContext.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Bindings\IBindable.cs">
+      <Link>Modules\UIElements\Core\Bindings\IBindable.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Bindings\IDataSourceProvider.cs">
       <Link>Modules\UIElements\Core\Bindings\IDataSourceProvider.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Bindings\IDataSourceViewHashProvider.cs">
       <Link>Modules\UIElements\Core\Bindings\IDataSourceViewHashProvider.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Bindings\IDelayedField.cs">
+      <Link>Modules\UIElements\Core\Bindings\IDelayedField.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Bindings\INotifyBindablePropertyChanged.cs">
       <Link>Modules\UIElements\Core\Bindings\INotifyBindablePropertyChanged.cs</Link>
@@ -5347,50 +5845,8 @@
     <Compile Include="..\..\Modules\UIElements\Core\Bindings\VisualTreeDataBindingUpdater.cs">
       <Link>Modules\UIElements\Core\Bindings\VisualTreeDataBindingUpdater.cs</Link>
     </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\ClampedDragger.cs">
-      <Link>Modules\UIElements\Core\ClampedDragger.cs</Link>
-    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\ClickDetector.cs">
       <Link>Modules\UIElements\Core\ClickDetector.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Clickable.cs">
-      <Link>Modules\UIElements\Core\Clickable.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\BaseListViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\BaseListViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\BaseTreeViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\BaseTreeViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\CollectionViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\CollectionViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\DefaultMultiColumnTreeViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\DefaultMultiColumnTreeViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\DefaultTreeViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\DefaultTreeViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\IDefaultTreeViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\IDefaultTreeViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\ISerializedObjectList.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\ISerializedObjectList.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\ListViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\ListViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\MultiColumnListViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\MultiColumnListViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\MultiColumnTreeViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\MultiColumnTreeViewController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\TreeDataController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\TreeDataController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Controllers\TreeViewController.cs">
-      <Link>Modules\UIElements\Core\Collections\Controllers\TreeViewController.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Collections\DictionaryExtensions.cs">
       <Link>Modules\UIElements\Core\Collections\DictionaryExtensions.cs</Link>
@@ -5400,33 +5856,6 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Collections\SortedPairListExtensions.cs">
       <Link>Modules\UIElements\Core\Collections\SortedPairListExtensions.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\CollectionVirtualizationController.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\CollectionVirtualizationController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\DynamicHeightVirtualizationController.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\DynamicHeightVirtualizationController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\FixedHeightVirtualizationController.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\FixedHeightVirtualizationController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\ReusableCollectionItem.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\ReusableCollectionItem.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\ReusableListViewItem.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\ReusableListViewItem.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\ReusableMultiColumnListViewItem.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\ReusableMultiColumnListViewItem.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\ReusableMultiColumnTreeViewItem.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\ReusableMultiColumnTreeViewItem.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\ReusableTreeViewItem.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\ReusableTreeViewItem.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Collections\Virtualization\VerticalVirtualizationController.cs">
-      <Link>Modules\UIElements\Core\Collections\Virtualization\VerticalVirtualizationController.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Components\ComponentManager.cs">
       <Link>Modules\UIElements\Core\Components\ComponentManager.cs</Link>
@@ -5458,348 +5887,6 @@
     <Compile Include="..\..\Modules\UIElements\Core\ContextualMenuManager.cs">
       <Link>Modules\UIElements\Core\ContextualMenuManager.cs</Link>
     </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\ContextualMenuManipulator.cs">
-      <Link>Modules\UIElements\Core\ContextualMenuManipulator.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BaseBoolField.cs">
-      <Link>Modules\UIElements\Core\Controls\BaseBoolField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BaseCompositeField.cs">
-      <Link>Modules\UIElements\Core\Controls\BaseCompositeField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BaseListView.cs">
-      <Link>Modules\UIElements\Core\Controls\BaseListView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BasePopupField.cs">
-      <Link>Modules\UIElements\Core\Controls\BasePopupField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BaseSlider.cs">
-      <Link>Modules\UIElements\Core\Controls\BaseSlider.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BaseTreeView.cs">
-      <Link>Modules\UIElements\Core\Controls\BaseTreeView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BaseVerticalCollectionView.cs">
-      <Link>Modules\UIElements\Core\Controls\BaseVerticalCollectionView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Binding.cs">
-      <Link>Modules\UIElements\Core\Controls\Binding.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BoundsField.cs">
-      <Link>Modules\UIElements\Core\Controls\BoundsField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\BoundsIntField.cs">
-      <Link>Modules\UIElements\Core\Controls\BoundsIntField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Box.cs">
-      <Link>Modules\UIElements\Core\Controls\Box.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Button.cs">
-      <Link>Modules\UIElements\Core\Controls\Button.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\ButtonStripField.cs">
-      <Link>Modules\UIElements\Core\Controls\ButtonStripField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\CollectionView.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\CollectionView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\CollectionViewClipAnimation.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\CollectionViewClipAnimation.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\CollectionViewDragger.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\CollectionViewDragger.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\CollectionViewScroller.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\CollectionViewScroller.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\CollectionViewSelection.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\CollectionViewSelection.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\ICollectionViewAnimation.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\ICollectionViewAnimation.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\LayoutConfiguration.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\LayoutConfiguration.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewColumnMover.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewColumnMover.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewColumnResizer.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewColumnResizer.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewFrozenColumnUtility.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewFrozenColumnUtility.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewMultiColumnCollectionHeader.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewMultiColumnCollectionHeader.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewMultiColumnHeaderColumn.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\MultiColumn\CollectionViewMultiColumnHeaderColumn.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\MultiColumn\ColumnFreezeState.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\MultiColumn\ColumnFreezeState.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\MultiColumn\StickyRowController.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\MultiColumn\StickyRowController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\RecycledItem.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\RecycledItem.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\ReorderableDragAndDropController.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\ReorderableDragAndDropController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CollectionView\ScrollContainer.cs">
-      <Link>Modules\UIElements\Core\Controls\CollectionView\ScrollContainer.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\CompoundFields.cs">
-      <Link>Modules\UIElements\Core\Controls\CompoundFields.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\DoubleField.cs">
-      <Link>Modules\UIElements\Core\Controls\DoubleField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\DropdownField.cs">
-      <Link>Modules\UIElements\Core\Controls\DropdownField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\EntityIdField.cs">
-      <Link>Modules\UIElements\Core\Controls\EntityIdField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\EnumField.cs">
-      <Link>Modules\UIElements\Core\Controls\EnumField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\FloatField.cs">
-      <Link>Modules\UIElements\Core\Controls\FloatField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Foldout.cs">
-      <Link>Modules\UIElements\Core\Controls\Foldout.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\GUIDField.cs">
-      <Link>Modules\UIElements\Core\Controls\GUIDField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\GenericDropdownMenu.cs">
-      <Link>Modules\UIElements\Core\Controls\GenericDropdownMenu.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\GridViewComponent.cs">
-      <Link>Modules\UIElements\Core\Controls\GridViewComponent.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\GridViewComponentState.cs">
-      <Link>Modules\UIElements\Core\Controls\GridViewComponentState.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\GridViewControl.cs">
-      <Link>Modules\UIElements\Core\Controls\GridViewControl.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\GroupBox.cs">
-      <Link>Modules\UIElements\Core\Controls\GroupBox.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Hash128Field.cs">
-      <Link>Modules\UIElements\Core\Controls\Hash128Field.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\HelpBox.cs">
-      <Link>Modules\UIElements\Core\Controls\HelpBox.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\IMixedValueSupport.cs">
-      <Link>Modules\UIElements\Core\Controls\IMixedValueSupport.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\INotifyValueChanged.cs">
-      <Link>Modules\UIElements\Core\Controls\INotifyValueChanged.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Image.cs">
-      <Link>Modules\UIElements\Core\Controls\Image.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\InputField\AbstractBaseField.cs">
-      <Link>Modules\UIElements\Core\Controls\InputField\AbstractBaseField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\InputField\BaseField.cs">
-      <Link>Modules\UIElements\Core\Controls\InputField\BaseField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\InputField\KeyboardTextEditor.cs">
-      <Link>Modules\UIElements\Core\Controls\InputField\KeyboardTextEditor.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\InputField\TextEditor.cs">
-      <Link>Modules\UIElements\Core\Controls\InputField\TextEditor.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\InputField\TextField.cs">
-      <Link>Modules\UIElements\Core\Controls\InputField\TextField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\InputField\TextInputFieldBase.cs">
-      <Link>Modules\UIElements\Core\Controls\InputField\TextInputFieldBase.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\InputField\TextInputUtilities.cs">
-      <Link>Modules\UIElements\Core\Controls\InputField\TextInputUtilities.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\InputField\TouchScreenTextEditor.cs">
-      <Link>Modules\UIElements\Core\Controls\InputField\TouchScreenTextEditor.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\IntegerField.cs">
-      <Link>Modules\UIElements\Core\Controls\IntegerField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Label.cs">
-      <Link>Modules\UIElements\Core\Controls\Label.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\ListView.cs">
-      <Link>Modules\UIElements\Core\Controls\ListView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\LongField.cs">
-      <Link>Modules\UIElements\Core\Controls\LongField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Mask64Field.cs">
-      <Link>Modules\UIElements\Core\Controls\Mask64Field.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MaskField.cs">
-      <Link>Modules\UIElements\Core\Controls\MaskField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MaskFieldUtilities.cs">
-      <Link>Modules\UIElements\Core\Controls\MaskFieldUtilities.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MinMaxSlider.cs">
-      <Link>Modules\UIElements\Core\Controls\MinMaxSlider.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\Column.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\Column.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\ColumnLayout.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\ColumnLayout.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\ColumnMover.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\ColumnMover.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\ColumnResizer.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\ColumnResizer.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\Columns.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\Columns.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\MultiColumnCollectionHeader.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\MultiColumnCollectionHeader.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\MultiColumnController.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\MultiColumnController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\MultiColumnHeaderColumn.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\MultiColumnHeaderColumn.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\MultiColumnHeaderColumnResizeHandle.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\MultiColumnHeaderColumnResizeHandle.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\MultiColumnListView.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\MultiColumnListView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\MultiColumnTreeView.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\MultiColumnTreeView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\SortColumnDescription.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\SortColumnDescription.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\MultiColumn\SortColumnDescriptions.cs">
-      <Link>Modules\UIElements\Core\Controls\MultiColumn\SortColumnDescriptions.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\PopupField.cs">
-      <Link>Modules\UIElements\Core\Controls\PopupField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\PopupWindow.cs">
-      <Link>Modules\UIElements\Core\Controls\PopupWindow.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\ProgressBar.cs">
-      <Link>Modules\UIElements\Core\Controls\ProgressBar.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\QuaternionEulerField.cs">
-      <Link>Modules\UIElements\Core\Controls\QuaternionEulerField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\RadioButton.cs">
-      <Link>Modules\UIElements\Core\Controls\RadioButton.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\RadioButtonGroup.cs">
-      <Link>Modules\UIElements\Core\Controls\RadioButtonGroup.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\RepeatButton.cs">
-      <Link>Modules\UIElements\Core\Controls\RepeatButton.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\ScrollView.cs">
-      <Link>Modules\UIElements\Core\Controls\ScrollView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Scroller.cs">
-      <Link>Modules\UIElements\Core\Controls\Scroller.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Slider.cs">
-      <Link>Modules\UIElements\Core\Controls\Slider.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\SliderInt.cs">
-      <Link>Modules\UIElements\Core\Controls\SliderInt.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\SliderUtilities.cs">
-      <Link>Modules\UIElements\Core\Controls\SliderUtilities.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\AngleField.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\AngleField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\EnumToggleField.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\EnumToggleField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\LengthField.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\LengthField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\RotateField.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\RotateField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\ScaleField.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\ScaleField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\StylePropertyValidation.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\StylePropertyValidation.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\StylePropertyValidationCollection.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\StylePropertyValidationCollection.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\TimeValueField.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\TimeValueField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\StyleField\TranslateField.cs">
-      <Link>Modules\UIElements\Core\Controls\StyleField\TranslateField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Tab.cs">
-      <Link>Modules\UIElements\Core\Controls\Tab.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\TabDragger.cs">
-      <Link>Modules\UIElements\Core\Controls\TabDragger.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\TabView.cs">
-      <Link>Modules\UIElements\Core\Controls\TabView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\TextValueField.cs">
-      <Link>Modules\UIElements\Core\Controls\TextValueField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\Toggle.cs">
-      <Link>Modules\UIElements\Core\Controls\Toggle.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\ToggleButtonGroup\ToggleButtonGroup.cs">
-      <Link>Modules\UIElements\Core\Controls\ToggleButtonGroup\ToggleButtonGroup.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\ToggleButtonGroup\ToggleButtonGroupState.cs">
-      <Link>Modules\UIElements\Core\Controls\ToggleButtonGroup\ToggleButtonGroupState.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\ToggleButtonGroup\ToggleButtonGroupStatePropertiesAttribute.cs">
-      <Link>Modules\UIElements\Core\Controls\ToggleButtonGroup\ToggleButtonGroupStatePropertiesAttribute.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\TreeView.cs">
-      <Link>Modules\UIElements\Core\Controls\TreeView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\TreeViewHelpers.cs">
-      <Link>Modules\UIElements\Core\Controls\TreeViewHelpers.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\TreeViewItemData.cs">
-      <Link>Modules\UIElements\Core\Controls\TreeViewItemData.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\TwoPaneSplitView.cs">
-      <Link>Modules\UIElements\Core\Controls\TwoPaneSplitView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\TwoPaneSplitViewResizer.cs">
-      <Link>Modules\UIElements\Core\Controls\TwoPaneSplitViewResizer.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\UnsignedIntegerField.cs">
-      <Link>Modules\UIElements\Core\Controls\UnsignedIntegerField.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Controls\UnsignedLongField.cs">
-      <Link>Modules\UIElements\Core\Controls\UnsignedLongField.cs</Link>
-    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Conversions\SetValueVisitor.cs">
       <Link>Modules\UIElements\Core\Conversions\SetValueVisitor.cs</Link>
     </Compile>
@@ -5814,42 +5901,6 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\DisposeHelper.cs">
       <Link>Modules\UIElements\Core\DisposeHelper.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\BaseReorderableDragAndDropController.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\BaseReorderableDragAndDropController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\DragAndDropUtility.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\DragAndDropUtility.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\DragEventsProcessor.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\DragEventsProcessor.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\ICollectionDragAndDropController.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\ICollectionDragAndDropController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\IDragAndDrop.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\IDragAndDrop.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\IDragAndDropArgs.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\IDragAndDropArgs.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\IDragAndDropController.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\IDragAndDropController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\IReorderable.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\IReorderable.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\ListViewDragger.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\ListViewDragger.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\ListViewDraggerAnimated.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\ListViewDraggerAnimated.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\ListViewReorderableDragAndDropController.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\ListViewReorderableDragAndDropController.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\DragAndDrop\TreeViewReorderableDragAndDropController.cs">
-      <Link>Modules\UIElements\Core\DragAndDrop\TreeViewReorderableDragAndDropController.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\DropdownMenu.cs">
       <Link>Modules\UIElements\Core\DropdownMenu.cs</Link>
@@ -5962,9 +6013,6 @@
     <Compile Include="..\..\Modules\UIElements\Core\Events\UIEvent.cs">
       <Link>Modules\UIElements\Core\Events\UIEvent.cs</Link>
     </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\FieldMouseDragger.cs">
-      <Link>Modules\UIElements\Core\FieldMouseDragger.cs</Link>
-    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\FilterFunctionDefinition.cs">
       <Link>Modules\UIElements\Core\FilterFunctionDefinition.cs</Link>
     </Compile>
@@ -5973,6 +6021,9 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\FocusController.cs">
       <Link>Modules\UIElements\Core\FocusController.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\FoldoutConstants.cs">
+      <Link>Modules\UIElements\Core\FoldoutConstants.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\GameObjects\DefaultEventSystem.InputForUIProcessor.cs">
       <Link>Modules\UIElements\Core\GameObjects\DefaultEventSystem.InputForUIProcessor.cs</Link>
@@ -6049,6 +6100,9 @@
     <Compile Include="..\..\Modules\UIElements\Core\IMGUIContainer.cs">
       <Link>Modules\UIElements\Core\IMGUIContainer.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\INotifyValueChanged.cs">
+      <Link>Modules\UIElements\Core\INotifyValueChanged.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\ISerializableJsonDictionary.cs">
       <Link>Modules\UIElements\Core\ISerializableJsonDictionary.cs</Link>
     </Compile>
@@ -6058,14 +6112,11 @@
     <Compile Include="..\..\Modules\UIElements\Core\ImmediateModeElement.cs">
       <Link>Modules\UIElements\Core\ImmediateModeElement.cs</Link>
     </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\Insights\Insights.cs">
-      <Link>Modules\UIElements\Core\Insights\Insights.cs</Link>
+    <Compile Include="..\..\Modules\UIElements\Core\Insights\Insights.bindings.cs">
+      <Link>Modules\UIElements\Core\Insights\Insights.bindings.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\InteractionEnums.cs">
       <Link>Modules\UIElements\Core\InteractionEnums.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\KeyboardNavigationManipulator.cs">
-      <Link>Modules\UIElements\Core\KeyboardNavigationManipulator.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\L10nUtility.cs">
       <Link>Modules\UIElements\Core\L10nUtility.cs</Link>
@@ -6231,6 +6282,9 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Native\UIAnimationBinder.bindings.cs">
       <Link>Modules\UIElements\Core\Native\UIAnimationBinder.bindings.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Native\UIElementsOverlaySource.bindings.cs">
+      <Link>Modules\UIElements\Core\Native\UIElementsOverlaySource.bindings.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Native\UIElementsUtility.bindings.cs">
       <Link>Modules\UIElements\Core\Native\UIElementsUtility.bindings.cs</Link>
@@ -6531,6 +6585,9 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Scheduler.cs">
       <Link>Modules\UIElements\Core\Scheduler.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\SliderDirection.cs">
+      <Link>Modules\UIElements\Core\SliderDirection.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Spacing.cs">
       <Link>Modules\UIElements\Core\Spacing.cs</Link>
@@ -7075,6 +7132,9 @@
     <Compile Include="..\..\Modules\UIElements\Core\Text\ATGTextJobSystem.cs">
       <Link>Modules\UIElements\Core\Text\ATGTextJobSystem.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Text\KeyboardTextEditor.cs">
+      <Link>Modules\UIElements\Core\Text\KeyboardTextEditor.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Text\PanelTextSettings.cs">
       <Link>Modules\UIElements\Core\Text\PanelTextSettings.cs</Link>
     </Compile>
@@ -7083,6 +7143,9 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Text\TextEditingManipulator.cs">
       <Link>Modules\UIElements\Core\Text\TextEditingManipulator.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Text\TextEditor.cs">
+      <Link>Modules\UIElements\Core\Text\TextEditor.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Text\TextElementEnumerators.cs">
       <Link>Modules\UIElements\Core\Text\TextElementEnumerators.cs</Link>
@@ -7098,6 +7161,9 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Text\TextUtilities.cs">
       <Link>Modules\UIElements\Core\Text\TextUtilities.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Text\TouchScreenTextEditor.cs">
+      <Link>Modules\UIElements\Core\Text\TouchScreenTextEditor.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Text\UIRQuadMap.cs">
       <Link>Modules\UIElements\Core\Text\UIRQuadMap.cs</Link>
@@ -7159,6 +7225,9 @@
     <Compile Include="..\..\Modules\UIElements\Core\UXML\UxmlDescriptionRegistry.cs">
       <Link>Modules\UIElements\Core\UXML\UxmlDescriptionRegistry.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\UXML\UxmlErrorElement.cs">
+      <Link>Modules\UIElements\Core\UXML\UxmlErrorElement.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\UXML\UxmlObjectAsset.cs">
       <Link>Modules\UIElements\Core\UXML\UxmlObjectAsset.cs</Link>
     </Compile>
@@ -7203,9 +7272,6 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Unmanaged\UnmanagedTempList.cs">
       <Link>Modules\UIElements\Core\Unmanaged\UnmanagedTempList.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\UIElements\Core\UpgradeConstants.cs">
-      <Link>Modules\UIElements\Core\UpgradeConstants.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\ValueAnimation.cs">
       <Link>Modules\UIElements\Core\ValueAnimation.cs</Link>
@@ -7906,8 +7972,8 @@
     <Compile Include="..\..\Runtime\Export\Entities\CompanionComponent.cs">
       <Link>Runtime\Export\Entities\CompanionComponent.cs</Link>
     </Compile>
-    <Compile Include="..\..\Runtime\Export\Entities\CoreModuleLightShimHooks.cs">
-      <Link>Runtime\Export\Entities\CoreModuleLightShimHooks.cs</Link>
+    <Compile Include="..\..\Runtime\Export\Entities\CoreModuleEntitiesSetup.cs">
+      <Link>Runtime\Export\Entities\CoreModuleEntitiesSetup.cs</Link>
     </Compile>
     <Compile Include="..\..\Runtime\Export\Entities\DefaultWorldInitialization.bindings.cs">
       <Link>Runtime\Export\Entities\DefaultWorldInitialization.bindings.cs</Link>
@@ -7923,6 +7989,9 @@
     </Compile>
     <Compile Include="..\..\Runtime\Export\Entities\GUIDHash128Conversions.cs">
       <Link>Runtime\Export\Entities\GUIDHash128Conversions.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Runtime\Export\Entities\GameObject.Entities.cs">
+      <Link>Runtime\Export\Entities\GameObject.Entities.cs</Link>
     </Compile>
     <Compile Include="..\..\Runtime\Export\Entities\RuntimeApplicationPlayerLoop.cs">
       <Link>Runtime\Export\Entities\RuntimeApplicationPlayerLoop.cs</Link>
@@ -9285,7 +9354,7 @@
     </PropertyGroup>
   </Target>
   <ItemGroup>
-    <Analyzer Include="/tmp/uitoolkit_gen_j3rq5tp2/Unity.UIToolkit.SourceGenerator.dll" />
+    <Analyzer Include="/tmp/uitoolkit_gen_ttvmgsk_/Unity.UIToolkit.SourceGenerator.dll" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.8" />

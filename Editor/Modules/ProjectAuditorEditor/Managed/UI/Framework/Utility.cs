@@ -3,7 +3,6 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
-using System.Collections.Generic;
 using Unity.ProjectAuditor.Editor.Core;
 using Unity.ProjectAuditor.Editor.Utils;
 using Unity.Scripting.LifecycleManagement;
@@ -111,6 +110,11 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         [NoAutoStaticsCleanup]
         static GUIContent s_TempContent;
 
+        [NoAutoStaticsCleanup] // Plain floats, rewritten on every toolbar draw
+        static float s_ToolbarY;
+        [NoAutoStaticsCleanup] // Plain floats, rewritten on every toolbar draw
+        static float s_ToolbarHeight;
+
         public static readonly GUIContent ClearSelection = L10n.TextContent("Clear Selection", null, null, null);
         public static readonly GUIContent CopyRowToClipboard = L10n.TextContent("Copy Row(s) to Clipboard", null, null, null);
         public static readonly GUIContent CopyCellToClipboard = L10n.TextContent("Copy Column Item(s) to Clipboard", null, null, null);
@@ -151,8 +155,11 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             GenericMenu.MenuFunction2 callback, params GUILayoutOption[] options)
         {
             var selectionContent = items[selectionIndex].SelectionContent;
-            var r = GUILayoutUtility.GetRect(selectionContent, EditorStyles.toolbarButton, options);
-            if (EditorGUI.DropdownButton(r, selectionContent, FocusType.Passive, EditorStyles.toolbarDropDown))
+            var r = GUILayoutUtility.GetRect(selectionContent, SharedStyles.TableToolbarButton, options);
+            var clicked = EditorGUI.DropdownButton(r, selectionContent, FocusType.Passive, SharedStyles.TableToolbarDropDown);
+            DrawToolbarDropDownArrow(r);
+            DrawToolbarControlDivider(r);
+            if (clicked)
             {
                 var menu = new GenericMenu();
 
@@ -168,7 +175,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         internal static bool ToolbarButtonWithDropdownList(GUIContent content, string[] buttonNames,
             GenericMenu.MenuFunction2 callback, params GUILayoutOption[] options)
         {
-            var rect = GUILayoutUtility.GetRect(content, EditorStyles.toolbarDropDown, options);
+            var rect = GUILayoutUtility.GetRect(content, SharedStyles.TableToolbarDropDown, options);
             var dropDownRect = rect;
 
             if (Event.current.type == EventType.MouseDown && dropDownRect.Contains(Event.current.mousePosition))
@@ -183,7 +190,11 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                 return false;
             }
 
-            return GUI.Button(rect, content, EditorStyles.toolbarDropDown);
+            var buttonClicked = GUI.Button(rect, content, SharedStyles.TableToolbarDropDown);
+            Utility.DrawToolbarDropDownArrow(rect);
+            Utility.DrawToolbarControlDivider(rect, false);
+
+            return buttonClicked;
         }
 
         public static void DrawHelpBoxWithButton(string text, GUIContent buttonText, MessageType messageType, Action onClicked, params GUILayoutOption[] layoutOptions)
@@ -220,6 +231,74 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
 
             GUI.Box(rect, GUIContent.none, treeViewSelectionStyle);
             GUI.Label(rect, content, textStyle);
+        }
+
+        public static void DrawVerticalDivider(Rect rect, bool onRightEdge)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            var x = onRightEdge ? rect.xMax - SharedStyles.DividerSize : rect.x;
+            EditorGUI.DrawRect(new Rect(x, rect.y, SharedStyles.DividerSize, rect.height), SharedStyles.DividerColor);
+        }
+
+        public static void DrawHorizontalDivider(Rect rect)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - SharedStyles.DividerSize, rect.width, SharedStyles.DividerSize), SharedStyles.DividerColor);
+        }
+
+        public static void DrawOutline(Rect rect)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            var color = SharedStyles.DividerColor;
+            EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, SharedStyles.DividerSize), color);
+            EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - SharedStyles.DividerSize, rect.width, SharedStyles.DividerSize), color);
+            EditorGUI.DrawRect(new Rect(rect.x, rect.y, SharedStyles.DividerSize, rect.height), color);
+            EditorGUI.DrawRect(new Rect(rect.xMax - SharedStyles.DividerSize, rect.y, SharedStyles.DividerSize, rect.height), color);
+        }
+
+        public static Rect BeginSummaryBox(params GUILayoutOption[] options)
+        {
+            return EditorGUILayout.BeginVertical(SharedStyles.SummaryBox, options);
+        }
+
+        public static void EndSummaryBox(Rect boxRect)
+        {
+            EditorGUILayout.EndVertical();
+            DrawOutline(boxRect);
+        }
+
+        public static void SetToolbarBounds(Rect toolbarRect)
+        {
+            s_ToolbarY = toolbarRect.y;
+            s_ToolbarHeight = toolbarRect.height;
+        }
+
+        public static void DrawToolbarControlDivider(Rect controlRect, bool onRightEdge = true)
+        {
+            DrawVerticalDivider(new Rect(controlRect.x, s_ToolbarY, controlRect.width, s_ToolbarHeight), onRightEdge);
+        }
+
+        public static void DrawToolbarDropDownArrow(Rect controlRect)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            var arrow = EditorGUIUtility.IconContent("icon dropdown").image;
+            if (arrow == null)
+                return;
+
+            var arrowRect = new Rect(
+                controlRect.xMax - SharedStyles.DropDownArrowSize - 4,
+                controlRect.y + (controlRect.height - SharedStyles.DropDownArrowSize) * 0.5f,
+                SharedStyles.DropDownArrowSize,
+                SharedStyles.DropDownArrowSize);
+            GUI.DrawTexture(arrowRect, arrow);
         }
 
         public static string GetTreeViewSelectedSummary(TreeViewSelection selection, string[] names)

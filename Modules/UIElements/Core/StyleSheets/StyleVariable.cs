@@ -58,11 +58,19 @@ namespace UnityEngine.UIElements
         [NoAutoStaticsCleanup]
         public static readonly StyleVariableContext none = new StyleVariableContext();
 
+        internal const int k_IndexedLookupThreshold = 32;
+        internal const int k_ScansBeforeIndexing = 8;
+
         private int m_VariableHash;
         private List<StyleVariable> m_Variables;
         private List<int> m_SortedHash;
+        private Dictionary<int, int> m_IndexByNameId;
+        private bool m_IndexByNameIdValid;
+        private int m_ScansSinceChange;
 
         public List<StyleVariable> variables => m_Variables;
+
+        internal bool isIndexed => m_IndexByNameIdValid;
 
         public void Add(StyleVariable sv)
         {
@@ -117,6 +125,7 @@ namespace UnityEngine.UIElements
 
             m_VariableHash ^= ComputeOrderSensitiveHash(m_Variables.Count);
             m_Variables.Add(sv);
+            InvalidateIndex();
         }
 
         public void AddInitialRange(StyleVariableContext other)
@@ -128,6 +137,7 @@ namespace UnityEngine.UIElements
                 m_VariableHash = other.m_VariableHash;
                 m_Variables.AddRange(other.m_Variables);
                 m_SortedHash.AddRange(other.m_SortedHash);
+                InvalidateIndex();
             }
         }
 
@@ -138,6 +148,7 @@ namespace UnityEngine.UIElements
                 m_Variables.Clear();
                 m_VariableHash = 0;
                 m_SortedHash.Clear();
+                InvalidateIndex();
             }
         }
 
@@ -169,6 +180,23 @@ namespace UnityEngine.UIElements
             // Span access skips the List<T>.this[int] per-iteration struct copy: critical
             // because this scan fires per var() resolution during style updates.
             var span = NoAllocHelpers.CreateReadOnlySpan(m_Variables);
+            bool useIndex = span.Length > k_IndexedLookupThreshold
+                && (m_IndexByNameIdValid || ++m_ScansSinceChange > k_ScansBeforeIndexing);
+            if (useIndex)
+            {
+                if (!m_IndexByNameIdValid)
+                    BuildIndexByNameId(span);
+
+                if (m_IndexByNameId.TryGetValue(nameId, out var index))
+                {
+                    v = span[index];
+                    return true;
+                }
+
+                v = default(StyleVariable);
+                return false;
+            }
+
             for (int i = span.Length - 1; i >= 0; --i)
             {
                 if (span[i].nameId == nameId)
@@ -180,6 +208,25 @@ namespace UnityEngine.UIElements
 
             v = default(StyleVariable);
             return false;
+        }
+
+        void InvalidateIndex()
+        {
+            m_IndexByNameIdValid = false;
+            m_ScansSinceChange = 0;
+        }
+
+        void BuildIndexByNameId(System.ReadOnlySpan<StyleVariable> span)
+        {
+            if (m_IndexByNameId == null)
+                m_IndexByNameId = new Dictionary<int, int>(span.Length);
+            else
+                m_IndexByNameId.Clear();
+
+            for (int i = 0; i < span.Length; ++i)
+                m_IndexByNameId[span[i].nameId] = i;
+
+            m_IndexByNameIdValid = true;
         }
 
         public int GetVariableHash()

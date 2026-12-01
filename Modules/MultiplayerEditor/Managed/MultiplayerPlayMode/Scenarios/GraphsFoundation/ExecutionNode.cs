@@ -44,7 +44,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
             if (MigrationUtility.ShouldDisableMultiplayerPlayMode())
                 return;
 
-            // For ensuring that all nodes survive properly to domain reloads we need to validate
+            // For ensuring that all nodes survive properly to code reloads we need to validate
             // that all their inputs and outputs are serialized as references so the link between
             // inputs and outputs are not broken.
 
@@ -67,7 +67,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
                 Debug.LogError($"The following parameters in the nodes are missing the [SerializeReference] attribute:\n{missingSerializeReference}");
         }
 
-        // Will be true if the node has not been interrupted by a domain reload.
+        // Will be true if the node has not been interrupted by a code reload.
         [NonSerialized] private bool m_HasNotBeenInterrupted;
 
         [SerializeField] private ExecutionState m_State;
@@ -114,7 +114,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
         }
 
         /// <summary>
-        /// Returns true if the node started but is not running because it was interrupted by a domain reload.
+        /// Returns true if the node started but is not running because it was interrupted by a code reload.
         /// </summary>
         public bool Interrupted => (State == ExecutionState.Running) && !m_HasNotBeenInterrupted;
 
@@ -180,7 +180,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
         protected abstract Task ExecuteAsync(CancellationToken cancellationToken);
 
         /// <summary>
-        /// This method is called when the node is resumed after being interrupted by a domain reload.
+        /// This method is called when the node is resumed after being interrupted by a code reload.
         /// </summary>
         protected virtual Task ExecuteResumeAsync(CancellationToken cancellationToken)
             => throw new NotSupportedException("This node does not support resuming.");
@@ -206,7 +206,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
         }
 
         /// <summary>
-        /// Resumes the node if it has been terminated by a domain reload.
+        /// Resumes the node if it has been terminated by a code reload.
         /// </summary>
         public async Task ResumeAsync(CancellationToken cancellationToken)
         {
@@ -288,18 +288,18 @@ namespace Unity.Multiplayer.PlayMode.Editor
 
             if (!CanRecoverFromDomainReload || CanRequestDomainReload)
             {
-                // Schedule this node's run execution via the Node scheduler to ensure that nodes that can cause domain reloads
+                // Schedule this node's run execution via the Node scheduler to ensure that nodes that can cause code reloads
                 // are not running in parallel with other nodes, as they can cause them to be interrupted and fail.
                 turn = NodeScheduler.AssignTurn(CanRequestDomainReload);
                 await turn.UntilActive(cancellationToken);
             }
 
-            // On it's turn, check if a domain reload or compilation is pending before
+            // On it's turn, check if a code reload or compilation is pending before
             // starting the node execution, we wait for it to be completed as it can affect it.
             await WaitForPendingReloads(cancellationToken);
 
-            // If we're not running a node that is allowed to request a domain reload,
-            // we prevent domain reloads from this scope.
+            // If we're not running a node that is allowed to request a code reload,
+            // we prevent code reloads from this scope.
             DomainReloadScopeLock domainReloadScopeLock = CanRequestDomainReload ? null : new DomainReloadScopeLock();
             return new NodeExecutionScope(turn, domainReloadScopeLock);
         }

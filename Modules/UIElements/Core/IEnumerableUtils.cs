@@ -9,6 +9,7 @@ using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static class IEnumerableExtensions
     {
         internal static bool HasValues(this IEnumerable<string> collection)
@@ -37,6 +38,7 @@ namespace UnityEngine.UIElements
             return true;
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static HashSet<TResult> UniqueSelect<TSource, TResult>(this IEnumerable<TSource> source, Func<TSource, TResult> selector)
         {
             var list = new HashSet<TResult>();

@@ -18,7 +18,7 @@ namespace UnityEditor
             public readonly GUIContent FixSpeedTreeShaders = L10n.TextContent("Fix SpeedTree Shaders", null, null, null);
         }
 
-        [NoAutoStaticsCleanup] // lazy GUIContent holder; survives domain reload and re-inits on first access
+        [NoAutoStaticsCleanup] // lazy GUIContent holder; survives code reload and re-inits on first access
         private static Styles s_Styles = null;
 
         private static IEnumerable<MeshRenderer> EnumerateMeshRenderers(GameObject gameObject)

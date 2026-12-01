@@ -226,7 +226,7 @@ namespace Unity.Animations
         /// This method behaves like
         /// <see cref="GatherAnimationEvents(ref Clip, in TimerState, NativeList{GatheredAnimationEvent})"/>. Use it
         /// with the reference that <see cref="AnimationClipExtensions.ToClipReference"/> returns, or with
-        /// <see cref="ClipSampler.Clip"/>, so that you don't convert the reference first.
+        /// <see cref="ClipSampler.Clip"/>, instead of passing its `Value`.
         /// </remarks>
         /// <param name="clip">The reference to the clip that holds the animation events to gather. It must be valid.</param>
         /// <param name="timer">The clip timer, updated for the frame. Its range must be inside the clip.</param>
@@ -237,8 +237,7 @@ namespace Unity.Animations
         /// a version that this method can't read. Reimport the animation clip.</exception>
         public static void GatherAnimationEvents(BlobObjectReference<Clip> clip, in TimerState timer, NativeList<GatheredAnimationEvent> events)
         {
-            var clipAsset = clip.AsBlobAssetReference();
-            GatherAnimationEvents(ref clipAsset.Value, in timer, events);
+            GatherAnimationEvents(ref clip.Value, in timer, events);
         }
 
         /// <summary>
@@ -248,7 +247,7 @@ namespace Unity.Animations
         /// This method behaves like
         /// <see cref="GatherAnimationEvents(ref Clip, DiscreteTime, DiscreteTime, NativeList{GatheredAnimationEvent})"/>.
         /// Use it with the reference that <see cref="AnimationClipExtensions.ToClipReference"/> returns, or with
-        /// <see cref="ClipSampler.Clip"/>, so that you don't convert the reference first.
+        /// <see cref="ClipSampler.Clip"/>, instead of passing its `Value`.
         /// </remarks>
         /// <param name="clip">The reference to the clip that holds the animation events to gather. It must be valid.</param>
         /// <param name="from">The start of the range, in seconds from the start of the clip.</param>
@@ -258,8 +257,7 @@ namespace Unity.Animations
         /// a version that this method can't read. Reimport the animation clip.</exception>
         public static void GatherAnimationEvents(BlobObjectReference<Clip> clip, DiscreteTime from, DiscreteTime to, NativeList<GatheredAnimationEvent> events)
         {
-            var clipAsset = clip.AsBlobAssetReference();
-            GatherAnimationEvents(ref clipAsset.Value, from, to, events);
+            GatherAnimationEvents(ref clip.Value, from, to, events);
         }
 
         static void GatherLoop(in EventMarkups markups, in TimerState timer, long start, long end, bool includeStart, bool forward, NativeList<GatheredAnimationEvent> events)

@@ -895,7 +895,7 @@ namespace UnityEditor
 
             if (m_ActivePaintToolIndex < 0)
             {
-                // default to paint height tool in case previously active tool no longer exists after domain reload
+                // default to paint height tool in case previously active tool no longer exists after code reload
                 m_ActivePaintToolIndex = GetPaintToolIndex(PaintHeightTool.k_ToolName);
             }
 
@@ -918,7 +918,7 @@ namespace UnityEditor
             EditorPrefs.SetInt("TerrainSelectedBrush", brushList.selectedIndex);
             EditorPrefs.SetFloat("TerrainBrushSize", brushSize);
             EditorPrefs.SetFloat("TerrainBrushStrength", brushStrength);
-            if (m_PaintToolNames != null) // check prevents null reference exception on domain reload.
+            if (m_PaintToolNames != null) // check prevents null reference exception on code reload.
             {
                 EditorPrefs.SetString("TerrainActivePaintToolName", m_PaintToolNames[m_ActivePaintToolIndex]);
             }

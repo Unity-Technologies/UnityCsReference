@@ -60,6 +60,7 @@ namespace UnityEngine.UIElements
         /// </summary>
         public Rect newRect { get; private set; }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal int layoutPass {get; set; }
 
         /// <summary>

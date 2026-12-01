@@ -92,7 +92,7 @@ namespace Unity.ProjectAuditor.Editor
     [Serializable]
     public sealed class Report : ISerializationCallbackReceiver
     {
-        internal const string k_CurrentVersion = "1.8";
+        internal const string k_CurrentVersion = "1.9";
         internal const string k_SaveFileHeader = "PROJECT_AUDITOR_REPORT";
 
         [SerializeField]
@@ -118,9 +118,6 @@ namespace Unity.ProjectAuditor.Editor
 
             // this is used by HasCategory
             public SerializableEnum<IssueCategory>[] categories;
-            [NonSerialized]  // See comment for PostSerializeLayoutUpdate
-            public IssueLayout[] layouts;
-
             public long durationMs;
 
             public AnalysisResult result;
@@ -311,47 +308,6 @@ namespace Unity.ProjectAuditor.Editor
         }
 
         /// <summary>
-        /// After we load from json the layouts in the ModuleInfo are invalid because they aren't serialized out.  This
-        /// function runs through them and re-initializes them as they were on an initial scan.
-        /// </summary>
-        /// <param name="modules">An array of all the Module classes that are used to get the SupportedLayouts.</param>
-        internal void PostSerializeLayoutUpdate(Module[] modules)
-        {
-            foreach (ModuleInfo moduleInfo in moduleMetadata)
-            {
-                if (moduleInfo.layouts == null)
-                {
-                    foreach (Module module in modules)
-                    {
-                        if (module.Name == moduleInfo.name || (moduleInfo.name == "AudioClips" && module.Name == "Audio Clips"))
-                        {
-                            #pragma warning disable UAC2001 // Avoid Linq
-                            moduleInfo.layouts = module.SupportedLayouts.ToArray();
-#pragma warning restore UAC2001
-                        }
-                    }
-                }
-            }
-        }
-
-        internal IssueLayout GetLayout(IssueCategory category)
-        {
-            foreach (ModuleInfo m in moduleMetadata)
-            {
-                if (m.layouts == null)
-                    continue;
-
-                foreach (IssueLayout l in m.layouts)
-                {
-                    if (l.Category == category)
-                        return l;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
         /// find all issues for a specific IssueCategory.
         /// </summary>
         /// <param name="category"> Desired IssueCategory</param>
@@ -400,6 +356,24 @@ namespace Unity.ProjectAuditor.Editor
         }
 
         /// <summary>
+        /// Removes a category from the report entirely: its issues, its module metadata and its entry in
+        /// <see cref="SessionInfo"/>.Categories, so that <see cref="IsValid"/> no longer expects it.
+        /// Use this for a deliberate clear. ClearIssues alone is for incremental re-analysis, where the category
+        /// is about to be analyzed again.
+        /// </summary>
+        internal void RemoveCategory(IssueCategory category)
+        {
+            ClearIssues(category);
+
+            if (SessionInfo?.Categories == null)
+                return;
+
+            var categories = new List<SerializableEnum<IssueCategory>>(SessionInfo.Categories);
+            categories.RemoveAll(c => c == category);
+            SessionInfo.Categories = categories.ToArray();
+        }
+
+        /// <summary>
         /// Check whether all issues in the report are valid.
         /// </summary>
         /// <returns>True if none of the issues in the report have a null description string. Otherwise returns false.</returns>
@@ -419,8 +393,7 @@ namespace Unity.ProjectAuditor.Editor
                 if (SessionInfo != null && SessionInfo.Categories != null && Array.IndexOf(SessionInfo.Categories, ic) == -1)
                     continue;
 
-                IssueLayout il = GetLayout(ic);
-                if (il == null)
+                if (!HasCategory(ic))
                     return false;
             }
 
@@ -508,9 +481,6 @@ namespace Unity.ProjectAuditor.Editor
                 {
                     name = module.Name,
                     categories = module.Categories.ToSerializableArray(),
-                    #pragma warning disable UAC2001 // Avoid Linq
-                    layouts = module.SupportedLayouts.ToArray(),
-#pragma warning restore UAC2001
                 };
                 moduleMetadata.Add(info);
             }

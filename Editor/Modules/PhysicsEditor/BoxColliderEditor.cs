@@ -133,8 +133,11 @@ namespace UnityEditor
             EditorGUILayout.PropertyField(m_IsTrigger, BaseStyles.triggerContent);
             EditorGUILayout.PropertyField(m_ProvidesContacts, BaseStyles.providesContacts);
             EditorGUILayout.PropertyField(m_Material, BaseStyles.materialContent);
-            EditorGUILayout.PropertyField(m_Center, BaseStyles.centerContent);
-            EditorGUILayout.PropertyField(m_Size, Styles.sizeContent);
+            using (new EditorGUI.AxisSubLabelColorsScope())
+            {
+                EditorGUILayout.PropertyField(m_Center, BaseStyles.centerContent);
+                EditorGUILayout.PropertyField(m_Size, Styles.sizeContent);
+            }
             DrawFitButtons();
 
             ShowLayerOverridesProperties();

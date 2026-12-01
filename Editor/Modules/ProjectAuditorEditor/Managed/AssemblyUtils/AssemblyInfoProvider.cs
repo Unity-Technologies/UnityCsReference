@@ -131,7 +131,7 @@ namespace Unity.ProjectAuditor.Editor.AssemblyUtils
                 return assemblyInfo;
             }
 
-            var asmDefPath = UnityEditor.Compilation.CompilationPipeline.GetAssemblyDefinitionFilePathFromAssemblyName(assemblyInfo.Name);
+            var asmDefPath = UnityEditor.Compilation.CompilationPipeline.FindAssemblyDefinitionFilePathFromAssemblyName(assemblyInfo.Name);
             if (asmDefPath != null)
             {
                 try

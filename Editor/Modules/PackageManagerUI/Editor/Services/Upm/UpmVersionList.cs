@@ -127,7 +127,7 @@ namespace UnityEditor.PackageManager.UI.Internal
             {
                 // We want to trim down the amount of versions we keep in memory to a list of key versions (the installed version, suggested update,
                 // recommended version or the latest version if recommended doesn't exist). We do this to save on memory, and also to avoid long
-                // domain reload time, as each version in the memory will need to be serialized on domain reload.
+                // code reload time, as each version in the memory will need to be serialized on code reload.
                 var recommendedOrLatest = recommendedVersion ?? versionsToKeep[^1];
                 versionsToKeep.Clear();
                 AddToSortedVersions(versionsToKeep, installedVersion);

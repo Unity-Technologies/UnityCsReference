@@ -96,7 +96,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             {
                 EditorGUILayout.Space();
 
-                EditorGUILayout.BeginVertical(GUI.skin.box);
+                var summaryBox = Utility.BeginSummaryBox();
                 EditorGUILayout.LabelField(Contents.TopTenIssuesContent, SharedStyles.BoldLabel);
 
                 DrawTopTenLabel(
@@ -105,7 +105,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
                 DrawTopTenIssues(m_TopTen, IsIssueIgnoredOrFiltered);
                 EditorGUILayout.Space(10);
-                EditorGUILayout.EndVertical();
+                Utility.EndSummaryBox(summaryBox);
             }
         }
 
@@ -124,14 +124,14 @@ namespace Unity.ProjectAuditor.Editor.UI
         // Draws the collapsible "Issue Breakdown" section, common to all summary pages.
         void DrawIssueBreakdownSection()
         {
-            EditorGUILayout.BeginVertical(GUI.skin.box);
+            var summaryBox = Utility.BeginSummaryBox();
 
             EditorGUILayout.LabelField(SharedContents.IssuesByArea, SharedStyles.BoldLabel);
 
             var ignoredAndFixedInfo = BuildIgnoredFixedInfo(m_Stats.NumIgnoredAreaIssues, m_Stats.NumFixedAreaIssues);
             DrawChartBar(() => BuildCategoryChartElements(m_Stats), ignoredAndFixedInfo);
 
-            EditorGUILayout.EndVertical();
+            Utility.EndSummaryBox(summaryBox);
         }
 
         static class Contents

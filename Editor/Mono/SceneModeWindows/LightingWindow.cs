@@ -47,6 +47,7 @@ namespace UnityEditor
             public static readonly GUIContent bakeOnSceneLoad = L10n.TextContent("Bake On Scene Load", "Whether to automatically generate lighting for Scenes that do not have valid lighting data when first opened.", null, null);
 
             public static readonly GUIContent invalidEnvironmentLabel = L10n.TextContentWithIcon("Baked environment lighting does not match the current Scene state. Generate Lighting to update this.", MessageType.Warning, null);
+            public static readonly string bakedLightingConventionMismatch = L10n.Tr("Lighting data asset was baked with a different baked lighting convention than the active render pipeline expects. Please use Generate Lighting to rebuild the lighting data.", null);
             public static readonly GUIContent unsupportedDenoisersLabel = L10n.TextContentWithIcon("Unsupported denoiser selected", MessageType.Error, null);
             public static readonly GUIContent cannotBakeRosettaNotInstalledLabel = L10n.TextContentWithIcon("The lighting features this Scene uses require Apple Rosetta 2, which is not installed. Use a lightmapper that runs natively instead: set Default Light Baker to Unity Compute in Project Settings > Graphics.", MessageType.Error, null);
 
@@ -572,6 +573,23 @@ namespace UnityEditor
             EditorGUILayout.EndVertical();
         }
 
+        LightingDataAsset m_BuiltinLightingData;
+        bool BakedLightingConventionMismatch(LightingDataAsset lightingData)
+        {
+            if (!lightingData)
+                return false;
+
+            if (!m_BuiltinLightingData)
+                m_BuiltinLightingData = AssetDatabase.GetBuiltinExtraResource<LightingDataAsset>("Default-LightingData.asset");
+
+            if (lightingData == m_BuiltinLightingData)
+                return false;
+
+            // Make sure a RenderPipeline exists, as SupportedRenderingFeatures only reflects once it has been created.
+            RenderPipelineManager.TryPrepareRenderPipeline(GraphicsSettings.currentRenderPipeline);
+            return lightingData.bakedOutputDividedByPI != SupportedRenderingFeatures.active.divideBakedOutputByPI;
+        }
+
         void DrawBottomBarGUI(Mode selectedMode)
         {
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
@@ -580,6 +598,11 @@ namespace UnityEditor
                 if (Lightmapping.lightingDataAsset && !Lightmapping.lightingDataAsset.isValid)
                 {
                     EditorGUILayout.HelpBox(Lightmapping.lightingDataAsset.validityErrorMessage, MessageType.Warning);
+                }
+
+                if (BakedLightingConventionMismatch(Lightmapping.lightingDataAsset))
+                {
+                    EditorGUILayout.HelpBox(Styles.bakedLightingConventionMismatch, MessageType.Warning);
                 }
 
                 // Bake settings.
@@ -956,10 +979,6 @@ namespace UnityEditor
 
         static bool DenoiserSupported(LightingSettings.DenoiserType denoiserType)
         {
-#pragma warning disable 618 // Suppress obsolete warning for Optix denoiser
-            if (denoiserType == LightingSettings.DenoiserType.Optix)
-                return Lightmapping.IsOptixDenoiserSupported();
-#pragma warning restore 618
             if (denoiserType == LightingSettings.DenoiserType.OpenImage)
                 return Lightmapping.IsOpenImageDenoiserSupported();
 

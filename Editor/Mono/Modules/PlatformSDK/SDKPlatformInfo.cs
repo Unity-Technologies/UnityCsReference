@@ -13,10 +13,17 @@ internal enum SDKPlatformType
     MultiTarget = 1
 }
 
+internal enum SDKLicenseRequirement
+{
+    AllSupportedPlatforms = 0,
+    AnySupportedPlatform = 1
+}
+
 [Serializable]
 internal class SDKPlatformFlags
 {
     public SDKPlatformType platformType;
+    public SDKLicenseRequirement licenseRequirement;
 }
 
 [Serializable]
@@ -28,6 +35,7 @@ internal struct SDKPreconfiguredSettingsVariantInfo
     public bool selectedInitially;
     public string platformGuid;
     public string[] requiredPackages;
+    public PlatformContentAccess access;
 }
 
 [Serializable]
@@ -52,4 +60,5 @@ internal class SDKPlatformInfo
     public bool isDeprecated;
     public string deprecationMessage;
     public SDKPreconfiguredSettingsVariantInfo[] preconfiguredSettingsVariants;
+    public string ndaAccessMessage;
 }

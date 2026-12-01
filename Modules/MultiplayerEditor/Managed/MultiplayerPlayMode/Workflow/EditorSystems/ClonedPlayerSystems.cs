@@ -34,7 +34,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
         [NoAutoStaticsCleanup] // Modules are never unloaded, so this survives code reloads; it holds no user code.
         static bool s_InitializeMessageSent;
 
-        // This is done because something like a EditorApplication.delayCall does not survive a domain reload
+        // This is done because something like a EditorApplication.delayCall does not survive a code reload
         // that could occur when going in or out of playmode
         [NoAutoStaticsCleanup] // Modules are never unloaded, so this survives code reloads; it holds no user code.
         static bool s_FrameAfterPlaymodeMessage;

@@ -57,7 +57,7 @@ namespace UnityEditor
         // prototype matches or more than one does. Returns true if it moved to another index or went missing since the last call.
         internal static bool UpdateEditedPrototype<T>(T[] prototypes, ref T edited, ref int index, ref int count, ref bool missing, Func<T, T, bool> isSame) where T : class
         {
-            // Prototypes are not serializable, so a domain reload keeps the index but clears the edited copy.
+            // Prototypes are not serializable, so a code reload keeps the index but clears the edited copy.
             if (edited == null && !missing && index < prototypes.Length)
             {
                 edited = prototypes[index];

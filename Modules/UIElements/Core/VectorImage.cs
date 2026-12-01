@@ -102,7 +102,7 @@ namespace UnityEngine.UIElements
         [VisibleToOtherModules("UnityEngine.VectorGraphicsModule")]
         [SerializeField] internal GradientSettings[] settings = null;
 
-        [VisibleToOtherModules("UnityEngine.VectorGraphicsModule")]
+        [VisibleToOtherModules("UnityEngine.VectorGraphicsModule", "UnityEngine.UIElementsControlsModule")]
         [SerializeField] internal Vector2 size = Vector2.zero;
 
         /// <summary>The width of the vector image.</summary>

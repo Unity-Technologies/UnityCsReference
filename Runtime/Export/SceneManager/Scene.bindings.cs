@@ -39,6 +39,9 @@ namespace UnityEngine.SceneManagement
         extern private static LoadableSceneId GetLoadableSceneIdInternal(SceneHandle sceneHandle);
 
         [StaticAccessor("SceneBindings", StaticAccessorType.DoubleColon)]
+        extern private static unsafe void AttachScenesWithoutWorld(void* world);
+
+        [StaticAccessor("SceneBindings", StaticAccessorType.DoubleColon)]
         extern private static bool IsSubScene(SceneHandle sceneHandle);
 
         [StaticAccessor("SceneBindings", StaticAccessorType.DoubleColon)]

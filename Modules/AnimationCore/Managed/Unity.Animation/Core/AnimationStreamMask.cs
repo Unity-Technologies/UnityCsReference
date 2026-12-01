@@ -13,7 +13,6 @@ using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Animations.LowLevel.Unsafe;
 using Unity.Burst;
-using Unity.Jobs;
 using UnityEngine;
 
 namespace Unity.Animations
@@ -23,35 +22,40 @@ namespace Unity.Animations
     /// It can be used to read and write individual weight mask rig channels.
     /// </summary>
     /// <remarks>
-    /// A mask is a native container. How the safety system checks it depends on how you create it:
+    /// A mask is a `ref struct`, so it lives only on the stack, for the scope where you create it. It can't be a field
+    /// of a class, of a job or of another struct. To use a mask in a job, store its buffer, or the
+    /// <see cref="WeightMaskSampler"/>, in the job and create the mask in the `Execute` method of the job.
     ///
-    ///- <see cref="Create(BlobAssetReference{RigDefinition}, Allocator)"/> allocates a buffer that the mask owns.
-    /// Call <see cref="Dispose()"/> or <see cref="Dispose(JobHandle)"/> to free it.
-    ///- <see cref="Create(BlobAssetReference{RigDefinition}, NativeArray{WeightData})"/> and
-    /// <see cref="CreateReadOnly(BlobAssetReference{RigDefinition}, NativeArray{WeightData})"/> return a view of the
+    /// How the safety system checks a mask depends on how you create it:
+    ///
+    ///- <see cref="Create(ref RigDefinition, Allocator)"/> allocates a buffer that the mask owns. Call
+    /// <see cref="Dispose()"/> to free it, for example with a `using` statement.
+    ///- <see cref="Create(ref RigDefinition, NativeArray{WeightData})"/> and
+    /// <see cref="CreateReadOnly(ref RigDefinition, NativeArray{WeightData})"/> return a view of the
     /// array that uses the safety handle of the array. The array keeps its memory, and you dispose it as usual.
-    ///- <see cref="CreateReadOnly(BlobAssetReference{RigDefinition}, in WeightMaskSampler)"/> returns a view of the
+    ///- <see cref="CreateReadOnly(ref RigDefinition, WeightMaskSampler)"/> returns a view of the
     /// sampler that uses the safety handle of the sampler. The sampler keeps its memory, and you dispose it as usual.
     ///
     /// If safety checks are enabled, a mask throws an `ObjectDisposedException` if you use it after you dispose its
     /// memory.
     ///
-    /// The following example uses the `Unity.Animations`, `Unity.Collections`, `Unity.Entities`, `Unity.IntegerTime`,
-    /// `Unity.Mathematics`, and `UnityEngine` namespaces. It is a `MonoBehaviour` that creates a weight mask for the
-    /// upper body or the lower body of a character. Each frame, it samples two clips and blends their streams with a
-    /// stream mask that views the weights of the mask.
+    /// The following example is a `MonoBehaviour` that plays a base clip and adds an additive clip on the upper body of
+    /// a character. Each frame, it blends the additive clip with a stream mask that views the weights of a weight mask.
+    ///
+    /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function isn't
+    /// part of the API, so copy it into your project.
     /// </remarks>
     /// <example nocheck="true">
-    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/BodyMaskExample.cs#MaskUpperOrLowerBody}]]></code>
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditiveLayerExample.cs#LayerAdditiveClip}]]></code>
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
     /// </example>
     [DebuggerTypeProxy(typeof(AnimationStreamMaskDebugView))]
     [GenerateTestsForBurstCompatibility]
-    [NativeContainer]
-    public struct AnimationStreamMask : IDisposable
+    public ref struct AnimationStreamMask
     {
         const int k_BufferAlignment = 16;
 
-        internal readonly BlobAssetReference<RigDefinition> m_Rig;
+        internal readonly Ptr<RigDefinition> m_Rig;
         internal readonly Ptr<float3> m_TranslationMasks;
         internal readonly Ptr<float3> m_ScaleMasks;
         internal readonly Ptr<float> m_FloatMasks;
@@ -75,7 +79,7 @@ namespace Unity.Animations
 
         internal AtomicSafetyHandle m_Safety;
 
-        static readonly SharedStatic<int> s_SafetyId = SharedStatic<int>.GetOrCreate<AnimationStreamMask>();
+        static readonly SharedStatic<int> s_SafetyId = SharedStatic<int>.GetOrCreate<AnimationStreamMaskSafetyIdKey>();
 
         /// <summary>
         /// Whether the mask is read-only.
@@ -96,42 +100,36 @@ namespace Unity.Animations
         public readonly bool IsCreated
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get { unsafe { return m_Rig != default && m_TranslationMasks.m_Ptr != null; } }
+            get { unsafe { return m_Rig.m_Ptr != null && m_TranslationMasks.m_Ptr != null; } }
         }
 
         /// <summary>
-        /// Returns the <see cref="RigDefinition"/> used by this AnimationStreamMask.
-        /// </summary>
-        public readonly BlobAssetReference<RigDefinition> RigDefinition
-        {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => m_Rig;
-        }
-
-        /// <summary>
-        /// Returns a reference to the <see cref="RigDefinition"/>. This is used internally when implementing the
-        /// AnimationStreamMask
-        /// to prevent <see cref="BlobAssetReference{T}"/> defensive copies when accessing properties of the
-        /// RigDefinition.
+        /// The <see cref="RigDefinition"/> that describes the layout of the mask.
         /// </summary>
         /// <remarks>
-        /// To clarify, the defensive copies generated in IL relate only to what a BlobAssetReference defines.
-        /// They aren't a deep copy of the RigDefinition itself.
+        /// The returned reference points to the rig definition that you passed to create the mask. It is valid as long
+        /// as that rig definition is. Don't modify the rig definition.
         /// </remarks>
+        public readonly ref RigDefinition RigDefinition
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => ref Rig;
+        }
+
         internal readonly ref RigDefinition Rig
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => ref m_Rig.Value;
+            get => ref m_Rig.Get();
         }
 
         // Address of the RigDefinition blob, which identifies the rig
-        internal readonly unsafe ulong RigId => (ulong)m_Rig.GetUnsafePtr();
+        internal readonly unsafe ulong RigId => (ulong)m_Rig.m_Ptr;
 
-        internal unsafe AnimationStreamMask(BlobAssetReference<RigDefinition> rig, void* ptr, bool isReadOnly)
+        internal unsafe AnimationStreamMask(RigDefinition* rig, void* ptr, bool isReadOnly)
         {
             ValidateEntityIdSize();
 
-            ref var bindings = ref rig.Value.Bindings;
+            ref var bindings = ref rig->Bindings;
             float* floatPtr = (float*)ptr;
 
             var interpolatedDataOffset = 0;
@@ -142,7 +140,7 @@ namespace Unity.Animations
             var floatDataOffset = scaleDataOffset + bindings.ScaleCurveCount;
             var objectIDDataOffset = discreteDataOffset + bindings.IntCurveCount;
 
-            m_Rig = rig;
+            m_Rig = new Ptr<RigDefinition>(rig);
             m_TranslationMasks = new Ptr<float3>((float3*)floatPtr);
             m_ScaleMasks = new Ptr<float3>((float3*)(floatPtr + scaleDataOffset));
             m_FloatMasks = new Ptr<float>(floatPtr + floatDataOffset);
@@ -153,10 +151,10 @@ namespace Unity.Animations
             m_Allocator = Allocator.Invalid;
 
             m_Safety = AtomicSafetyHandle.GetTempUnsafePtrSliceHandle();
-            CollectionHelper.SetStaticSafetyId<AnimationStreamMask>(ref m_Safety, ref s_SafetyId.Data);
+            CollectionHelper.SetStaticSafetyId(ref m_Safety, ref s_SafetyId.Data, "AnimationStreamMask");
         }
 
-        static unsafe AnimationStreamMask CreateView(BlobAssetReference<RigDefinition> rig, NativeArray<WeightData> buffer, void* ptr, bool isReadOnly)
+        static unsafe AnimationStreamMask CreateView(RigDefinition* rig, NativeArray<WeightData> buffer, void* ptr, bool isReadOnly)
         {
             var mask = new AnimationStreamMask(rig, ptr, isReadOnly);
             mask.m_Safety = NativeArrayUnsafeUtility.GetAtomicSafetyHandle(buffer);
@@ -175,18 +173,23 @@ namespace Unity.Animations
         /// </summary>
         /// <param name="rig">The rig definition that describes the layout of the weight data.</param>
         /// <param name="buffer">The <see cref="NativeArray{T}"/> of <see cref="WeightData"/> that the mask
-        /// views.</param>
-        /// <returns></returns>
-        public static AnimationStreamMask Create(BlobAssetReference<RigDefinition> rig, NativeArray<WeightData> buffer)
+        /// views. Its length must be <see cref="BindingSet.StreamMaskSize"/>.</param>
+        /// <returns>A read-write <see cref="AnimationStreamMask"/> that views <paramref name="buffer"/>. Returns a default
+        /// mask if <paramref name="rig"/> is a null reference or <paramref name="buffer"/> is empty. If safety checks
+        /// are disabled, also returns a default mask if <paramref name="buffer"/> is shorter than
+        /// <see cref="BindingSet.StreamMaskSize"/>.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and
+        /// <paramref name="buffer"/> isn't empty and its length isn't <see cref="BindingSet.StreamMaskSize"/>.</exception>
+        public static AnimationStreamMask Create(ref RigDefinition rig, NativeArray<WeightData> buffer)
         {
-            if (rig == default || buffer.Length == 0)
+            if (BlobReferenceUtility.IsNull(ref rig) || buffer.Length == 0)
                 return default;
 
-            ValidateWeightDataLength(rig, buffer.Length);
-            if (buffer.Length < rig.Value.Bindings.StreamMaskSize)
+            ValidateWeightDataLength(ref rig, buffer.Length);
+            if (buffer.Length < rig.Bindings.StreamMaskSize)
                 return default;
 
-            unsafe { return CreateView(rig, buffer, buffer.GetUnsafePtr(), false); }
+            unsafe { return CreateView(BlobReferenceUtility.AddressOf(ref rig), buffer, buffer.GetUnsafePtr(), false); }
         }
 
         /// <summary>
@@ -194,35 +197,35 @@ namespace Unity.Animations
         /// </summary>
         /// <remarks>
         /// The method clears the buffer, which holds <see cref="BindingSet.StreamMaskSize"/> elements, so that every
-        /// weight is 0. Call <see cref="Dispose()"/> or <see cref="Dispose(JobHandle)"/> on one copy of the mask to
-        /// free the buffer. If safety checks are enabled, any copy of the mask throws an `ObjectDisposedException`
+        /// weight is 0. Call <see cref="Dispose()"/> to free the buffer, for example with a
+        /// `using` statement. If safety checks are enabled, any copy of the mask throws an `ObjectDisposedException`
         /// when you use it after you dispose the mask.
         /// </remarks>
         /// <param name="rig">The rig definition that describes the layout of the weight data.</param>
         /// <param name="allocator">The <see cref="Allocator"/> to use to allocate the buffer. The mask frees the
         /// buffer with the same allocator.</param>
         /// <returns>A read-write <see cref="AnimationStreamMask"/>. Returns a default mask if <paramref name="rig"/>
-        /// is the default value.</returns>
+        /// is a null reference.</returns>
         /// <exception cref="ArgumentException">Thrown if safety checks are enabled and <paramref name="allocator"/> is
         /// <see cref="Allocator.Invalid"/> or <see cref="Allocator.None"/>.</exception>
-        public static AnimationStreamMask Create(BlobAssetReference<RigDefinition> rig, Allocator allocator)
+        public static AnimationStreamMask Create(ref RigDefinition rig, Allocator allocator)
         {
-            if (rig == default)
+            if (BlobReferenceUtility.IsNull(ref rig))
                 return default;
 
             ValidateAllocator(allocator);
 
-            var length = rig.Value.Bindings.StreamMaskSize;
+            var length = rig.Bindings.StreamMaskSize;
             unsafe
             {
                 var buffer = AllocateBuffer(length, allocator);
                 UnsafeUtility.MemClear(buffer, UnsafeUtility.SizeOf<WeightData>() * length);
 
-                var mask = new AnimationStreamMask(rig, buffer, false);
+                var mask = new AnimationStreamMask(BlobReferenceUtility.AddressOf(ref rig), buffer, false);
                 mask.m_Allocator = allocator;
                 mask.m_BufferLength = length;
                 mask.m_Safety = CollectionHelper.CreateSafetyHandle(allocator);
-                CollectionHelper.SetStaticSafetyId<AnimationStreamMask>(ref mask.m_Safety, ref s_SafetyId.Data);
+                CollectionHelper.SetStaticSafetyId(ref mask.m_Safety, ref s_SafetyId.Data, "AnimationStreamMask");
                 return mask;
             }
         }
@@ -238,7 +241,7 @@ namespace Unity.Animations
         /// Releases the mask.
         /// </summary>
         /// <remarks>
-        /// For a mask created with <see cref="Create(BlobAssetReference{RigDefinition}, Allocator)"/>, this method
+        /// For a mask created with <see cref="Create(ref RigDefinition, Allocator)"/>, this method
         /// frees the buffer. Copies of the mask share the buffer, so call this method on only one copy. For any other
         /// mask, this method resets only the copy that you call it on to a default mask. It doesn't touch the memory
         /// that the mask points to. If you call it on a default mask, it has no effect. A mask that owned its buffer is
@@ -268,54 +271,6 @@ namespace Unity.Animations
             ResetAfterFree();
         }
 
-        /// <summary>
-        /// Releases the mask after a job completes.
-        /// </summary>
-        /// <remarks>
-        /// For a mask created with <see cref="Create(BlobAssetReference{RigDefinition}, Allocator)"/>, this method
-        /// schedules a job that frees the buffer after <paramref name="inputDeps"/> completes. The mask resets to a
-        /// default mask immediately, but the buffer isn't freed until the scheduled job runs. Pass the handles of
-        /// all jobs that use the buffer of the mask as <paramref name="inputDeps"/>. For any other mask, this method
-        /// resets only the copy that you call it on and returns <paramref name="inputDeps"/>.
-        /// </remarks>
-        /// <param name="inputDeps">The jobs that must complete before the buffer is freed.</param>
-        /// <returns>The handle of the job that frees the buffer. Returns <paramref name="inputDeps"/> if the mask
-        /// doesn't own its buffer or isn't created.</returns>
-        /// <exception cref="ObjectDisposedException">Thrown if safety checks are enabled and the buffer of the mask is
-        /// already freed.</exception>
-        [ExcludeFromBurstCompatTesting("Schedules a job")]
-        public JobHandle Dispose(JobHandle inputDeps)
-        {
-            if (!IsCreated)
-            {
-                ValidateNotAlreadyDisposed();
-                return inputDeps;
-            }
-
-            if (m_Allocator <= Allocator.None)
-            {
-                this = default;
-                return inputDeps;
-            }
-
-            JobHandle jobHandle;
-            unsafe
-            {
-                var dispose = new AnimationStreamMaskDispose
-                {
-                    m_Buffer = m_TranslationMasks.m_Ptr,
-                    m_Length = m_BufferLength,
-                    m_Allocator = m_Allocator,
-                    m_Safety = m_Safety,
-                };
-                jobHandle = new AnimationStreamMaskDisposeJob { Data = dispose }.Schedule(inputDeps);
-            }
-
-            AtomicSafetyHandle.Release(m_Safety);
-            ResetAfterFree();
-            return jobHandle;
-        }
-
         // Keeps the released safety handle, so that disposing the same mask again throws
         void ResetAfterFree()
         {
@@ -329,18 +284,23 @@ namespace Unity.Animations
         /// </summary>
         /// <param name="rig">The rig definition that describes the layout of the weight data.</param>
         /// <param name="buffer">The <see cref="NativeArray{T}"/> of <see cref="WeightData"/> that the mask
-        /// views.</param>
-        /// <returns></returns>
-        public static AnimationStreamMask CreateReadOnly(BlobAssetReference<RigDefinition> rig, NativeArray<WeightData> buffer)
+        /// views. Its length must be <see cref="BindingSet.StreamMaskSize"/>.</param>
+        /// <returns>A read-only <see cref="AnimationStreamMask"/> that views <paramref name="buffer"/>. Returns a default
+        /// mask if <paramref name="rig"/> is a null reference or <paramref name="buffer"/> is empty. If safety checks
+        /// are disabled, also returns a default mask if <paramref name="buffer"/> is shorter than
+        /// <see cref="BindingSet.StreamMaskSize"/>.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and
+        /// <paramref name="buffer"/> isn't empty and its length isn't <see cref="BindingSet.StreamMaskSize"/>.</exception>
+        public static AnimationStreamMask CreateReadOnly(ref RigDefinition rig, NativeArray<WeightData> buffer)
         {
-            if (rig == default || buffer.Length == 0)
+            if (BlobReferenceUtility.IsNull(ref rig) || buffer.Length == 0)
                 return default;
 
-            ValidateWeightDataLength(rig, buffer.Length);
-            if (buffer.Length < rig.Value.Bindings.StreamMaskSize)
+            ValidateWeightDataLength(ref rig, buffer.Length);
+            if (buffer.Length < rig.Bindings.StreamMaskSize)
                 return default;
 
-            unsafe { return CreateView(rig, buffer, buffer.GetUnsafeReadOnlyPtr(), true); }
+            unsafe { return CreateView(BlobReferenceUtility.AddressOf(ref rig), buffer, buffer.GetUnsafeReadOnlyPtr(), true); }
         }
 
         /// <summary>
@@ -348,18 +308,23 @@ namespace Unity.Animations
         /// </summary>
         /// <param name="rig">The rig definition that describes the layout of the weight data.</param>
         /// <param name="weightData">The weight data pointer.</param>
-        /// <param name="length">The amount of weight data.</param>
-        /// <returns></returns>
-        internal static unsafe AnimationStreamMask Create(BlobAssetReference<RigDefinition> rig, WeightData* weightData, int length)
+        /// <param name="length">The amount of weight data. It must be <see cref="BindingSet.StreamMaskSize"/>.</param>
+        /// <returns>A read-write <see cref="AnimationStreamMask"/> that views the weight data. Returns a default mask
+        /// if <paramref name="rig"/> is a null reference or <paramref name="length"/> is 0. If safety checks are
+        /// disabled, also returns a default mask if <paramref name="length"/> is less than
+        /// <see cref="BindingSet.StreamMaskSize"/>.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and
+        /// <paramref name="length"/> isn't 0 and isn't <see cref="BindingSet.StreamMaskSize"/>.</exception>
+        internal static unsafe AnimationStreamMask Create(ref RigDefinition rig, WeightData* weightData, int length)
         {
-            if (rig == default || length == 0)
+            if (BlobReferenceUtility.IsNull(ref rig) || length == 0)
                 return default;
 
-            ValidateWeightDataLength(rig, length);
-            if (length < rig.Value.Bindings.StreamMaskSize)
+            ValidateWeightDataLength(ref rig, length);
+            if (length < rig.Bindings.StreamMaskSize)
                 return default;
 
-            return new AnimationStreamMask(rig, weightData, false);
+            return new AnimationStreamMask(BlobReferenceUtility.AddressOf(ref rig), weightData, false);
         }
 
         /// <summary>
@@ -377,29 +342,29 @@ namespace Unity.Animations
         /// isn't created.</returns>
         /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and
         /// <paramref name="weightMask"/> was created for another rig, or you disposed another copy of it.</exception>
-        public static AnimationStreamMask CreateReadOnly(BlobAssetReference<RigDefinition> rig, in WeightMaskSampler weightMask)
+        public static AnimationStreamMask CreateReadOnly(ref RigDefinition rig, WeightMaskSampler weightMask)
         {
-            if (rig == default || !weightMask.IsCreated)
+            if (BlobReferenceUtility.IsNull(ref rig) || !weightMask.IsCreated)
                 return default;
 
             weightMask.ValidateCanRead();
-            weightMask.ValidateRig(rig);
-            var mask = CreateReadOnly(rig, weightMask.Instance);
+            weightMask.ValidateRig(ref rig);
+            var mask = CreateReadOnly(ref rig, ref weightMask.Instance.Value);
             if (mask.IsCreated)
                 mask.m_Safety = weightMask.m_Safety;
             return mask;
         }
 
-        internal static AnimationStreamMask CreateReadOnly(BlobAssetReference<RigDefinition> rig, BlobAssetReference<WeightMaskInstance> weightMask)
+        internal static AnimationStreamMask CreateReadOnly(ref RigDefinition rig, ref WeightMaskInstance weightMask)
         {
-            if (rig == default || !weightMask.IsCreated)
+            if (BlobReferenceUtility.IsNull(ref rig) || BlobReferenceUtility.IsNull(ref weightMask))
                 return default;
 
-            ValidateWeightDataLength(rig, weightMask.Value.Value.Length);
-            if (weightMask.Value.Value.Length < rig.Value.Bindings.StreamMaskSize)
+            ValidateWeightDataLength(ref rig, weightMask.Value.Length);
+            if (weightMask.Value.Length < rig.Bindings.StreamMaskSize)
                 return default;
 
-            unsafe { return new AnimationStreamMask(rig, weightMask.Value.Value.GetUnsafePtr(), true); }
+            unsafe { return new AnimationStreamMask(BlobReferenceUtility.AddressOf(ref rig), weightMask.Value.GetUnsafePtr(), true); }
         }
 
         /// <summary>
@@ -412,7 +377,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total translation count.
+        /// The number of translation channels in the mask.
         /// </summary>
         public readonly int TranslationCount
         {
@@ -421,7 +386,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total rotation count.
+        /// The number of rotation channels in the mask.
         /// </summary>
         public readonly int RotationCount
         {
@@ -430,7 +395,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total scale count.
+        /// The number of scale channels in the mask.
         /// </summary>
         public readonly int ScaleCount
         {
@@ -439,7 +404,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total generic float count
+        /// The number of generic float channels in the mask.
         /// </summary>
         public readonly int FloatCount
         {
@@ -448,7 +413,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the total generic integer count
+        /// The number of generic integer channels in the mask.
         /// </summary>
         public readonly int IntCount
         {
@@ -588,7 +553,7 @@ namespace Unity.Animations
         /// Sets bone weights using a float3 containing translation, rotation and scale weights.
         /// </summary>
         /// <param name="index">The index of the bone to set the weights of.</param>
-        /// <param name="weights">The translation, rotation, and scale weights of the bone.</param>
+        /// <param name="weights">The translation, rotation, and scale weights of the bone. Each value is clamped to the range from 0 to 1.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetBoneWeights(int index, in float3 weights)
         {
@@ -731,7 +696,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Returns the read only weight data as float4 chunks.
+        /// The weight data of the mask, as a read-only array of `float4` chunks.
         /// </summary>
         public readonly NativeArray<float4>.ReadOnly WeightDataChunksReadOnly
         {
@@ -898,10 +863,10 @@ namespace Unity.Animations
         }
 
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
-        static void ValidateWeightDataLength(BlobAssetReference<RigDefinition> rig, int length)
+        static void ValidateWeightDataLength(ref RigDefinition rig, int length)
         {
-            if (length != rig.Value.Bindings.StreamMaskSize)
-                throw new InvalidOperationException($"AnimationStreamMask: weight data length '{length}' does not match the RigDefinition stream mask size '{rig.Value.Bindings.StreamMaskSize}'.");
+            if (length != rig.Bindings.StreamMaskSize)
+                throw new InvalidOperationException($"AnimationStreamMask: weight data length '{length}' does not match the RigDefinition stream mask size '{rig.Bindings.StreamMaskSize}'.");
         }
 
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
@@ -917,24 +882,8 @@ namespace Unity.Animations
 
     }
 
-    [NativeContainer]
-    unsafe struct AnimationStreamMaskDispose
+    struct AnimationStreamMaskSafetyIdKey
     {
-        [NativeDisableUnsafePtrRestriction]
-        internal void* m_Buffer;
-        internal int m_Length;
-        internal Allocator m_Allocator;
-
-        internal AtomicSafetyHandle m_Safety;
-
-        public void Dispose() => AnimationStreamMask.FreeBuffer(m_Buffer, m_Length, m_Allocator);
-    }
-
-    struct AnimationStreamMaskDisposeJob : IJob
-    {
-        internal AnimationStreamMaskDispose Data;
-
-        public void Execute() => Data.Dispose();
     }
 
     sealed class AnimationStreamMaskDebugView

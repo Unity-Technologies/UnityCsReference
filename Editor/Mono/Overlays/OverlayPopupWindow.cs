@@ -75,20 +75,11 @@ namespace UnityEditor.Overlays
 
     abstract class OverlayPopupWindow : PopupWindowBase
     {
-        const float k_BorderWidth = 1;
+        const string k_UssClassName = "unity-popup-window-root";
 
         protected virtual void OnEnable()
         {
-            Color borderColor = EditorGUIUtility.isProSkin ? new Color(0.44f, 0.44f, 0.44f, 1f) : new Color(0.51f, 0.51f, 0.51f);
-
-            rootVisualElement.style.borderLeftWidth = k_BorderWidth;
-            rootVisualElement.style.borderTopWidth = k_BorderWidth;
-            rootVisualElement.style.borderRightWidth = k_BorderWidth;
-            rootVisualElement.style.borderBottomWidth = k_BorderWidth;
-            rootVisualElement.style.borderLeftColor = borderColor;
-            rootVisualElement.style.borderTopColor = borderColor;
-            rootVisualElement.style.borderRightColor = borderColor;
-            rootVisualElement.style.borderBottomColor = borderColor;
+            rootVisualElement.AddToClassList(k_UssClassName);
         }
     }
 }

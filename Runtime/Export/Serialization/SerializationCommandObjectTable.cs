@@ -15,7 +15,7 @@ namespace UnityEngine
     /// which keeps command storage compact and centralizes the GC-root lifecycle.
     ///
     /// The table grows monotonically and is cleared together with the
-    /// SerializationCache (typically on a domain reload). Calls to <see cref="Intern"/>
+    /// SerializationCache (typically on a code reload). Calls to <see cref="Intern"/>
     /// dedupe by default equality so two equivalent delegates / two references to
     /// the same Type collapse onto the same index.
     /// </summary>
@@ -83,7 +83,7 @@ namespace UnityEngine
 
         /// <summary>
         /// Empties the table and the dedup map. Called from the same site that
-        /// invalidates the SerializationCache — typically on domain reload.
+        /// invalidates the SerializationCache — typically on code reload.
         /// Also runs on [OnCodeUnloading] so interned old-ALC delegates/Types are
         /// released before the reloadable assemblies unload.
         /// </summary>

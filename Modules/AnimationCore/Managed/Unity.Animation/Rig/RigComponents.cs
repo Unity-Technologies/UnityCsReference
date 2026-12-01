@@ -248,8 +248,8 @@ namespace Unity.Animations
         /// <param name="type">The type of the object to animate.</param>
         /// <param name="attributeName">The name of the property to animate on the object.</param>
         /// <param name="defaultValue">The `EntityId` that the channel holds when no clip animates it.</param>
-        /// <returns>The new channel, with an identifier computed from <paramref name="path"/> and
-        /// <paramref name="attributeName"/>.</returns>
+        /// <returns>The new channel, with an identifier computed from <paramref name="path"/>, <paramref name="type"/>,
+        /// and <paramref name="attributeName"/>.</returns>
         [ExcludeFromBurstCompatTesting("Takes managed string")]
         public static EntityIdChannel Create(string path, Type type, string attributeName, EntityId defaultValue)
         {
@@ -357,11 +357,11 @@ namespace Unity.Animations
         public BlobArray<StringHash>  Ids;
 
         /// <summary>
-        /// Parenting information for bones. Each bone has only one parent define by the parent index in this skeleton.
+        /// Parenting information for bones. Each bone has only one parent, defined by the parent index in this skeleton.
         /// </summary>
         /// <remarks>
-        /// A Skeleton can only have one root which should always be the first bone,
-        /// the root parent index is always -1 which means that it doesn't have a parent.
+        /// A Skeleton can only have one root, which must be the first bone.
+        /// The parent index of the root is always `-1`, which means that it doesn't have a parent.
         /// </remarks>
         public BlobArray<int>           ParentIndexes;
 
@@ -398,12 +398,13 @@ namespace Unity.Animations
     /// Avatar also stores a rig definition with a bone for each of its transforms. Read it with
     /// <see cref="AvatarExtensions.ToRigReference(Avatar)"/>.
     ///
-    /// The following example uses the `Unity.Animations`, `Unity.Collections`, `Unity.Entities`, `Unity.IntegerTime`,
-    /// `Unity.Mathematics`, and `UnityEngine` namespaces. It is a `MonoBehaviour` that plays a clip on the hierarchy
-    /// under its GameObject with the rig definition that an Avatar stores.
+    /// The following example is a `MonoBehaviour` that plays a clip on the hierarchy under its GameObject with the rig
+    /// definition that an Avatar stores. The last code block is the Burst-compiled function that writes the pose to the
+    /// transforms. The function isn't part of the API, so copy it into your project.
     /// </remarks>
     /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipWithAvatarExample.cs#SampleClipWithAvatar}]]></code>
+    /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
     /// </example>
     [GenerateTestsForBurstCompatibility]
     public partial struct RigDefinition
@@ -425,7 +426,7 @@ namespace Unity.Animations
         /// Buffer of default values for all animated channels.
         /// </summary>
         /// <remarks>
-        /// The <see cref="Unity.Animations.AnimationStream.FromDefaultValues(Unity.Entities.BlobAssetReference{Unity.Animations.RigDefinition})"/> can be used to create a read only animation stream and
+        /// Use <see cref="Unity.Animations.AnimationStream.FromDefaultValues(ref Unity.Animations.RigDefinition)"/> to create a read-only animation stream and
         /// access this data through the AnimationStream API.
         /// </remarks>
         public BlobArray<AnimatedData>  DefaultValues;

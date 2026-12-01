@@ -5,8 +5,10 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Unity.Burst;
 using Unity.Mathematics;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine.Bindings;
 using TransformChangeSystemMask = System.UInt64;
 
@@ -46,10 +48,67 @@ namespace Unity.Transforms
         }
     }
 
+    // Lets C# skip the native sync of a transform hierarchy when it would not have to wait for a job.
+    [NativeHeader("Modules/Entities/Public/EntitiesTransformDependency.bindings.h")]
+    [VisibleToOtherModules("UnityEngine.CoreModule")]
+    internal static unsafe partial class TransformSync
+    {
+        // The SharedStatic's initializer is a static constructor, which would put an IL2CPP class-init check on every
+        // call into TransformSync, so it lives in its own class. Burst code reads it, since Burst cannot read plain
+        // statics.
+        static class BurstStatics
+        {
+            struct Key {}
+            internal static readonly SharedStatic<IntPtr> s_PendingAccess = SharedStatic<IntPtr>.GetOrCreate<Key>();
+        }
+
+        [NoAutoStaticsCleanup]
+        static byte* s_PendingAccess;
+
+        [BurstInitialize]
+        static void Initialize()
+        {
+            BurstStatics.s_PendingAccess.Data = GetPendingAccess();
+            s_PendingAccess = (byte*)BurstStatics.s_PendingAccess.Data;
+        }
+
+        [BurstDiscard]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void ReadManagedPendingAccess(ref byte* pendingAccess)
+        {
+            pendingAccess = s_PendingAccess;
+        }
+
+        // True when no job can be using the hierarchy: its job fence is clear, and no Entities job has transform
+        // access pending.
+        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsSynced(TransformHierarchy* hierarchy)
+        {
+            byte* pendingAccess = null;
+            ReadManagedPendingAccess(ref pendingAccess);
+            if (pendingAccess == null)
+                pendingAccess = (byte*)BurstStatics.s_PendingAccess.Data;
+            return *(ulong*)&hierarchy->fence == 0 && pendingAccess != null && Volatile.Read(ref *pendingAccess) == 0;
+        }
+
+        [FreeFunction("EntitiesTransformDependencyBindings::GetPendingAccess", IsThreadSafe = true)]
+        static extern IntPtr GetPendingAccess();
+    }
+
     // Mirrors the functions of Runtime/Transform/TransformHierarchy.h, both those in namespace TransformInternal
     // and those at global scope.
+    [VisibleToOtherModules("UnityEngine.CoreModule")]
     internal static unsafe class TransformInternal
     {
+        // Mirrors TransformInternal::GetLocalTRS(TransformAccessReadOnly) in Runtime/Transform/TransformHierarchy.h.
+        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static ref trsX GetLocalTRS(TransformHierarchy* hierarchy, int index)
+        {
+            return ref hierarchy->localTransforms[index];
+        }
+
         // Mirrors TransformInternal::OnTransformChangedMask(TransformHierarchy&, UInt32, ...) in
         // Runtime/Transform/TransformHierarchy.h.
         //
@@ -57,12 +116,16 @@ namespace Unity.Transforms
         // non-atomic |=, and the loop writes systemChanged for every transform in the subtree, so jobs writing
         // different transforms in the same hierarchy can lose each other's change flags.
         // It is also O(n) for setting a local transform, where n is the size of the subtree.
-        // TODO KERNEL-1219: We should elide this for pure entity hierarchies. An early out on
-        //  combinedSystemInterest == 0 should be sufficient, as nothing registers interest in pure entities.
         internal static void OnTransformChangedMask(TransformHierarchy* hierarchy, int index,
             TransformChangeSystemMask localOnlyMask, TransformChangeSystemMask commonMask,
             TransformChangeSystemMask childrenOnlyMask)
         {
+            // combinedSystemInterest is a superset of every systemInterested[i], so with no interest anywhere the
+            // traversal below would OR in nothing. Only GameObject transforms register interest, so this skips pure
+            // entity hierarchies.
+            if (hierarchy->combinedSystemInterest == 0)
+                return;
+
             TransformChangeSystemMask localSystemInterested = hierarchy->systemInterested[index] & (localOnlyMask | commonMask);
             hierarchy->systemChanged[index] |= localSystemInterested;
             hierarchy->combinedSystemChanged |= localSystemInterested;
@@ -198,22 +261,58 @@ namespace Unity.Transforms
             r = math.scaleMulQuat(trs.s, r);
         }
 
-        // Mirrors SetLocalT(TransformAccess, const math::float3&, ...), at global scope in
-        // Runtime/Transform/TransformHierarchy.h, without its comparison: this always dispatches.
-        internal static void SetLocalTNoCompare(TransformHierarchy* hierarchy, int index, float3 t)
+        // Mirrors TransformInternal::SetLocalT(math::trsX&, const math::float3&) in
+        // Runtime/Transform/TransformHierarchy.h: always stores, and returns whether the value changed.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool SetLocalT(ref trsX trs, float3 t)
         {
-            hierarchy->localTransforms[index].t = t;
+            bool changed = math.any(t != trs.t);
+            trs.t = t;
+            return changed;
+        }
+
+        // Mirrors TransformInternal::SetLocalR(math::trsX&, const math::float4&) in
+        // Runtime/Transform/TransformHierarchy.h, without its normalization: stores r verbatim and compares it raw.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool SetLocalRNoNormalize(ref trsX trs, float4 r)
+        {
+            bool changed = math.any(r != trs.q);
+            trs.q = r;
+            return changed;
+        }
+
+        // Mirrors TransformInternal::SetLocalS(math::trsX&, const math::float3&) in
+        // Runtime/Transform/TransformHierarchy.h.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool SetLocalS(ref trsX trs, float3 s)
+        {
+            bool changed = math.any(s != trs.s);
+            trs.s = s;
+            return changed;
+        }
+
+        // Mirrors SetLocalT(TransformAccess, const math::float3&, ...), at global scope in
+        // Runtime/Transform/TransformHierarchy.h. Returns true if the local position changed.
+        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static bool SetLocalT(TransformHierarchy* hierarchy, int index, float3 t)
+        {
+            if (!SetLocalT(ref hierarchy->localTransforms[index], t))
+                return false;
+
             var changeMaskCache = GlobalChangeMaskCache.Ptr;
             TransformChangeSystemMask mask = changeMaskCache->globalT;
             OnTransformChangedMask(hierarchy, index,
                 changeMaskCache->localT, mask, 0);
+            return true;
         }
 
         // Mirrors SetLocalR(TransformAccess, const math::float4&, ...), at global scope in
-        // Runtime/Transform/TransformHierarchy.h, without its comparison: this always dispatches.
-        internal static void SetLocalRNoCompare(TransformHierarchy* hierarchy, int index, quaternion r)
+        // Runtime/Transform/TransformHierarchy.h, without its normalization. Returns true if the local rotation
+        // changed.
+        internal static bool SetLocalRNoNormalize(TransformHierarchy* hierarchy, int index, quaternion r)
         {
-            hierarchy->localTransforms[index].q = r.value;
+            if (!SetLocalRNoNormalize(ref hierarchy->localTransforms[index], r.value))
+                return false;
 
             // A rotation change can also change the global (lossy) scale when there is non-uniform scale in the
             // hierarchy, because rotating against a non-uniform scale skews the result. We don't dispatch a scale
@@ -222,13 +321,17 @@ namespace Unity.Transforms
             TransformChangeSystemMask mask = changeMaskCache->globalR;
             OnTransformChangedMask(hierarchy, index,
                 changeMaskCache->localR, mask, changeMaskCache->globalT);
+            return true;
         }
 
         // Mirrors SetLocalS(TransformAccess, const math::float3&, ...), at global scope in
-        // Runtime/Transform/TransformHierarchy.h, without its comparison: this always dispatches.
-        internal static void SetLocalSNoCompare(TransformHierarchy* hierarchy, int index, float3 s)
+        // Runtime/Transform/TransformHierarchy.h. Returns true if the local scale changed.
+        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static bool SetLocalS(TransformHierarchy* hierarchy, int index, float3 s)
         {
-            hierarchy->localTransforms[index].s = s;
+            if (!SetLocalS(ref hierarchy->localTransforms[index], s))
+                return false;
+
             OnScaleChangedCalculateTransformType(hierarchy,
                 index, s);
 
@@ -236,50 +339,75 @@ namespace Unity.Transforms
             TransformChangeSystemMask mask = changeMaskCache->globalS;
             OnTransformChangedMask(hierarchy, index,
                 changeMaskCache->localS, mask, changeMaskCache->globalR | changeMaskCache->globalT);
+            return true;
         }
 
         // Mirrors SetLocalTR(TransformAccess, ...), at global scope in Runtime/Transform/TransformHierarchy.h,
-        // without its comparison: one combined dispatch, always.
-        internal static void SetLocalTRNoCompare(TransformHierarchy* hierarchy, int index, float3 t, quaternion r)
+        // without its normalization: one combined dispatch, for whichever of the two changed.
+        internal static bool SetLocalTRNoNormalize(TransformHierarchy* hierarchy, int index, float3 t, quaternion r)
         {
             ref trsX trs = ref hierarchy->localTransforms[index];
-            trs.t = t;
-            // Stored verbatim, not normalized; see TransformUnion.Rotation.
-            trs.q = r.value;
+            bool tChanged = SetLocalT(ref trs, t);
+            bool rChanged = SetLocalRNoNormalize(ref trs, r.value);
+
+            if (!(tChanged | rChanged))
+                return false;
 
             var changeMaskCache = GlobalChangeMaskCache.Ptr;
+            TransformChangeSystemMask localTMask = tChanged ? changeMaskCache->localT : 0;
+            TransformChangeSystemMask globalTMask = tChanged ? changeMaskCache->globalT : 0;
+            TransformChangeSystemMask localRMask = rChanged ? changeMaskCache->localR : 0;
+            TransformChangeSystemMask globalRMask = rChanged ? changeMaskCache->globalR : 0;
+            TransformChangeSystemMask childGlobalTMask = rChanged ? changeMaskCache->globalT : 0;
             OnTransformChangedMask(hierarchy, index,
-                changeMaskCache->localT | changeMaskCache->localR,
-                changeMaskCache->globalT | changeMaskCache->globalR,
-                changeMaskCache->globalT);
+                localTMask | localRMask,
+                globalTMask | globalRMask,
+                childGlobalTMask);
+            return true;
         }
 
         // Mirrors SetLocalTRS(TransformAccess, ...), at global scope in Runtime/Transform/TransformHierarchy.h,
-        // without its comparison: one combined dispatch, always.
-        internal static void SetLocalTRSNoCompare(TransformHierarchy* hierarchy, int index, float3 t, quaternion r,
+        // without its normalization: one combined dispatch, for whichever of the three changed.
+        internal static bool SetLocalTRSNoNormalize(TransformHierarchy* hierarchy, int index, float3 t, quaternion r,
             float3 s)
         {
             ref trsX trs = ref hierarchy->localTransforms[index];
-            trs.t = t;
-            // Stored verbatim, not normalized; see TransformUnion.Rotation.
-            trs.q = r.value;
-            trs.s = s;
+            bool tChanged = SetLocalT(ref trs, t);
+            bool rChanged = SetLocalRNoNormalize(ref trs, r.value);
+            bool sChanged = SetLocalS(ref trs, s);
+            bool rsChanged = rChanged | sChanged;
 
-            OnScaleChangedCalculateTransformType(hierarchy,
-                index, s);
+            if (!(tChanged | rsChanged))
+                return false;
+
+            if (sChanged)
+            {
+                OnScaleChangedCalculateTransformType(hierarchy,
+                    index, s);
+            }
 
             var changeMaskCache = GlobalChangeMaskCache.Ptr;
+            TransformChangeSystemMask localOnlyMask =
+                (tChanged ? changeMaskCache->localT : 0) |
+                (rChanged ? changeMaskCache->localR : 0) |
+                (sChanged ? changeMaskCache->localS : 0);
+            TransformChangeSystemMask commonMask =
+                (tChanged ? changeMaskCache->globalT : 0) |
+                (rChanged ? changeMaskCache->globalR : 0) |
+                (sChanged ? changeMaskCache->globalS : 0);
+            TransformChangeSystemMask childOnlyMask =
+                (rsChanged ? changeMaskCache->globalT : 0) |
+                (sChanged ? changeMaskCache->globalR : 0);
             OnTransformChangedMask(hierarchy, index,
-                changeMaskCache->localT | changeMaskCache->localR | changeMaskCache->localS,
-                changeMaskCache->globalT | changeMaskCache->globalR | changeMaskCache->globalS,
-                changeMaskCache->globalT | changeMaskCache->globalR);
+                localOnlyMask, commonMask, childOnlyMask);
+            return true;
         }
 
         // Mirrors SetGlobalTR(TransformAccess, ...), at global scope in Runtime/Transform/TransformHierarchy.h, without
-        // its comparison: convert the world-space values into parent space, then do
+        // its normalization: convert the world-space values into parent space, then do
         // an ordinary local TR write. Index 0 is always the hierarchy root, so index > 0 is the
         // "has a parent" test, same as native.
-        internal static void SetGlobalTRNoCompare(TransformHierarchy* hierarchy, int index, float3 position,
+        internal static bool SetGlobalTRNoNormalize(TransformHierarchy* hierarchy, int index, float3 position,
             quaternion rotation)
         {
             float3 lt = position;
@@ -291,7 +419,57 @@ namespace Unity.Transforms
                     hierarchy->parentIndices[index], ref lt, ref lr);
             }
 
-            SetLocalTRNoCompare(hierarchy, index, lt, new quaternion(lr));
+            return SetLocalTRNoNormalize(hierarchy, index, lt, new quaternion(lr));
+        }
+
+        // Mirrors TransformInternal::SetLocalR(math::trsX&, const math::float4&) in
+        // Runtime/Transform/TransformHierarchy.h: stores r normalized, and compares the normalized value.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool SetLocalR(ref trsX trs, float4 r)
+        {
+            float4 normalizedR = math.quatNormalize(r);
+            bool changed = math.any(normalizedR != trs.q);
+            trs.q = normalizedR;
+            return changed;
+        }
+
+        // Mirrors SetLocalR(TransformAccess, const math::float4&, ...), at global scope in
+        // Runtime/Transform/TransformHierarchy.h. Returns true if the local rotation changed.
+        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static bool SetLocalR(TransformHierarchy* hierarchy, int index, quaternion r)
+        {
+            if (!SetLocalR(ref hierarchy->localTransforms[index], r.value))
+                return false;
+
+            var changeMaskCache = GlobalChangeMaskCache.Ptr;
+            OnTransformChangedMask(hierarchy, index,
+                changeMaskCache->localR, changeMaskCache->globalR, changeMaskCache->globalT);
+            return true;
+        }
+
+        // Mirrors SetLocalTR(TransformAccess, ...), at global scope in Runtime/Transform/TransformHierarchy.h: one
+        // combined dispatch, for whichever of the two changed.
+        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static bool SetLocalTR(TransformHierarchy* hierarchy, int index, float3 t, quaternion r)
+        {
+            ref trsX trs = ref hierarchy->localTransforms[index];
+            bool tChanged = SetLocalT(ref trs, t);
+            bool rChanged = SetLocalR(ref trs, r.value);
+
+            if (!(tChanged | rChanged))
+                return false;
+
+            var changeMaskCache = GlobalChangeMaskCache.Ptr;
+            TransformChangeSystemMask localTMask = tChanged ? changeMaskCache->localT : 0;
+            TransformChangeSystemMask globalTMask = tChanged ? changeMaskCache->globalT : 0;
+            TransformChangeSystemMask localRMask = rChanged ? changeMaskCache->localR : 0;
+            TransformChangeSystemMask globalRMask = rChanged ? changeMaskCache->globalR : 0;
+            TransformChangeSystemMask childGlobalTMask = rChanged ? changeMaskCache->globalT : 0;
+            OnTransformChangedMask(hierarchy, index,
+                localTMask | localRMask,
+                globalTMask | globalRMask,
+                childGlobalTMask);
+            return true;
         }
     }
 }

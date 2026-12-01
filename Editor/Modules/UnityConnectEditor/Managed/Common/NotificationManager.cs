@@ -25,7 +25,7 @@ namespace UnityEditor.Connect
 
         const long k_DuplicateNotificationMillisecondsThreshold = 1000;
 
-        //TODO eventually: if we want notifications to survive domain reloads (they should), they must be stored in NativeCode, not here
+        //TODO eventually: if we want notifications to survive code reloads (they should), they must be stored in NativeCode, not here
         List<NotificationBuilder> m_NotificationBuilders = new List<NotificationBuilder>();
         long m_NotificationIdCounter;
         Dictionary<Notification.Topic, HashSet<INotificationSubscriber>> m_SubscribersByTopic = new Dictionary<Notification.Topic, HashSet<INotificationSubscriber>>();

@@ -288,17 +288,13 @@ namespace UnityEditor.UIElements
             //set the current PropertyHandlerCache to the current editor
             ScriptAttributeUtility.propertyHandlerCache = editor.propertyHandlerCache;
 
-            // Need to update the cache for multi-object edit detection.
-            // Selection.count only counts Objects, so it can only be compared for editors with Object targets.
-            if (editor.hasUnityObjectTargets && editor.targetCount != Selection.count)
-            {
-                // Cannot force rebuild if locked, otherwise we get an infinite update loop.
-                var tracker = inspectorWindow.tracker;
-                if (tracker.isLocked)
-                    tracker.RebuildIfNecessary();
-                else
-                    tracker.ForceRebuild();
-            }
+            // The editor may come from a tracker built for an older selection, for example while a Scene view rect
+            // selection delays tracker rebuilds; multi-object edit detection needs the editors of the current one.
+            var tracker = inspectorWindow.tracker;
+            if (tracker.isLocked)
+                tracker.RebuildIfNecessary();
+            else
+                tracker.RebuildIfNotBuiltForSelection();
 
             var updateInspectorVisibility = false;
 

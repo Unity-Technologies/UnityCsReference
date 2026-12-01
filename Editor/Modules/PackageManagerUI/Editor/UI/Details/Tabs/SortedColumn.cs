@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace UnityEditor.PackageManager.UI.Internal;
 
 // This class is being used to replace the SortColumnDescription class that is owned by UIToolkit. We need it to be serialized
-// to keep the sorting in the imported assets tab through domain reload
+// to keep the sorting in the imported assets tab through code reload
 [Serializable]
 internal class SortedColumn
 {

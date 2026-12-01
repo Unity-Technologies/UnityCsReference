@@ -12,6 +12,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Unity.Properties.Tests")]
 
 [assembly: InternalsVisibleTo("UnityEngine.UIElementsModule")] // ConversionRegistry
+[assembly: InternalsVisibleTo("UnityEngine.UIElementsControlsModule")] // TypeTraits.IsEnumFlags
 [assembly: InternalsVisibleTo("UnityEditor.UIElementsModule")] // PropertyBag.AddJobToWaitQueue
 
 [assembly: InternalsVisibleTo("Unity.UIElements.RuntimeTests")] // ReflectedPropertyBag<TContainer>

@@ -15,7 +15,7 @@ using UnityEngine.UIElements.Unmanaged;
 
 namespace UnityEngine.UIElements.StyleSheets
 {
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     internal struct StylePropertyValue
     {
         public StyleSheet sheet;
@@ -589,6 +589,7 @@ namespace UnityEngine.UIElements.StyleSheets
         {
             float angle = Mathf.PI; // CSS default: "to bottom"
             var angleUnit = AngleUnit.Degree;
+            bool angleIsToCorner = false;
 
             // Direction phase (optional) up to the first comma.
             while (cursor < argsEnd)
@@ -606,6 +607,7 @@ namespace UnityEngine.UIElements.StyleSheets
                 {
                     angle = dirAngle;
                     angleUnit = dirUnit;
+                    angleIsToCorner = false;
                     cursor++;
                     continue;
                 }
@@ -631,9 +633,16 @@ namespace UnityEngine.UIElements.StyleSheets
                             cursor++;
                         }
                         if (!float.IsNaN(sideA) && !float.IsNaN(sideB))
+                        {
                             angle = AverageAngles(sideA, sideB);
+                            // A vertical and a horizontal side name a corner; two opposite sides don't.
+                            angleIsToCorner = Mathf.Abs(Mathf.Cos(sideA - sideB)) < 0.5f;
+                        }
                         else if (!float.IsNaN(sideA))
+                        {
                             angle = sideA;
+                            angleIsToCorner = false;
+                        }
                         continue;
                     }
                     break; // named color / first stop — direction phase is done
@@ -650,6 +659,7 @@ namespace UnityEngine.UIElements.StyleSheets
             {
                 type = GradientType.Linear,
                 angle = angle,
+                angleIsToCorner = angleIsToCorner,
                 angleUnit = angleUnit,
                 stops = stops,
                 position = new Vector2(0.5f, 0.5f),
@@ -1384,9 +1394,10 @@ namespace UnityEngine.UIElements.StyleSheets
                     var keyword = value.sheet.ReadKeyword(value.handle);
                     propertyName = new StylePropertyName(keyword.ToUssString());
                 }
-                else
+                else if (!value.sheet.TryReadStylePropertyName(value.handle, out propertyName))
                 {
-                    propertyName = value.sheet.ReadStylePropertyName(value.handle);
+                    // Invalid values are imported with a warning; keep the position so durations still line up
+                    propertyName = new StylePropertyName(StylePropertyId.Unknown);
                 }
                 list.Add(propertyName.id);
                 ++index;

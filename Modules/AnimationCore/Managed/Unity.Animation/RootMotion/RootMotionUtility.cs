@@ -88,7 +88,7 @@ namespace Unity.Animations
         /// The result matches the stream operation only when the root of both clips starts the frame at the identity
         /// transform.
         /// </remarks>
-        /// <param name="delta">The delta to modify.</param>
+        /// <param name="delta">The base delta to blend the additive delta into.</param>
         /// <param name="additive">The additive delta.</param>
         /// <param name="weight">The weight of <paramref name="additive"/> in the blend.</param>
         /// <returns>The blended delta.</returns>
@@ -111,17 +111,19 @@ namespace Unity.Animations
             new RigidTransform(math.mul(delta1.rot, delta2.rot), delta1.pos + delta2.pos);
 
         /// <summary>
-        /// Inverses a root motion delta, the way
-        /// <see cref="AnimationStreamBlendingExtensions.Inverse(ref AnimationStream, in AnimationStream)"/> inverses a
+        /// Inverts a root motion delta, the way
+        /// <see cref="AnimationStreamBlendingExtensions.Inverse(ref AnimationStream, in AnimationStream)"/> inverts a
         /// pose.
         /// </summary>
         /// <remarks>
-        /// The method negates the translation and conjugates the rotation, so the result isn't the inverse transform
-        /// that `math.inverse` returns. The result matches the stream operation only when the root of the clip starts
-        /// the frame at the identity transform.
+        /// The method negates the translation and conjugates the rotation. Unlike `math.inverse`, it doesn't rotate the
+        /// translation by the inverted rotation.
+        ///
+        /// The result matches the stream operation only when the root of the clip starts the frame at the identity
+        /// transform.
         /// </remarks>
-        /// <param name="delta">The delta to inverse.</param>
-        /// <returns>The inversed delta.</returns>
+        /// <param name="delta">The delta to invert.</param>
+        /// <returns>The inverted delta.</returns>
         public static RigidTransform Inverse(RigidTransform delta) =>
             new RigidTransform(math.conjugate(delta.rot), -delta.pos);
 

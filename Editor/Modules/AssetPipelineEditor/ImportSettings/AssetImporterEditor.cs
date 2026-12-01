@@ -415,7 +415,7 @@ namespace UnityEditor.AssetImporters
 
         // True only when every target importer's native object still exists. A target can be
         // destroyed (asset deleted, or its .meta GUID rewritten on disk) while this managed editor
-        // is still alive and later re-enabled by a domain reload. Subclasses must call this before
+        // is still alive and later re-enabled by a code reload. Subclasses must call this before
         // accessing serializedObject or other target-dependent state; otherwise serializedObject
         // throws SerializedObjectNotCreatableException and native code dereferences a stale EntityId.
         protected bool AreImporterTargetsValid()

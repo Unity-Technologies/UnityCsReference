@@ -27,7 +27,7 @@ namespace UnityEditor.Build.Profile
         static readonly string k_SetDefaultQualityLevelMenuText = L10n.Tr("Set as Default", null);
         // Best-effort count cache (-1 = needs refresh). Refreshed on quality-settings asset create/remove.
         // The count is derived from the set of loaded build profiles, which can change on a code reload
-        // (in-memory profiles are lost - see BuildProfile.GetAllBuildProfiles). Pre-CoreCLR a domain reload
+        // (in-memory profiles are lost - see BuildProfile.GetAllBuildProfiles). Pre-CoreCLR a code reload
         // reset this static to its -1 initializer, re-arming the recount; ResetCacheOnCodeReload preserves
         // that. The field itself only holds an int (pins nothing), so it is [NoAutoStaticsCleanup] - we must
         // reset to the -1 sentinel explicitly, not to default(int) 0 which is a valid count.

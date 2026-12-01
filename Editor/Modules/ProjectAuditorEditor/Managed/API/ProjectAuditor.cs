@@ -182,7 +182,7 @@ namespace Unity.ProjectAuditor.Editor
             analysisParams.OnStarted?.Invoke(
                 report,
                 supportedModules.Select(m => m.Name).ToArray(),
-                analysisParams.Categories.ToValuesArray());
+                (IssueCategory[])categories.Clone());
 #pragma warning restore UAC2001
 
             var numModules = supportedModules.Length;

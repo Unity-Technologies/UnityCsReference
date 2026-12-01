@@ -512,7 +512,6 @@ namespace UnityEditor
                 item.lazyInitializationDone = true;
 
                 SetItemIcon(item);
-                SetItemSelectedIcon(item);
                 SetItemOverlayIcon(item);
                 SetPrefabModeButtonVisibility(item);
             }
@@ -532,26 +531,6 @@ namespace UnityEditor
                 else
                     item.icon = PrefabUtility.GetIconForGameObject(go);
             }
-        }
-
-        void SetItemSelectedIcon(GameObjectTreeViewItem item)
-        {
-            if (item.icon != null)
-            {
-                item.selectedIcon = EditorUtility.GetIconInActiveState(item.icon) as Texture2D;
-            }
-        }
-
-        internal override Texture GetIconForSelectedItem(TreeViewItem<EntityId> item)
-        {
-            GameObjectTreeViewItem goItem = item as GameObjectTreeViewItem;
-
-            if (goItem != null)
-            {
-                return goItem.selectedIcon;
-            }
-
-            return item.icon;
         }
 
         void SetItemOverlayIcon(GameObjectTreeViewItem item)

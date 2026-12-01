@@ -97,6 +97,8 @@ namespace Unity.Entities
             if (dependencyManager->IsInTransaction)
                 AtomicSafetyHandle.CheckWriteAndThrow(dependencyManager->Safety.ExclusiveTransactionSafety);
             dependencyManager->EndExclusiveTransaction();
+            // The GameObjects whose components the transaction changed get their component list synced now, on the main thread
+            access->PlaybackManagedChanges();
         }
 
         /// <summary>
@@ -144,6 +146,27 @@ namespace Unity.Entities
             throw new ArgumentException("The entity does not exist.");
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void CheckSupported(ComponentType type)
+        {
+            if (Hint.Unlikely(type.TypeIndex.IsManagedComponentInternal))
+                ThrowUnityEngineComponentNotSupported();
+        }
+
+        static void CheckSupported(in ComponentTypeSet types)
+        {
+            for (var i = 0; i < types.Length; ++i)
+            {
+                if (types.GetTypeIndex(i).IsManagedComponentInternal)
+                    ThrowUnityEngineComponentNotSupported();
+            }
+        }
+
+        static void ThrowUnityEngineComponentNotSupported()
+        {
+            throw new NotSupportedException("UnityEngine.Component types are not supported yet. Use a data component type from Entities, such as an IComponentData, an IBufferElementData or an ISharedComponentData.");
+        }
+
         /// <summary>
         /// Gets the world that owns an entity.
         /// </summary>
@@ -159,15 +182,6 @@ namespace Unity.Entities
             var archetype = EntityComponentStore.GetArchetypeOrNull(entity);
             return archetype != null && archetype->EntityDataAccess->IsInExclusiveTransaction;
         }
-
-        /// <summary>
-        /// Gets the managed world that owns an entity.
-        /// </summary>
-        /// <param name="entity">The entity.</param>
-        /// <returns>The world that owns the entity.</returns>
-        /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
-        [ExcludeFromBurstCompatTesting("Returns managed World")]
-        public static World GetWorld(Entity entity) => GetCheckedEntityDataAccess(entity)->ManagedEntityDataAccess.World;
 
         /// <summary>
         /// Checks whether an entity exists in any world.
@@ -191,24 +205,33 @@ namespace Unity.Entities
         /// <param name="entity">The entity.</param>
         /// <returns>True if the entity exists and has the component.</returns>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleComponentData) })]
-        public static bool HasComponent<T>(Entity entity) => HasComponent(entity, TypeManager.GetTypeIndex<T>());
+        public static bool HasComponentData<T>(Entity entity) where T : unmanaged, IComponentData => HasComponent(entity, TypeManager.GetTypeIndex<T>());
 
-        /// <inheritdoc cref="HasComponent{T}(Entity)"/>
+        /// <inheritdoc cref="HasComponentData{T}(Entity)"/>
         /// <param name="world">The world to look in. An entity from another world doesn't have the component.</param>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleComponentData) })]
-        public static bool HasComponent<T>(WorldUnmanaged world, Entity entity) => world.EntityManager.HasComponent<T>(entity);
+        public static bool HasComponentData<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, IComponentData => world.EntityManager.HasComponent<T>(entity);
 
         /// <summary>
-        /// Checks whether an entity has a specific type of component.
+        /// Checks whether an entity has a component of the given type.
         /// </summary>
         /// <param name="entity">The entity.</param>
         /// <param name="type">The component type.</param>
         /// <returns>True if the entity exists and has the component.</returns>
-        public static bool HasComponent(Entity entity, ComponentType type) => HasComponent(entity, type.TypeIndex);
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="type"/> is a UnityEngine.Component type.</exception>
+        public static bool HasComponent(Entity entity, ComponentType type)
+        {
+            CheckSupported(type);
+            return HasComponent(entity, type.TypeIndex);
+        }
 
         /// <inheritdoc cref="HasComponent(Entity, ComponentType)"/>
         /// <param name="world">The world to look in. An entity from another world doesn't have the component.</param>
-        public static bool HasComponent(WorldUnmanaged world, Entity entity, ComponentType type) => world.EntityManager.HasComponent(entity, type);
+        public static bool HasComponent(WorldUnmanaged world, Entity entity, ComponentType type)
+        {
+            CheckSupported(type);
+            return world.EntityManager.HasComponent(entity, type);
+        }
 
         /// <summary>
         /// Checks whether an entity has a dynamic buffer of a specific type.
@@ -217,12 +240,26 @@ namespace Unity.Entities
         /// <param name="entity">The entity.</param>
         /// <returns>True if the entity exists and has the buffer.</returns>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
-        public static bool HasBuffer<T>(Entity entity) where T : struct, IBufferElementData => HasComponent(entity, TypeManager.GetTypeIndex<T>());
+        public static bool HasBuffer<T>(Entity entity) where T : unmanaged, IBufferElementData => HasComponent(entity, TypeManager.GetTypeIndex<T>());
 
         /// <inheritdoc cref="HasBuffer{T}(Entity)"/>
         /// <param name="world">The world to look in. An entity from another world doesn't have the buffer.</param>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
-        public static bool HasBuffer<T>(WorldUnmanaged world, Entity entity) where T : struct, IBufferElementData => world.EntityManager.HasBuffer<T>(entity);
+        public static bool HasBuffer<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, IBufferElementData => world.EntityManager.HasBuffer<T>(entity);
+
+        /// <summary>
+        /// Checks whether an entity has a specific type of shared component.
+        /// </summary>
+        /// <typeparam name="T">The shared component type.</typeparam>
+        /// <param name="entity">The entity.</param>
+        /// <returns>True if the entity exists and has the shared component.</returns>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleSharedComponentData) })]
+        public static bool HasSharedComponent<T>(Entity entity) where T : unmanaged, ISharedComponentData => HasComponent(entity, TypeManager.GetTypeIndex<T>());
+
+        /// <inheritdoc cref="HasSharedComponent{T}(Entity)"/>
+        /// <param name="world">The world to look in. An entity from another world doesn't have the shared component.</param>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleSharedComponentData) })]
+        public static bool HasSharedComponent<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, ISharedComponentData => world.EntityManager.HasComponent<T>(entity);
 
         /// <summary>
         /// Gets the value of a component for an entity.
@@ -451,8 +488,10 @@ namespace Unity.Entities
         /// <param name="type">The component type.</param>
         /// <returns>The change version.</returns>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist or doesn't have the component.</exception>
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="type"/> is a UnityEngine.Component type.</exception>
         public static uint GetChangeVersion(Entity entity, ComponentType type)
         {
+            CheckSupported(type);
             var access = GetCheckedEntityDataAccess(entity, out var entityInChunk, out var archetype);
             return GetChangeVersion(access, entity, entityInChunk, archetype, type.TypeIndex);
         }
@@ -461,6 +500,7 @@ namespace Unity.Entities
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
         public static uint GetChangeVersion(WorldUnmanaged world, Entity entity, ComponentType type)
         {
+            CheckSupported(type);
             var access = world.EntityManager.GetCheckedEntityDataAccess(entity);
             var entityInChunk = EntityComponentStore.s_entityStore.Data.GetEntityInChunk(entity);
             return GetChangeVersion(access, entity, entityInChunk, access->EntityComponentStore->GetArchetype(entity), type.TypeIndex);
@@ -509,15 +549,21 @@ namespace Unity.Entities
         /// <returns>True if the component is enabled.</returns>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist or doesn't have the component, or if
         /// <paramref name="type"/> isn't enableable.</exception>
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="type"/> is a UnityEngine.Component type.</exception>
         public static bool IsComponentEnabled(Entity entity, ComponentType type)
         {
+            CheckSupported(type);
             EntityComponentStore.AssertComponentEnableable(type.TypeIndex);
             return IsComponentEnabled(entity, type.TypeIndex);
         }
 
         /// <inheritdoc cref="IsComponentEnabled(Entity, ComponentType)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
-        public static bool IsComponentEnabled(WorldUnmanaged world, Entity entity, ComponentType type) => world.EntityManager.IsComponentEnabled(entity, type);
+        public static bool IsComponentEnabled(WorldUnmanaged world, Entity entity, ComponentType type)
+        {
+            CheckSupported(type);
+            return world.EntityManager.IsComponentEnabled(entity, type);
+        }
 
         /// <summary>
         /// Enables or disables an enableable component of an entity.
@@ -554,36 +600,60 @@ namespace Unity.Entities
         /// <param name="value">True to enable the component, false to disable it.</param>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist or doesn't have the component, or if
         /// <paramref name="type"/> isn't enableable.</exception>
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="type"/> is a UnityEngine.Component type.</exception>
         public static void SetComponentEnabled(Entity entity, ComponentType type, bool value)
         {
+            CheckSupported(type);
             EntityComponentStore.AssertComponentEnableable(type.TypeIndex);
             SetComponentEnabled(entity, type.TypeIndex, value);
         }
 
         /// <inheritdoc cref="SetComponentEnabled(Entity, ComponentType, bool)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
-        public static void SetComponentEnabled(WorldUnmanaged world, Entity entity, ComponentType type, bool value) => world.EntityManager.SetComponentEnabled(entity, type, value);
+        public static void SetComponentEnabled(WorldUnmanaged world, Entity entity, ComponentType type, bool value)
+        {
+            CheckSupported(type);
+            world.EntityManager.SetComponentEnabled(entity, type, value);
+        }
 
         /// <summary>
-        /// Gets the dynamic buffer of an entity.
+        /// Gets the dynamic buffer of an entity for reading. Writing to it throws when safety checks are enabled.
         /// </summary>
         /// <typeparam name="T">The buffer element type.</typeparam>
         /// <param name="entity">The entity.</param>
-        /// <param name="isReadOnly">True if the buffer is only read, so writes to it aren't tracked as changes.</param>
         /// <returns>The buffer.</returns>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist or doesn't have the buffer.</exception>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
-        public static DynamicBuffer<T> GetBuffer<T>(Entity entity, bool isReadOnly = false) where T : unmanaged, IBufferElementData => EntityManager.GetBufferInternal<T>(GetCheckedEntityDataAccess(entity), entity, isReadOnly);
+        public static DynamicBuffer<T> GetBufferRO<T>(Entity entity) where T : unmanaged, IBufferElementData => EntityManager.GetBufferInternal<T>(GetCheckedEntityDataAccess(entity), entity, true);
 
-        /// <inheritdoc cref="GetBuffer{T}(Entity, bool)"/>
+        /// <inheritdoc cref="GetBufferRO{T}(Entity)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
-        public static DynamicBuffer<T> GetBuffer<T>(WorldUnmanaged world, Entity entity, bool isReadOnly = false) where T : unmanaged, IBufferElementData => world.EntityManager.GetBuffer<T>(entity, isReadOnly);
+        public static DynamicBuffer<T> GetBufferRO<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, IBufferElementData => world.EntityManager.GetBuffer<T>(entity, true);
+
+        /// <summary>
+        /// Gets the dynamic buffer of an entity for reading and writing. The buffer's chunk is marked as changed.
+        /// </summary>
+        /// <typeparam name="T">The buffer element type.</typeparam>
+        /// <param name="entity">The entity.</param>
+        /// <returns>The buffer.</returns>
+        /// <exception cref="ArgumentException">Thrown if the entity doesn't exist or doesn't have the buffer.</exception>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
+        public static DynamicBuffer<T> GetBufferRW<T>(Entity entity) where T : unmanaged, IBufferElementData => EntityManager.GetBufferInternal<T>(GetCheckedEntityDataAccess(entity), entity, false);
+
+        /// <inheritdoc cref="GetBufferRW{T}(Entity)"/>
+        /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
+        public static DynamicBuffer<T> GetBufferRW<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, IBufferElementData => world.EntityManager.GetBuffer<T>(entity, false);
 
         // Internal so the native GlobalEntityManager can reach buffers until DynamicBuffer has a public untyped twin
-        internal static UnsafeUntypedDynamicBuffer GetBuffer(Entity entity, ComponentType type, bool isReadOnly = false) => GetBuffer(GetCheckedEntityDataAccess(entity), entity, type.TypeIndex, isReadOnly);
+        internal static UnsafeUntypedDynamicBuffer GetBufferRO(Entity entity, ComponentType type) => GetBuffer(GetCheckedEntityDataAccess(entity), entity, type.TypeIndex, true);
 
-        internal static UnsafeUntypedDynamicBuffer GetBuffer(WorldUnmanaged world, Entity entity, ComponentType type, bool isReadOnly = false) => GetBuffer(world.EntityManager.GetCheckedEntityDataAccess(entity), entity, type.TypeIndex, isReadOnly);
+        internal static UnsafeUntypedDynamicBuffer GetBufferRO(WorldUnmanaged world, Entity entity, ComponentType type) => GetBuffer(world.EntityManager.GetCheckedEntityDataAccess(entity), entity, type.TypeIndex, true);
+
+        internal static UnsafeUntypedDynamicBuffer GetBufferRW(Entity entity, ComponentType type) => GetBuffer(GetCheckedEntityDataAccess(entity), entity, type.TypeIndex, false);
+
+        internal static UnsafeUntypedDynamicBuffer GetBufferRW(WorldUnmanaged world, Entity entity, ComponentType type) => GetBuffer(world.EntityManager.GetCheckedEntityDataAccess(entity), entity, type.TypeIndex, false);
 
         internal static UnsafeUntypedDynamicBuffer GetBuffer(EntityDataAccess* access, Entity entity, TypeIndex typeIndex, bool isReadOnly)
         {
@@ -831,20 +901,25 @@ namespace Unity.Entities
         public static bool AddSharedComponent<T>(WorldUnmanaged world, Entity entity, T componentData) where T : unmanaged, ISharedComponentData => world.EntityManager.AddSharedComponent(entity, componentData);
 
         /// <summary>
-        /// Adds a component to an entity.
+        /// Adds a dynamic buffer to an entity.
         /// </summary>
-        /// <remarks>This is a structural change.</remarks>
-        /// <typeparam name="T">The component type.</typeparam>
+        /// <remarks>This is a structural change. If the entity already has the buffer, the existing buffer is
+        /// returned.</remarks>
+        /// <typeparam name="T">The buffer element type.</typeparam>
         /// <param name="entity">The entity.</param>
-        /// <returns>False if the entity already had the component.</returns>
+        /// <returns>The buffer.</returns>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
-        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleComponentData) })]
-        public static bool AddComponent<T>(Entity entity) => AddComponent(entity, ComponentType.ReadWrite<T>());
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
+        public static DynamicBuffer<T> AddBuffer<T>(Entity entity) where T : unmanaged, IBufferElementData
+        {
+            AddComponent(entity, ComponentType.ReadWrite<T>());
+            return GetBufferRW<T>(entity);
+        }
 
-        /// <inheritdoc cref="AddComponent{T}(Entity)"/>
+        /// <inheritdoc cref="AddBuffer{T}(Entity)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
-        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleComponentData) })]
-        public static bool AddComponent<T>(WorldUnmanaged world, Entity entity) => world.EntityManager.AddComponent<T>(entity);
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
+        public static DynamicBuffer<T> AddBuffer<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, IBufferElementData => world.EntityManager.AddBuffer<T>(entity);
 
         /// <summary>
         /// Adds a component to an entity.
@@ -854,8 +929,10 @@ namespace Unity.Entities
         /// <param name="componentType">The component type.</param>
         /// <returns>False if the entity already had the component.</returns>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="componentType"/> is a UnityEngine.Component type.</exception>
         public static bool AddComponent(Entity entity, ComponentType componentType)
         {
+            CheckSupported(componentType);
             var access = GetCheckedEntityDataAccess(entity);
             var changes = access->BeginStructuralChanges();
             var added = access->AddComponentDuringStructuralChange(entity, componentType);
@@ -865,7 +942,11 @@ namespace Unity.Entities
 
         /// <inheritdoc cref="AddComponent(Entity, ComponentType)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
-        public static bool AddComponent(WorldUnmanaged world, Entity entity, ComponentType componentType) => world.EntityManager.AddComponent(entity, componentType);
+        public static bool AddComponent(WorldUnmanaged world, Entity entity, ComponentType componentType)
+        {
+            CheckSupported(componentType);
+            return world.EntityManager.AddComponent(entity, componentType);
+        }
 
         /// <summary>
         /// Adds components to an entity.
@@ -875,8 +956,10 @@ namespace Unity.Entities
         /// <param name="entity">The entity.</param>
         /// <param name="types">The component types.</param>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="types"/> holds a UnityEngine.Component type.</exception>
         public static void AddComponent(Entity entity, in ComponentTypeSet types)
         {
+            CheckSupported(types);
             var access = GetCheckedEntityDataAccess(entity);
             var changes = access->BeginStructuralChanges();
             access->AddMultipleComponentsDuringStructuralChange(entity, types);
@@ -885,7 +968,49 @@ namespace Unity.Entities
 
         /// <inheritdoc cref="AddComponent(Entity, in ComponentTypeSet)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
-        public static void AddComponent(WorldUnmanaged world, Entity entity, in ComponentTypeSet types) => world.EntityManager.AddComponent(entity, types);
+        public static void AddComponent(WorldUnmanaged world, Entity entity, in ComponentTypeSet types)
+        {
+            CheckSupported(types);
+            world.EntityManager.AddComponent(entity, types);
+        }
+
+        /// <summary>
+        /// Adds a component to an entity, with its value zero-initialized.
+        /// </summary>
+        /// <remarks>This is a structural change. Use this for tag components, which have no value.</remarks>
+        /// <typeparam name="T">The component type.</typeparam>
+        /// <param name="entity">The entity.</param>
+        /// <returns>False if the entity already had the component, in which case its value is unchanged.</returns>
+        /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleComponentData) })]
+        public static bool AddComponentData<T>(Entity entity) where T : unmanaged, IComponentData => AddComponent(entity, ComponentType.ReadWrite<T>());
+
+        /// <inheritdoc cref="AddComponentData{T}(Entity)"/>
+        /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleComponentData) })]
+        public static bool AddComponentData<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, IComponentData => world.EntityManager.AddComponent<T>(entity);
+
+        // Any number of types in one structural change, past the capacity of a ComponentTypeSet
+        internal static void AddComponents(Entity entity, ComponentType* types, int count)
+        {
+            for (var i = 0; i < count; ++i)
+            {
+                CheckSupported(types[i]);
+            }
+            var access = GetCheckedEntityDataAccess(entity);
+            var changes = access->BeginStructuralChanges();
+            var set = new FixedList128Bytes<ComponentType>();
+            for (var i = 0; i < count; ++i)
+            {
+                set.Add(types[i]);
+                if (set.Length == set.Capacity || i == count - 1)
+                {
+                    access->AddMultipleComponentsDuringStructuralChange(entity, new ComponentTypeSet(set));
+                    set.Clear();
+                }
+            }
+            access->EndStructuralChanges(ref changes);
+        }
 
         /// <summary>
         /// Adds a component to an entity and sets its value.
@@ -924,12 +1049,44 @@ namespace Unity.Entities
         /// <returns>False if the entity didn't have the component.</returns>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleComponentData) })]
-        public static bool RemoveComponent<T>(Entity entity) => RemoveComponent(entity, ComponentType.ReadWrite<T>());
+        public static bool RemoveComponentData<T>(Entity entity) where T : unmanaged, IComponentData => RemoveComponent(entity, ComponentType.ReadWrite<T>());
 
-        /// <inheritdoc cref="RemoveComponent{T}(Entity)"/>
+        /// <inheritdoc cref="RemoveComponentData{T}(Entity)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleComponentData) })]
-        public static bool RemoveComponent<T>(WorldUnmanaged world, Entity entity) => world.EntityManager.RemoveComponent<T>(entity);
+        public static bool RemoveComponentData<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, IComponentData => world.EntityManager.RemoveComponent<T>(entity);
+
+        /// <summary>
+        /// Removes a dynamic buffer from an entity.
+        /// </summary>
+        /// <remarks>This is a structural change.</remarks>
+        /// <typeparam name="T">The buffer element type.</typeparam>
+        /// <param name="entity">The entity.</param>
+        /// <returns>False if the entity didn't have the buffer.</returns>
+        /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
+        public static bool RemoveBuffer<T>(Entity entity) where T : unmanaged, IBufferElementData => RemoveComponent(entity, ComponentType.ReadWrite<T>());
+
+        /// <inheritdoc cref="RemoveBuffer{T}(Entity)"/>
+        /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleBufferElement) })]
+        public static bool RemoveBuffer<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, IBufferElementData => world.EntityManager.RemoveComponent<T>(entity);
+
+        /// <summary>
+        /// Removes a shared component from an entity.
+        /// </summary>
+        /// <remarks>This is a structural change.</remarks>
+        /// <typeparam name="T">The component type.</typeparam>
+        /// <param name="entity">The entity.</param>
+        /// <returns>False if the entity didn't have the component.</returns>
+        /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleSharedComponentData) })]
+        public static bool RemoveSharedComponent<T>(Entity entity) where T : unmanaged, ISharedComponentData => RemoveComponent(entity, ComponentType.ReadWrite<T>());
+
+        /// <inheritdoc cref="RemoveSharedComponent{T}(Entity)"/>
+        /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(BurstCompatibleSharedComponentData) })]
+        public static bool RemoveSharedComponent<T>(WorldUnmanaged world, Entity entity) where T : unmanaged, ISharedComponentData => world.EntityManager.RemoveComponent<T>(entity);
 
         /// <summary>
         /// Removes a component from an entity.
@@ -939,8 +1096,10 @@ namespace Unity.Entities
         /// <param name="componentType">The component type.</param>
         /// <returns>False if the entity didn't have the component.</returns>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="componentType"/> is a UnityEngine.Component type.</exception>
         public static bool RemoveComponent(Entity entity, ComponentType componentType)
         {
+            CheckSupported(componentType);
             var access = GetCheckedEntityDataAccess(entity);
             var changes = access->BeginStructuralChanges();
             var removed = access->RemoveComponentDuringStructuralChange(entity, componentType);
@@ -950,7 +1109,11 @@ namespace Unity.Entities
 
         /// <inheritdoc cref="RemoveComponent(Entity, ComponentType)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
-        public static bool RemoveComponent(WorldUnmanaged world, Entity entity, ComponentType componentType) => world.EntityManager.RemoveComponent(entity, componentType);
+        public static bool RemoveComponent(WorldUnmanaged world, Entity entity, ComponentType componentType)
+        {
+            CheckSupported(componentType);
+            return world.EntityManager.RemoveComponent(entity, componentType);
+        }
 
         /// <summary>
         /// Removes components from an entity.
@@ -960,8 +1123,10 @@ namespace Unity.Entities
         /// <param name="entity">The entity.</param>
         /// <param name="types">The component types.</param>
         /// <exception cref="ArgumentException">Thrown if the entity doesn't exist.</exception>
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="types"/> holds a UnityEngine.Component type.</exception>
         public static void RemoveComponent(Entity entity, in ComponentTypeSet types)
         {
+            CheckSupported(types);
             var access = GetCheckedEntityDataAccess(entity);
             var changes = access->BeginStructuralChanges();
             access->RemoveComponentDuringStructuralChange(entity, types);
@@ -970,7 +1135,11 @@ namespace Unity.Entities
 
         /// <inheritdoc cref="RemoveComponent(Entity, in ComponentTypeSet)"/>
         /// <param name="world">The world that owns the entity. An entity from another world is treated as missing.</param>
-        public static void RemoveComponent(WorldUnmanaged world, Entity entity, in ComponentTypeSet types) => world.EntityManager.RemoveComponent(entity, types);
+        public static void RemoveComponent(WorldUnmanaged world, Entity entity, in ComponentTypeSet types)
+        {
+            CheckSupported(types);
+            world.EntityManager.RemoveComponent(entity, types);
+        }
 
         /// <summary>
         /// Gets the component types of an entity.
@@ -1081,6 +1250,34 @@ namespace Unity.Entities
             access->InstantiateInternalDuringStructuralChange(srcEntity, &entity, 1);
             access->EndStructuralChanges(ref changes);
             return entity;
+        }
+
+        /// <summary>
+        /// Moves an entity from the world that owns it into the given world.
+        /// </summary>
+        /// <remarks>
+        /// The entity keeps its identity, so references to it stay valid. A transform hierarchy belongs to one world,
+        /// so an entity in one brings the whole hierarchy. Nothing happens if the entity is already in <paramref name="dstWorld"/>.
+        ///
+        /// This is a structural change in both worlds.
+        /// </remarks>
+        /// <param name="dstWorld">The world to move the entity into.</param>
+        /// <param name="entity">The entity to move, in any world.</param>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="entity"/> doesn't exist or is a system entity.</exception>
+        [ExcludeFromBurstCompatTesting("Accesses managed component store")]
+        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static void MoveEntity(WorldUnmanaged dstWorld, Entity entity) =>
+            MoveEntity(dstWorld, new ReadOnlySpan<Entity>(&entity, 1));
+
+        /// <inheritdoc cref="MoveEntity(WorldUnmanaged, Entity)"/>
+        /// <param name="dstWorld">The world to move the entities into.</param>
+        /// <param name="entities">The entities to move, in any worlds. Entities already in <paramref name="dstWorld"/> are skipped.</param>
+        [ExcludeFromBurstCompatTesting("Accesses managed component store")]
+        [VisibleToOtherModules("UnityEngine.CoreModule")]
+        internal static void MoveEntity(WorldUnmanaged dstWorld, ReadOnlySpan<Entity> entities)
+        {
+            fixed (Entity* entitiesPtr = entities)
+                dstWorld.EntityManager.GetCheckedEntityDataAccess()->MoveEntitiesIntoThisWorld(entitiesPtr, entities.Length);
         }
     }
 }

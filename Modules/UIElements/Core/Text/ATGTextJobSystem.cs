@@ -384,24 +384,27 @@ internal partial class ATGTextJobSystem
         {
             if (managedJobData.success)
             {
-                mgc.Begin(managedJobData.node.GetParentEntry(), managedJobData.textElement, managedJobData.textElement.renderData);
+                var drawingRenderData = managedJobData.textElement.nestedRenderData ?? managedJobData.textElement.renderData;
+                mgc.Begin(managedJobData.node.GetParentEntry(), managedJobData.textElement, drawingRenderData);
                 bool usesPerGlyphTcs = false;
                 if (managedJobData.textElement.PostProcessTextVertices != null)
                 {
                     var glyphs = new TextElement.GlyphsEnumerable(managedJobData.textElement, managedJobData.vertices, managedJobData.uirQuadMap);
-                    var rd = managedJobData.textElement.renderData;
+                    var rd = drawingRenderData;
                     var perGlyphTcs = rd?.renderTree?.renderTreeManager?.perGlyphTcs;
                     usesPerGlyphTcs = PerGlyphTextCoreSettings.InvokePostProcessVertices(
                         perGlyphTcs, managedJobData.textElement, rd, managedJobData.vertices, in glyphs);
                 }
                 else
                 {
-                    var rd = managedJobData.textElement.renderData;
+                    var rd = drawingRenderData;
                     rd?.renderTree?.renderTreeManager?.perGlyphTcs?.Reset(rd);
                 }
                 mgc.meshGenerator.DrawText(managedJobData.vertices, managedJobData.indices, managedJobData.atlases, managedJobData.renderModes, managedJobData.sdfScales, usesPerGlyphTcs);
                 managedJobData.textElement.OnGenerateTextOverNative(mgc);
                 managedJobData.textElement.uitkTextHandle.UpdateATGTextEventHandler();
+                if (managedJobData.textElement.uitkTextHandle.editingStateNeedsSync)
+                    managedJobData.textElement.uitkTextHandle.SyncEditingStateToNative();
 
                 mgc.End();
             }
@@ -436,10 +439,11 @@ internal partial class ATGTextJobSystem
         // If multiple colors are required (e.g., color tags or gradient tags are used), then ignore the
         // dynamic-color hint since we cannot store multiple colors for a given text element.
         bool hasMultipleColors = textInfo.hasMultipleColors;
+        var drawingRenderData = visualElement.nestedRenderData ?? visualElement.renderData;
         if (hasMultipleColors)
-            visualElement.renderData.flags |= RenderDataFlags.IsIgnoringDynamicColorHint;
+            drawingRenderData.flags |= RenderDataFlags.IsIgnoringDynamicColorHint;
         else
-            visualElement.renderData.flags &= ~RenderDataFlags.IsIgnoringDynamicColorHint;
+            drawingRenderData.flags &= ~RenderDataFlags.IsIgnoringDynamicColorHint;
 
         Span<ATGMeshInfo> meshInfos = textInfo.meshInfos;
         for (int i = 0; i < meshInfos.Length; i++)

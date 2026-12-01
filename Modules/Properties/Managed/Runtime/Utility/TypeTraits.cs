@@ -59,7 +59,7 @@ namespace Unity.Properties
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+        [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.UIElementsControlsModule")]
         internal static bool IsEnumFlags(Type type)
         {
             return type.IsEnum && type.IsDefined(typeof(FlagsAttribute));

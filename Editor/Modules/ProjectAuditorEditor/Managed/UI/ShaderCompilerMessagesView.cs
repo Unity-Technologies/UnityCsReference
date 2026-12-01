@@ -2,6 +2,7 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using System.Collections.Generic;
 using Unity.Collections;
 using Unity.ProjectAuditor.Editor.UI.Framework;
 using UnityEditor;
@@ -21,7 +22,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             m_ShowWarn = m_ShowError = true;
         }
 
-        public override void DrawDetails(ReportItem[] selectedIssues)
+        public override void DrawDetails(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
             var issue = selectedIssues[0];
             var singleId = selectedIssues.TrueForAll(i => i.Description == issue.Description);
@@ -38,8 +39,8 @@ namespace Unity.ProjectAuditor.Editor.UI
 
             EditorGUI.BeginChangeCheck();
 
-            m_ShowWarn = GUILayout.Toggle(m_ShowWarn, Contents.ShowWarnings, EditorStyles.toolbarButton, GUILayout.ExpandWidth(false));
-            m_ShowError = GUILayout.Toggle(m_ShowError, Contents.ShowErrors, EditorStyles.toolbarButton, GUILayout.ExpandWidth(false));
+            m_ShowWarn = DrawToolbarToggle(m_ShowWarn, Contents.ShowWarnings, GUILayout.ExpandWidth(false));
+            m_ShowError = DrawToolbarToggle(m_ShowError, Contents.ShowErrors, GUILayout.ExpandWidth(false));
 
             if (EditorGUI.EndChangeCheck())
                 MarkDirty();

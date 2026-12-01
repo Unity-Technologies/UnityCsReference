@@ -525,7 +525,7 @@ namespace Unity.Entities
                 {
                     k_InitializeAllSystemTypesMarker.Begin();
                     var isystemTypes = new List<Type>(GetTypesDerivedFrom(typeof(ISystem)));
-                    foreach (var asm in CoreModuleLightShim.Hooks.GetLoadedAssemblies())
+                    foreach (var asm in TypeManager.GetLoadedAssemblies())
                     {
                         foreach (var attr in asm.GetCustomAttributes<RegisterGenericSystemTypeAttribute>())
                         {
@@ -1394,6 +1394,26 @@ namespace Unity.Entities
             }
             return systemFlags;
         }
+
+        // UnityEngine attributes live in CoreModule, above this module, so they are matched by name
+        const string k_ExecuteInEditModeAttributeName = "UnityEngine.ExecuteInEditMode";
+        const string k_ExecuteAlwaysAttributeName = "UnityEngine.ExecuteAlways";
+
+        // Reads attribute metadata only, so no attribute constructor runs
+        static bool HasAttribute(Type type, string attributeFullName)
+        {
+            for (var declaringType = type; declaringType != null; declaringType = declaringType.BaseType)
+            {
+                foreach (var attributeData in declaringType.CustomAttributes)
+                {
+                    if (attributeData.AttributeType.FullName == attributeFullName)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
         static WorldSystemFilterFlags MakeWorldFilterFlags(Type type, List<Type> visitedSystemGroupsList)
         {
             // IMPORTANT: keep this logic in sync with SystemTypeGen.cs for DOTS Runtime
@@ -1409,15 +1429,15 @@ namespace Unity.Entities
                 systemFlags |= GetParentGroupDefaultFilterFlags(type, visitedSystemGroupsList);
             }
 
-            if (Attribute.IsDefined(type, CoreModuleLightShim.Hooks.ExecuteInEditModeType))
-                Scripting.LowLevel.Debug.LogWarning($"{type} is decorated with {CoreModuleLightShim.Hooks.ExecuteInEditModeType}. Support for this attribute on systems is deprecated as it is meant for MonoBehaviours only. " +
+            if (HasAttribute(type, k_ExecuteInEditModeAttributeName))
+                Scripting.LowLevel.Debug.LogWarning($"{type} is decorated with {k_ExecuteInEditModeAttributeName}. Support for this attribute on systems is deprecated as it is meant for MonoBehaviours only. " +
                     $"Please use [WorldSystemFilter({nameof(WorldSystemFilterFlags.Editor)})] instead to ensure your system is added and runs in the Editor's default world.");
 
-            if (Attribute.IsDefined(type, CoreModuleLightShim.Hooks.ExecuteAlwaysType))
+            if (HasAttribute(type, k_ExecuteAlwaysAttributeName))
             {
                 // Until we formally deprecate ExecuteAlways, add in the Editor flag as this has the same meaning
                 // When we deprecate uncomment the log error below
-                Scripting.LowLevel.Debug.LogWarning($"{type} is decorated with {CoreModuleLightShim.Hooks.ExecuteAlwaysType}. Support for this attribute on systems is deprecated as it is meant for MonoBehaviours only. " +
+                Scripting.LowLevel.Debug.LogWarning($"{type} is decorated with {k_ExecuteAlwaysAttributeName}. Support for this attribute on systems is deprecated as it is meant for MonoBehaviours only. " +
                     $"Please use the [WorldSystemFilter] attribute to specify if you want to ensure your system is added and runs in the Editor ({nameof(WorldSystemFilterFlags.Editor)}) " +
                     $"and/or Player ({nameof(WorldSystemFilterFlags.Default)}) default world. You can specify [WorldSystemFilter({nameof(WorldSystemFilterFlags.Editor)} | {nameof(WorldSystemFilterFlags.Default)}] for both.");
 

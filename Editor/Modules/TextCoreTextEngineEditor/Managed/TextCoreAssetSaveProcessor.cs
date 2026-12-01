@@ -47,9 +47,9 @@ namespace UnityEditor.TextCore.Text
 
                 FontAsset fontAsset = AssetDatabase.LoadAssetAtPath<FontAsset>(path);
 
-                // A reimport re-reads the emptied atlas but keeps the live tables, whose rects now point at nothing.
-                if (fontAsset != null && fontAsset.hasSessionOnlyDynamicData && fontAsset.m_GlyphTable.Count > 0 && fontAsset.atlasTexture != null && fontAsset.atlasTexture.width <= 1)
-                    fontAsset.ClearSessionDynamicData();
+                // The file holds an empty atlas, so whatever survived the reload, tables or lookups, points at nothing.
+                if (fontAsset != null && fontAsset.hasSessionOnlyDynamicData && fontAsset.atlasTexture != null && fontAsset.atlasTexture.width <= 1)
+                    fontAsset.ResetSessionDynamicData();
             }
         }
     }

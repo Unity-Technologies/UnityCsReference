@@ -53,6 +53,13 @@ namespace UnityEditor
         Version2 = 1
     }
 
+    // Values of EditorSettings.cacheServerV2Hosting and the CacheServer2V2Hosting preference; 0 is the default.
+    internal enum AcceleratorV2Hosting
+    {
+        [UnityEngine.InspectorName("Unity Cloud")] UnityCloud = 0,
+        [UnityEngine.InspectorName("Self-hosted")] SelfHosted = 1
+    }
+
     public enum CacheServerMode
     {
         AsPreferences = 0,
@@ -144,7 +151,7 @@ namespace UnityEditor
         public static extern LineEndingsMode lineEndingsForNewScripts { get; set; }
 
         [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
-        internal static extern bool EnableMSBuildCompilationPipeline { get; set; }
+        internal static extern bool DisableMsBuildCompilationPipeline { get; set; }
 
         [Obsolete("EditorSettings.webSecurityEmulationEnabled is no longer supported, " +
             "since the Unity Web Player is no longer supported by Unity.")]
@@ -331,6 +338,13 @@ namespace UnityEditor
 
         [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
         public static extern bool cacheServerEnableTls { get; set; }
+
+        [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
+        internal static extern bool cacheServerUseV2Client { get; set; }
+
+        // An AcceleratorV2Hosting value; read by AssetDatabase::IsV2CloudHostingSelected for region resolution.
+        [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
+        internal static extern int cacheServerV2Hosting { get; set; }
 
         [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
         public static extern CacheServerValidationMode cacheServerValidationMode { get; set; }

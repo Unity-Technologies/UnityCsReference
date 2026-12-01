@@ -32,7 +32,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             return m_Issues;
         }
 
-        protected override void DrawDetailsSummary(ReportItem[] selectedIssues)
+        protected override void DrawDetailsSummary(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
             var issue = selectedIssues[0];
 
@@ -42,7 +42,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             EditorGUILayout.Space();
         }
 
-        public override void DrawDetails(ReportItem[] selectedIssues)
+        public override void DrawDetails(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
             var issue = selectedIssues[0];
             var singleId = Array.TrueForAll(selectedIssues, i => i.Description == issue.Description);

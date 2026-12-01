@@ -918,6 +918,7 @@ sealed partial class UIBuilderWindow : EditorWindow, IHasCustomMenu
             : new UIDocumentSession(document, m_Context);
         m_Session.Open();
         m_Session.DocumentCloned += OnDocumentCloned;
+        m_Session.DocumentDeleted += CloseDeletedDocument;
         m_Session.PanelElement.SubPanelReleasing += OnSubPanelReleasing;
         m_Session.PanelElement.SubPanelRecreated += OnSubPanelRecreated;
 
@@ -971,6 +972,7 @@ sealed partial class UIBuilderWindow : EditorWindow, IHasCustomMenu
         m_EmptyHierarchyLabel.style.display = DisplayStyle.Flex;
 
         m_Session.DocumentCloned -= OnDocumentCloned;
+        m_Session.DocumentDeleted -= CloseDeletedDocument;
         if (m_Session.PanelElement != null)
         {
             m_Session.PanelElement.SubPanelReleasing -= OnSubPanelReleasing;
@@ -1343,6 +1345,22 @@ sealed partial class UIBuilderWindow : EditorWindow, IHasCustomMenu
         m_State.Clear();
         ShowUnsavedDocument(panelSettings);
         return true;
+    }
+
+    /// <summary>
+    /// Edits a new, empty document in place of one that is being deleted, dropping its unsaved changes.
+    /// </summary>
+    void CloseDeletedDocument()
+    {
+        if (m_Context == null)
+            return;
+
+        var panelSettings = CurrentPanelSettings;
+        CloseSession(destroyCanvasSettings: true);
+        ReleaseUnsavedDocument();
+        m_State.Clear();
+        ShowUnsavedDocument(panelSettings);
+        RefreshUnsavedChangesState();
     }
 
     void SaveAsWithFilePanel()

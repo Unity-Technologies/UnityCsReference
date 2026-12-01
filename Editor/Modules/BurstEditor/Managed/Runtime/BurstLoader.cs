@@ -1,0 +1,749 @@
+// Unity C# reference source
+// Copyright (c) Unity Technologies. For terms of use, see
+// https://unity3d.com/legal/licenses/Unity_Reference_Only_License
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+#pragma warning disable UAC2001 // The Banned API Analyzer produces compile errors for any new Linq code.
+using System.Linq;
+#pragma warning restore UAC2001
+using System.Reflection;
+using Unity.Burst.LowLevel;
+using Unity.Profiling;
+using Unity.Profiling.LowLevel;
+using Unity.Profiling.LowLevel.Unsafe;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.Compilation;
+using UnityEditor.Scripting;
+using UnityEditor.Scripting.ScriptCompilation;
+using System.Runtime.CompilerServices;
+using UnityEditor.PackageManager;
+using Unity.Scripting.LifecycleManagement;
+
+[assembly: InternalsVisibleTo("Unity.Burst")]
+[assembly: InternalsVisibleTo("Unity.Burst.Editor")]
+
+namespace Unity.Burst.Editor
+{
+    /// <summary>
+    /// Main entry point for initializing the burst compiler service for both JIT and AOT
+    /// </summary>
+    internal partial class BurstLoader
+    {
+        // Cache the delegate to make sure it doesn't get collected.
+        [AutoStaticsCleanupOnCodeReload]
+        private static BurstCompilerService.ExtractCompilerFlags TryGetOptionsFromMemberDelegate = TryGetOptionsFromMember;
+
+        /// <summary>
+        /// Gets the location to the runtime path of burst.
+        /// </summary>
+        [AutoStaticsCleanupOnCodeReload]
+        public static string RuntimePath { get; private set; }
+
+        [AutoStaticsCleanupOnCodeReload]
+        public static BclConfiguration BclConfiguration { get; private set; }
+
+        [AutoStaticsCleanupOnCodeReload]
+        public static bool IsDebugging { get; private set; }
+
+        private static bool UnityBurstRuntimePathOverwritten(out string path)
+        {
+            path = Environment.GetEnvironmentVariable("UNITY_BURST_RUNTIME_PATH");
+            return Directory.Exists(path);
+        }
+
+        private const string msbuildReadySessionKey = "BURST_MSBUILD_READY";
+        private const string packagesChangedSessionKey = "BURST_PACKAGES_CHANGED";
+        private const string assembliesDroppedSessionKey = "BURST_ASSEMBLIES_DROPPED";
+
+        [AutoStaticsCleanupOnCodeReload]
+        private static CompilationTaskReason _currentBuildKind;
+
+        // We need this to be queried each code reload in a static constructor so that it is called on the main thread only!
+        private static readonly bool IsScriptDebugInfoEnabled = UnityEditor.Compilation.CompilationPipeline.IsScriptDebugInfoEnabled();
+
+        [Unity.Scripting.LifecycleManagement.BurstInitialize]
+        static void InitBurstLoader()
+        {
+            BurstCompiler.AllocateDelegateHandles();
+
+            BurstCompiler.IsScriptDebugInfoEnabled = IsScriptDebugInfoEnabled;
+            if (UnityEditor.MPE.ProcessService.level == UnityEditor.MPE.ProcessLevel.Secondary
+                || UnityEditor.AssetDatabase.IsAssetImportWorkerProcess())
+            {
+                BurstCompilerOptions.IsSecondaryUnityProcess = true;
+            }
+
+            // This can be setup to get more diagnostics
+            var debuggingStr = Environment.GetEnvironmentVariable("UNITY_BURST_DEBUG");
+            IsDebugging = debuggingStr != null && int.TryParse(debuggingStr, out var debugLevel) && debugLevel > 0;
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.LogWarning("[com.unity.burst] Extra debugging is turned on.");
+            }
+
+            if (BurstCompilerOptions.ForceDisableBurstCompilation)
+            {
+                if (IsDebugging && !BurstCompilerOptions.IsSecondaryUnityProcess)
+                {
+                    UnityEngine.Debug.LogWarning("[com.unity.burst] Burst is disabled entirely from the command line");
+                }
+                return;
+            }
+
+            // Try to load the runtime through an environment variable
+            var isRuntimePathOverwritten = UnityBurstRuntimePathOverwritten(out var path);
+            if (!isRuntimePathOverwritten)
+            {
+                // Otherwise try to load it from the package itself
+                // On macOS: Contents/Resources/Burst/Client
+                // On Windows/Linux: Data/Tools/Burst/Client
+                var toolsSubfolder = Application.platform == RuntimePlatform.OSXEditor ? "Resources" : "Tools";
+                path = Path.Combine(EditorApplication.applicationContentsPath, toolsSubfolder, "Burst", "Client");
+            }
+
+            RuntimePath = path;
+
+            BclConfiguration = GetBclConfiguration(path, isRuntimePathOverwritten);
+
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.LogWarning($"[com.unity.burst] Runtime directory set to {RuntimePath}");
+            }
+
+            BurstCompilerService.Initialize(RuntimePath, TryGetOptionsFromMemberDelegate);
+
+            var dotnetPath = Environment.GetEnvironmentVariable("UNITY_BURST_DOTNET_PATH")
+                             ?? NetCoreProgram.GetDotNetMuxerPath();
+
+            BurstCompiler.Initialize(
+                dotnetPath,
+                RuntimePath,
+                EditorApplication.applicationToolsPath,
+                GetAssemblyFolders(),
+                BurstAssemblyDisable.GetDisabledAssemblies(BurstAssemblyDisable.DisableType.Editor, ""));
+
+            // It's important that this call comes *after* BurstCompilerService.Initialize,
+            // otherwise any calls from within EnsureSynchronized to BurstCompilerService,
+            // such as BurstCompiler.Disable(), will silently fail.
+            BurstEditorOptions.EnsureSynchronized();
+
+            EditorApplication.quitting += OnEditorApplicationQuitting;
+
+            UnityEditor.Compilation.CompilationPipeline.compilationStarted += OnCompilationStarted;
+            UnityEditor.Compilation.CompilationPipeline.compilationFinished += OnCompilationFinished;
+
+            // We use this internal event because it's the only way to get access to the ScriptAssembly.HasCompileErrors,
+            // which tells us whether C# compilation succeeded or failed for this assembly.
+            // MSBU synthesizes these events (batched at end-of-build) via FirePerAssemblyCompilationEvents.
+            EditorCompilationInterface.Instance.assemblyCompilationFinished += OnAssemblyCompilationFinished;
+
+            UnityEditor.Compilation.CompilationPipeline.assemblyCompilationNotRequired += OnAssemblyCompilationNotRequired;
+
+            EditorApplication.playModeStateChanged += EditorApplicationOnPlayModeStateChanged;
+
+            Events.registeringPackages += PackageRegistrationEvent;
+
+            // Notify the compiler about a code reload
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.Log("Burst - Code Reload");
+            }
+
+            BurstCompiler.OnProgress += OnProgress;
+
+            BurstCompiler.EagerCompilationLoggingEnabled = true;
+
+            // Make sure BurstRuntime is initialized. This needs to happen before BurstCompiler.DomainReload,
+            // because that can cause calls to BurstRuntime.Log.
+            BurstRuntime.Initialize();
+
+            // Apply FloatMode from BurstAotSettings to JIT compilation
+            var aotSettings = BurstPlatformAotSettings.GetOrCreateSettings(EditorUserBuildSettings.activeBuildTarget, false);
+            BurstCompiler.Options.JitFloatMode = aotSettings.FloatMode;
+
+            // Notify the JitCompilerService about a code reload
+            BurstCompiler.SetDefaultOptions();
+
+            var packagesChanged = SessionState.GetBool(packagesChangedSessionKey, false);
+            BurstCompiler.DomainReload(Array.Empty<(string, string[])>(), packagesChanged);
+            SessionState.SetBool(packagesChangedSessionKey, false);
+
+            // OnAssemblyCompilationFinished ignores every assembly of a build that had a C# compile error, because
+            // ScriptAssembly.HasCompileErrors is set for the whole build. The assemblies that did get built are still
+            // loaded by this domain, so report them now or all of their entry points are rejected. Under MSBU
+            // NotifyBurstAboutAllEditorAssemblies already does this after every domain reload.
+            if (SessionState.GetBool(assembliesDroppedSessionKey, false))
+            {
+                SessionState.SetBool(assembliesDroppedSessionKey, false);
+
+                if (!UnityEditor.Compilation.CompilationPipeline.IsUsingMSBuild())
+                {
+                    NotifyBurstAboutBuiltEditorAssemblies();
+                }
+            }
+
+            // Under MSBU, per-assembly compilation events (assemblyCompilationFinished /
+            // assemblyCompilationNotRequired) do not fire on code reloads, and buildFinished
+            // only fires when MSBuild's incremental engine actually rebuilds a DLL. Without an
+            // equivalent signal, Burst's assembly cache stays behind reality across
+            // RequestScriptReload() cycles and Burst-option toggles that don't touch source.
+            // Defer to afterAssemblyReload — CompilationPipeline.GetAssemblies returns nothing
+            // this early in InitBurstLoader; it's only populated once assemblies are loaded.
+            if (UnityEditor.Compilation.CompilationPipeline.IsUsingMSBuild())
+            {
+                UnityEditor.AssemblyReloadEvents.afterAssemblyReload += NotifyBurstAboutAllEditorAssemblies;
+            }
+
+            BurstCompiler.OnBeginProgressBar += (msg) => EditorUtility.DisplayProgressBar("Burst", msg, -1);
+            BurstCompiler.OnEndProgressBar += EditorUtility.ClearProgressBar;
+
+            BurstCompiler.OnProfileBegin += OnProfileBegin;
+            BurstCompiler.OnProfileEnd += OnProfileEnd;
+            BurstCompiler.SetProfilerCallbacks();
+
+            BurstCompiler.OnBurstAbort += BurstCompiler.ManagedBurstAbort;
+            BurstCompiler.SetBurstAbortCallback();
+        }
+
+        private static void PackageRegistrationEvent(PackageRegistrationEventArgs obj)
+        {
+            SessionState.SetBool(packagesChangedSessionKey, true);
+        }
+
+        [NoAutoStaticsCleanup] // only ever set true, during editor quit; the process is exiting either way
+        private static bool _isQuitting;
+        private static void OnEditorApplicationQuitting()
+        {
+            _isQuitting = true;
+        }
+
+        [AutoStaticsCleanupOnCodeReload]
+        public static Action OnBurstShutdown;
+
+        private static BclConfiguration GetBclConfiguration(string runtimePath, bool isRuntimePathOverwritten)
+        {
+            if (isRuntimePathOverwritten)
+            {
+                var bclDllFilePath = Path.Combine(runtimePath, "bcl.dll");
+                if (!File.Exists(bclDllFilePath))
+                {
+                    bclDllFilePath = Path.Combine(runtimePath, "bcl", "bcl.dll");
+                }
+
+                var isDotNet = File.Exists(bclDllFilePath);
+                if (!isDotNet)
+                {
+                    bclDllFilePath = Path.Combine(runtimePath, "bcl", "bcl.dll");
+                    isDotNet = File.Exists(bclDllFilePath);
+                }
+                var executablePath = isDotNet
+                    ? bclDllFilePath
+                    : Path.Combine(runtimePath, "bcl.exe");
+                return new BclConfiguration
+                {
+                    FolderPath = runtimePath,
+                    ExecutablePath = executablePath,
+                    IsDotNet = isDotNet,
+                };
+            }
+            else
+            {
+                var bclFolderPath = Path.Combine(runtimePath, "bcl");
+                if (Directory.Exists(bclFolderPath))
+                {
+                    return new BclConfiguration
+                    {
+                        FolderPath = bclFolderPath,
+                        ExecutablePath = Path.Combine(bclFolderPath, "bcl.dll"),
+                        IsDotNet = true,
+                    };
+                }
+
+                return new BclConfiguration
+                {
+                    FolderPath = runtimePath,
+                    ExecutablePath = Path.Combine(runtimePath, "bcl.exe"),
+                    IsDotNet = false,
+                };
+            }
+        }
+
+        // Don't initialize to 0 because that could be a valid progress ID.
+        [NoAutoStaticsCleanup] // -1 sentinel is checked via Progress.Exists before use; recreated on demand
+        private static int BurstProgressId = -1;
+
+        // If this enum changes, update the benchmarks tool accordingly as we rely on integer value related to this enum
+        internal enum BurstEagerCompilationStatus
+        {
+            NotScheduled,
+            Scheduled,
+            Completed
+        }
+
+        // For the time being, this field is only read through reflection
+        [AutoStaticsCleanupOnCodeReload]
+        internal static BurstEagerCompilationStatus EagerCompilationStatus;
+
+        private static void OnProgress(int current, int total)
+        {
+            if (current == total)
+            {
+                EagerCompilationStatus = BurstEagerCompilationStatus.Completed;
+            }
+
+            // OnProgress is called from a background thread,
+            // but we need to update the progress UI on the main thread.
+            EditorApplication.CallDelayed(() =>
+            {
+                if (current == total)
+                {
+                    // We've finished - remove progress bar.
+                    if (Progress.Exists(BurstProgressId))
+                    {
+                        Progress.Remove(BurstProgressId);
+                        BurstProgressId = -1;
+                    }
+                }
+                else
+                {
+                    // Do we need to create the progress bar?
+                    if (!Progress.Exists(BurstProgressId))
+                    {
+                        BurstProgressId = Progress.Start(
+                            "Burst",
+                            "Compiling...",
+                            Progress.Options.Unmanaged);
+                    }
+
+                    Progress.Report(
+                        BurstProgressId,
+                        current / (float)total,
+                        $"Compiled {current} / {total} libraries");
+                }
+            });
+        }
+
+        [ThreadStatic]
+        [NoAutoStaticsCleanup] // self-healing: lazily recreated when null, OnProfileEnd bails out if not yet populated
+        private static Dictionary<string, IntPtr> ProfilerMarkers;
+
+        private static unsafe void OnProfileBegin(string markerName, string metadataName, string metadataValue)
+        {
+            if (ProfilerMarkers == null)
+            {
+                // Initialize thread-static dictionary.
+                ProfilerMarkers = new Dictionary<string, IntPtr>();
+            }
+
+            if (!ProfilerMarkers.TryGetValue(markerName, out var markerPtr))
+            {
+                ProfilerMarkers.Add(markerName, markerPtr = ProfilerUnsafeUtility.CreateMarker(
+                    markerName,
+                    ProfilerUnsafeUtility.CategoryScripts,
+                    MarkerFlags.Script,
+                    metadataName != null ? 1 : 0));
+
+                // metadataName is assumed to be consistent for a given markerName.
+                if (metadataName != null)
+                {
+                    ProfilerUnsafeUtility.SetMarkerMetadata(
+                        markerPtr,
+                        0,
+                        metadataName,
+                        (byte)ProfilerMarkerDataType.String16,
+                        (byte)ProfilerMarkerDataUnit.Undefined);
+                }
+            }
+
+            if (metadataName != null && metadataValue != null)
+            {
+                fixed (char* methodNamePtr = metadataValue)
+                {
+                    var metadata = new ProfilerMarkerData
+                    {
+                        Type = (byte)ProfilerMarkerDataType.String16,
+                        Size = ((uint)metadataValue.Length + 1) * 2,
+                        Ptr = methodNamePtr
+                    };
+                    ProfilerUnsafeUtility.BeginSampleWithMetadata(markerPtr, 1, &metadata);
+                }
+            }
+            else
+            {
+                ProfilerUnsafeUtility.BeginSample(markerPtr);
+            }
+        }
+
+        private static void OnProfileEnd(string markerName)
+        {
+            if (ProfilerMarkers == null)
+            {
+                // If we got here it means we had a code reload between when we called profile begin and
+                // now profile end, and so we need to bail out.
+                return;
+            }
+
+            if (!ProfilerMarkers.TryGetValue(markerName, out var markerPtr))
+            {
+                return;
+            }
+
+            ProfilerUnsafeUtility.EndSample(markerPtr);
+        }
+
+        private static void EditorApplicationOnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.Log($"Burst - Change of Editor State: {state}");
+            }
+
+            switch (state)
+            {
+                case PlayModeStateChange.ExitingPlayMode:
+                    // Cleanup any loaded burst natives so users have a clean point to update the libraries.
+                    BurstCompiler.UnloadAdditionalLibraries();
+                    break;
+            }
+        }
+
+        enum CompilationTaskReason
+        {
+            IsForEditor,                // Compilation should proceed as its for an editor build
+            IsForPlayer,                // Skip this compilation
+            IsForAssemblyBuilder,       // Request is coming from an 'AssemblyBuilder' and should be skipped as not supported
+        }
+
+        static CompilationTaskReason CurrentCompilationTaskShouldStart()
+        {
+            try
+            {
+                var inst = EditorCompilationInterface.Instance;
+
+                var editorCompilationType = inst.GetType();
+                var activeBeeBuildField = editorCompilationType.GetField("_currentBeeScriptCompilationState", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (activeBeeBuildField == null)
+                {
+                    activeBeeBuildField = editorCompilationType.GetField("activeBeeBuild", BindingFlags.Instance | BindingFlags.NonPublic);
+                }
+                var activeBeeBuild = activeBeeBuildField.GetValue(inst);
+
+                // If a user is doing an `AssemblyBuilder` compilation, we do not support that in Burst.
+                // This seems to manifest as a null `activeBeeBuild`, so we bail here if that happens.
+                if (activeBeeBuild == null)
+                {
+                    return CompilationTaskReason.IsForAssemblyBuilder;
+                }
+
+                var settings = activeBeeBuild.GetType().GetProperty("settings", BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance).GetValue(activeBeeBuild);
+                var opt = (EditorScriptCompilationOptions)settings.GetType().GetProperty("CompilationOptions").GetValue(settings);
+
+                if ((opt & EditorScriptCompilationOptions.BuildingSkipCompile) != 0)
+                {
+                    return CompilationTaskReason.IsForPlayer;
+                }
+
+                if ((opt & EditorScriptCompilationOptions.BuildingForEditor) != 0)
+                {
+                    return CompilationTaskReason.IsForEditor;
+                }
+
+                return CompilationTaskReason.IsForPlayer;
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("Burst - Unknown private compilation pipeline API\nAssuming editor build\n" + ex.ToString());
+
+                return CompilationTaskReason.IsForEditor;
+            }
+        }
+
+        private static void OnCompilationStarted(object value)
+        {
+            // MSBU does not populate the private Bee state CurrentCompilationTaskShouldStart() reflects
+            // into, so it reports IsForAssemblyBuilder on an MSBU editor compile. Ask MsBuildCompilation instead.
+            if (UnityEditor.Compilation.CompilationPipeline.IsUsingMSBuild())
+                _currentBuildKind = EditorCompilationInterface.IsMsBuildCompilingForEditor() ? CompilationTaskReason.IsForEditor : CompilationTaskReason.IsForPlayer;
+            else
+                _currentBuildKind = CurrentCompilationTaskShouldStart();
+            if (_currentBuildKind != CompilationTaskReason.IsForEditor)
+            {
+                if (IsDebugging)
+                {
+                    UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - not handling '{value}' because '{_currentBuildKind}'");
+                }
+                return;
+            }
+
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - compilation started for '{value}'");
+            }
+
+            BurstCompiler.NotifyCompilationStarted(GetAssemblyFolders(),
+                BurstAssemblyDisable.GetDisabledAssemblies(BurstAssemblyDisable.DisableType.Editor,"") );
+        }
+
+        private static string[] GetAssemblyFolders()
+        {
+            var assemblyFolders = new HashSet<string>();
+
+            // MonoLibraryHelpers.GetSystemReferenceDirectories returns the _reference assembly_
+            // directories, not the actual implementation assembly directory, so it can't be used here.
+            var systemLibraryDirectory = Path.GetDirectoryName(typeof(object).Assembly.GetLoadedAssemblyPath());
+            // Unfortunately there's no API that both:
+            // 1. gives us the path to the CoreCLR folder, and
+            // 2. works cross-platform.
+            // EditorApplication.applicationContentsPath is close, but on Windows that returns the path
+            // to the Data folder (which we don't want), while on macOS it returns the path to the root
+            // folder (which we want).
+            // So instead we derive it from the system library directory.
+            assemblyFolders.Add(Path.Combine(systemLibraryDirectory, "../lib/net10.0"));
+            assemblyFolders.Add(systemLibraryDirectory);
+
+            // Now add the default assembly search paths.
+            // This will include
+            // - Unity dlls in <EditorPath>/Data/Managed and <EditorPath>/Data/Managed/UnityEngine
+            // - Platform support dlls e.g. <EditorPath>/Data/PlaybackEngines/WindowsStandaloneSupport
+            // - Package paths. These are interesting because they are "virtual" paths, of the form
+            //   Packages/<MyPackageName>. They need to be resolved to physical paths.
+            // - Library/ScriptAssemblies. This needs to be resolved to the full path.
+            var defaultAssemblySearchPaths = AssemblyHelper.GetDefaultAssemblySearchPaths();
+            // In CoreCLR editor we don't actually get the Managed dlls from defaultAssemblySearchPaths!
+            assemblyFolders.Add(Path.Combine(EditorApplication.applicationContentsPath, "Managed"));
+            foreach (var searchPath in defaultAssemblySearchPaths)
+            {
+                var resolvedPath = FileUtil.PathToAbsolutePath(searchPath);
+                if (!string.IsNullOrEmpty(resolvedPath))
+                {
+                    assemblyFolders.Add(resolvedPath);
+                }
+            }
+
+            // MSBU only reports assembly names to Burst, so references to plugin DLLs must be found by folder.
+            if (UnityEditor.Compilation.CompilationPipeline.IsUsingMSBuild())
+            {
+                foreach (var pluginPath in UnityEditor.Compilation.CompilationPipeline.GetPrecompiledAssemblyPaths(UnityEditor.Compilation.CompilationPipeline.PrecompiledAssemblySources.UserAssembly))
+                {
+                    var pluginFolder = Path.GetDirectoryName(pluginPath);
+                    if (!string.IsNullOrEmpty(pluginFolder))
+                    {
+                        // Plugin paths are project relative, and Burst only accepts absolute folders.
+                        assemblyFolders.Add(FileUtil.PathToAbsolutePath(pluginFolder));
+                    }
+                }
+            }
+
+            if (IsDebugging)
+            {
+#pragma warning disable UAC2001 // The Banned API Analyzer produces compile errors for any new Linq code.
+                UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - AssemblyFolders : \n{string.Join("\n", assemblyFolders)}");
+#pragma warning restore UAC2001
+            }
+
+#pragma warning disable UAC2001 // The Banned API Analyzer produces compile errors for any new Linq code.
+            return assemblyFolders.ToArray();
+#pragma warning restore UAC2001
+        }
+
+        private static void OnCompilationFinished(object value)
+        {
+            if (_currentBuildKind!=CompilationTaskReason.IsForEditor)
+            {
+                if (IsDebugging)
+                {
+                    UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - ignoring finished compilation '{value}' because it's '{_currentBuildKind}'");
+                }
+
+                _currentBuildKind = CompilationTaskReason.IsForEditor;
+                return;
+            }
+
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - compilation finished for '{value}'");
+            }
+
+            BurstCompiler.NotifyCompilationFinished();
+        }
+
+        private static void OnAssemblyCompilationFinished(ScriptAssembly assembly, CompilerMessage[] messages)
+        {
+            if (_currentBuildKind!=CompilationTaskReason.IsForEditor)
+            {
+                if (IsDebugging)
+                {
+                    UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - ignoring '{assembly.Filename}' because it's '{_currentBuildKind}'");
+                }
+
+                return;
+            }
+
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - Assembly compilation finished for '{assembly.Filename}'");
+            }
+
+            if (assembly.HasCompileErrors)
+            {
+                if (IsDebugging)
+                {
+                    UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - ignoring '{assembly.Filename}' because it failed C# compilation");
+                }
+
+                SessionState.SetBool(assembliesDroppedSessionKey, true);
+                return;
+            }
+
+            BurstCompiler.NotifyAssemblyCompilationFinished(Path.GetFileNameWithoutExtension(assembly.Filename), assembly.Defines);
+        }
+
+        private static void NotifyBurstAboutBuiltEditorAssemblies()
+        {
+            BurstCompiler.NotifyCompilationStarted(
+                GetAssemblyFolders(),
+                BurstAssemblyDisable.GetDisabledAssemblies(BurstAssemblyDisable.DisableType.Editor, ""));
+
+#pragma warning disable CS0618 // GetAssemblies is obsolete; moving to CompilationPipeline.GetProjects is a follow-up
+            foreach (var assembly in UnityEditor.Compilation.CompilationPipeline
+                .GetAssemblies(UnityEditor.Compilation.AssembliesType.Editor))
+#pragma warning restore CS0618
+            {
+                // If C# compilation fails, the output won't exist on disk
+                if (File.Exists(assembly.outputPath))
+                {
+                    BurstCompiler.NotifyAssemblyCompilationFinished(assembly.name, assembly.defines);
+                }
+            }
+
+            BurstCompiler.NotifyCompilationFinished();
+        }
+
+        private static void OnAssemblyCompilationNotRequired(string arg1)
+        {
+            if (_currentBuildKind!=CompilationTaskReason.IsForEditor)
+            {
+                if (IsDebugging)
+                {
+                    UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - ignoring '{arg1}' because it's '{_currentBuildKind}'");
+                }
+
+                return;
+            }
+
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.Log($"{DateTime.UtcNow} Burst - Assembly compilation not required for '{arg1}'");
+            }
+
+            BurstCompiler.NotifyAssemblyCompilationNotRequired(Path.GetFileNameWithoutExtension(arg1));
+        }
+
+        // MSBU counterpart to Bee's per-assembly assemblyCompilationNotRequired event, which
+        // fires for every editor assembly on every code reload. Under MSBU no equivalent
+        // event fires, so InitBurstLoader calls this at every code reload to keep Burst's
+        // known-assemblies set in sync with reality. Burst's own cache dedupes when nothing
+        // actually changed, so the extra notifications are cheap.
+        private static void NotifyBurstAboutAllEditorAssemblies()
+        {
+            // The bootstrap domain loads no script assemblies, and the plugin folders they reference are not known yet.
+            var scriptAssembliesDir = Path.GetFullPath("Library/ScriptAssemblies");
+            if (!IsAnyAssemblyLoadedFrom(scriptAssembliesDir))
+                return;
+
+            var assemblyFolders = GetAssemblyFolders();
+
+            BurstCompiler.NotifyCompilationStarted(
+                assemblyFolders,
+                BurstAssemblyDisable.GetDisabledAssemblies(BurstAssemblyDisable.DisableType.Editor, ""));
+
+            // Enumerate the compiled script assemblies from disk. Can't use
+            // CompilationPipeline.GetAssemblies(Editor) — under MSBU it is empty until a build has reported
+            // project data, which can be the case at BurstLoader.Initialize time and afterAssemblyReload. Use NotifyAssemblyCompilationNotRequired
+            // (not …Finished) — it registers the assembly with Burst without overwriting the
+            // defines the Burst server already learned from the last compile.
+            if (Directory.Exists(scriptAssembliesDir))
+            {
+                foreach (var dllPath in Directory.EnumerateFiles(scriptAssembliesDir, "*.dll"))
+                {
+                    BurstCompiler.NotifyAssemblyCompilationNotRequired(Path.GetFileNameWithoutExtension(dllPath));
+                }
+            }
+
+            BurstCompiler.NotifyCompilationFinished();
+        }
+
+        private static bool IsAnyAssemblyLoadedFrom(string directory)
+        {
+            foreach (var assembly in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies())
+            {
+                if (assembly.IsDynamic)
+                    continue;
+
+                var assemblyPath = assembly.GetLoadedAssemblyPath();
+                if (!string.IsNullOrEmpty(assemblyPath) &&
+                    string.Equals(Path.GetDirectoryName(Path.GetFullPath(assemblyPath)), directory, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryGetOptionsFromMember(MemberInfo member, out string flagsOut)
+        {
+            return BurstCompiler.Options.TryGetOptions(member, out flagsOut);
+        }
+
+        [OnCodeUnloading]
+        private static void BeforeCodeUnload()
+        {
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.Log($"Burst - BeforeCodeUnload");
+            }
+
+            BurstCompiler.FreeGCHandles();
+        }
+
+        [Unity.Scripting.LifecycleManagement.BurstCleanup]
+        private static void BeforeAssembliesUnload()
+        {
+            if (IsDebugging)
+            {
+                UnityEngine.Debug.Log($"Burst - OnDomainUnload");
+            }
+
+            BurstCompiler.Cancel();
+
+            // This check here is to execute shutdown after all OnDisable's. EditorApplication.quitting event is called before OnDisable's, so we need to shutdown in here.
+            if (_isQuitting)
+            {
+                BurstCompiler.Shutdown();
+            }
+
+            // Because of a check in Unity (specifically SCRIPTINGAPI_THREAD_AND_SERIALIZATION_CHECK),
+            // we are not allowed to call thread-unsafe methods (like Progress.Exists) after the
+            // kApplicationTerminating bit has been set. And because the domain is unloaded
+            // (thus triggering AppDomain.DomainUnload) *after* that bit is set, we can't call Progress.Exists
+            // during shutdown. So we check _isQuitting here. When quitting, it's fine for the progress item
+            // not to be removed since it's all being torn down anyway.
+            if (!_isQuitting && Progress.Exists(BurstProgressId))
+            {
+                Progress.Remove(BurstProgressId);
+                BurstProgressId = -1;
+            }
+        }
+    }
+
+    internal class BclConfiguration
+    {
+        public string FolderPath { get; set; }
+        public string ExecutablePath { get; set; }
+        public bool IsDotNet { get; set; }
+    }
+}

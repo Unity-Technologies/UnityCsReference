@@ -87,7 +87,7 @@ namespace UnityEditor.UIElements
             m_Count.AddToClassList(countUssClassName);
             m_Count.style.width = 44;
             m_Count.style.flexShrink = 0;
-            m_Count.tooltip = "Number of tracks. 0 clears the property (one row stays for editing).";
+            m_Count.tooltip = "Number of tracks. 0 clears the property (one empty row stays for editing).";
             m_Count.RegisterValueChangedCallback(evt => SetCount(evt.newValue));
             header.Add(m_Count);
 
@@ -435,6 +435,7 @@ namespace UnityEditor.UIElements
                         var entry = m_Owner.m_Entries[m_Index];
                         entry.mode = m_Repeat.mode;
                         entry.count = m_Repeat.count;
+                        m_Size.isUnset = false;
                         m_Owner.PromotePlaceholder();
                         m_Owner.Notify();
                     };
@@ -448,6 +449,7 @@ namespace UnityEditor.UIElements
                 try
                 {
                     m_Index = index;
+                    m_Size.isUnset = m_Owner.m_Placeholder;
                     m_Size.SetValueWithoutNotify(e.track);
                     m_Repeat?.SetValueWithoutNotify(e.mode, e.count);
                 }

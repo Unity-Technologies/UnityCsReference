@@ -33,6 +33,15 @@ namespace UnityEngine.UIElements
             {"uv", "UV"},
         };
 
+        [NoAutoStaticsCleanup]
+        private static StyleValidator s_Validator;
+
+        public static StyleValidationResult ValidateProperty(string name, string value)
+        {
+            s_Validator ??= new StyleValidator();
+            return s_Validator.ValidateProperty(name, value);
+        }
+
         public static StyleSheet CreateInstanceWithHideFlags()
         {
             var newStyleSheet = ScriptableObject.CreateInstance<StyleSheet>();
@@ -108,6 +117,22 @@ namespace UnityEngine.UIElements
                 _ => throw new InvalidCastException(
                     $"Can't convert a StyleKeyword to a StyleValueKeyword because it does not contain a valid keyword. Expected 'auto', 'none' or 'initial', but was {keyword}.")
             };
+        }
+
+        public static StyleComplexSelector CreateCopy(StyleComplexSelector source)
+        {
+            var selectors = new StyleSelector[source.selectors.Length];
+            for (var i = 0; i < selectors.Length; ++i)
+            {
+                var sourceSelector = source.selectors[i];
+                selectors[i] = new StyleSelector
+                {
+                    parts = (StyleSelectorPart[])sourceSelector.parts.Clone(),
+                    previousRelationship = sourceSelector.previousRelationship
+                };
+            }
+
+            return new StyleComplexSelector { selectors = selectors, specificity = source.specificity };
         }
 
         public static void TransferStylePropertyHandles(

@@ -6,7 +6,7 @@ using UnityEngine.Bindings;
 
 namespace Unity.Entities
 {
-    [NativeHeader("Modules/AssetDatabase/Editor/Public/AssetDatabase.h")]
+    [NativeHeader("Editor/Modules/AssetDatabase/Editor/Public/AssetDatabase.h")]
     public static partial class DefaultWorldInitialization
     {
         [FreeFunction("AssetDatabase::IsAssetImportWorkerProcess")]

@@ -289,14 +289,14 @@ namespace Unity.Entities
             set => Entities.EntityComponentStore.TotalChunkAddressSpaceInBytes = value;
         }
 
-        [ExcludeFromBurstCompatTesting("Takes managed World")]
-        internal void Initialize(World world)
+        [ExcludeFromBurstCompatTesting("Initializes the managed TypeManager")]
+        internal void Initialize(WorldUnmanaged world)
         {
             TypeManager.Initialize();
             EntityQueryImpl.Initialize();
             ComponentSafetyHandles.Initialize();
 
-            // Pick any recorded types that have come in after a domain reload.
+            // Pick any recorded types that have come in after a code reload.
             EarlyInitHelpers.FlushEarlyInits();
 
             TypeManager.InitializePendingLifecycleCallbacks();
@@ -329,6 +329,10 @@ namespace Unity.Entities
             UnsafeUtility.MemClear(m_EntityDataAccess, sizeof(EntityDataAccess));
             EntityDataAccess.Initialize(m_EntityDataAccess, world);
         }
+
+        [ExcludeFromBurstCompatTesting("Takes managed World")]
+        internal void AttachManagedWorld(World world) =>
+            GetCheckedEntityDataAccess()->ManagedEntityDataAccess.World = world;
 
         internal void PreDisposeCheck()
         {
@@ -2234,7 +2238,7 @@ namespace Unity.Entities
         /// <param name="localScale">The scale relative to the parent, or to the world if the entity has no parent.</param>
         /// <returns>A reference to the new transform.</returns>
         [StructuralChangeMethod]
-        public TransformRef AddTransform(Entity entity, float3 localPosition, quaternion localRotation,
+        internal TransformRef AddTransform(Entity entity, float3 localPosition, quaternion localRotation,
             float3 localScale)
         {
             AddComponent<TransformRef>(entity);
@@ -2251,7 +2255,7 @@ namespace Unity.Entities
         /// <param name="localRotation">The rotation relative to the parent, or to the world if the entity has no parent.</param>
         /// <returns>A reference to the new transform.</returns>
         [StructuralChangeMethod]
-        public TransformRef AddTransform(Entity entity, float3 localPosition, quaternion localRotation)
+        internal TransformRef AddTransform(Entity entity, float3 localPosition, quaternion localRotation)
         {
             return AddTransform(entity, localPosition, localRotation, new float3(1f, 1f, 1f));
         }
@@ -2263,13 +2267,13 @@ namespace Unity.Entities
         /// <param name="localPosition">The position relative to the parent, or to the world if the entity has no parent.</param>
         /// <returns>A reference to the new transform.</returns>
         [StructuralChangeMethod]
-        public TransformRef AddTransform(Entity entity, float3 localPosition)
+        internal TransformRef AddTransform(Entity entity, float3 localPosition)
         {
             return AddTransform(entity, localPosition, quaternion.identity, new float3(1f, 1f, 1f));
         }
 
         [StructuralChangeMethod]
-        public TransformRef AddTransform(Entity entity)
+        internal TransformRef AddTransform(Entity entity)
         {
             return AddTransform(entity, float3.zero, quaternion.identity, new float3(1f, 1f, 1f));
         }

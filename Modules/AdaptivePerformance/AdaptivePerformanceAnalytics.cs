@@ -238,7 +238,7 @@ namespace UnityEngine.AdaptivePerformance
                             AnalyticsLog.Debug("Registered event: {0}", eventName);
                             return true;
                         case Analytics.AnalyticsResult.TooManyRequests:
-                            // this is fine - event registration survives domain reload (native)
+                            // this is fine - event registration survives code reload (native)
                             return true;
                         default:
                             AnalyticsLog.Debug("Failed to register event {0}. Result: {1}", eventName, result);

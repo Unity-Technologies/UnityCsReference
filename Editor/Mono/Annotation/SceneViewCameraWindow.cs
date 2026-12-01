@@ -166,6 +166,8 @@ namespace UnityEditor
             m_WholeClippingPlanes = m_Root.MandatoryQ("ClippingPlanes");
             m_NearClip = m_Root.MandatoryQ<FloatField>("ClippingNear");
             m_FarClip = m_Root.MandatoryQ<FloatField>("ClippingFar");
+            m_NearClip.isDelayed = true;
+            m_FarClip.isDelayed = true;
             m_ExtremeClipping = m_Root.MandatoryQ<HelpBox>("ExtremeClippingHelpBox");
 
             m_DynamicClipping.RegisterValueChangedCallback(evt =>
@@ -241,6 +243,8 @@ namespace UnityEditor
             m_SpeedModifier = m_Root.MandatoryQ<Slider>("SpeedModifier");
             m_MinSpeed = m_Root.MandatoryQ<FloatField>("SpeedMin");
             m_MaxSpeed = m_Root.MandatoryQ<FloatField>("SpeedMax");
+            m_MinSpeed.isDelayed = true;
+            m_MaxSpeed.isDelayed = true;
 
             m_Speed.RegisterValueChangedCallback(evt => settings.speed = settings.RoundSpeedToNearestSignificantDecimal(evt.newValue));
             

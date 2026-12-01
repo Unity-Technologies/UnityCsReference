@@ -5,9 +5,11 @@
 using Unity.Scripting.LifecycleManagement;
 using System;
 using System.Collections.Generic;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static partial class VisualElementUtils
     {
         [NoAutoStaticsCleanup]
@@ -41,6 +43,7 @@ namespace UnityEngine.UIElements
         /// </summary>
         /// <param name="element">The visual element to check.</param>
         /// <returns>The foldout depth.</returns>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static int GetFoldoutDepth(this VisualElement element)
         {
             var depth = 0;
@@ -60,6 +63,7 @@ namespace UnityEngine.UIElements
             return depth;
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static void AssignInspectorStyleIfNecessary(this VisualElement element, UniqueStyleString classNameToEnable)
         {
             var inspector = element.GetFirstAncestorWhere((i) => i.ClassListContains(s_InspectorElementUssClassName));

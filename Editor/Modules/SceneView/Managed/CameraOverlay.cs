@@ -172,8 +172,7 @@ namespace UnityEditor
     sealed class CameraViewToggle : EditorToolbarDropdownToggle
     {
         const string k_ShortcutIdPrefx = "Scene View/Camera View/";
-        const string k_IconPathNormal = "Overlays/Fullscreen";
-        const string k_IconPathActive = "Overlays/FullscreenOn";
+        const string k_IconPath = "Overlays/Fullscreen";
         readonly string k_TooltipNormal = L10n.Tr("Control the selected camera in first person.", null);
         readonly string k_TooltipActive = L10n.Tr("Return to Scene Camera.", null);
 
@@ -205,6 +204,7 @@ namespace UnityEditor
             m_Overlay = overlay;
             m_Overlay.onWillBeDestroyed += OnWillBeDestroyed;
             m_Overlay.displayedChanged += OnDisplayChanged;
+            icon = EditorGUIUtility.FindTexture(k_IconPath);
 
             RegisterCallback<AttachToPanelEvent>(OnAttachedToPanel);
             RegisterCallback<DetachFromPanelEvent>(OnDetachFromPanel);
@@ -304,7 +304,6 @@ namespace UnityEditor
 
         void UpdateStyling()
         {
-            icon = EditorGUIUtility.FindTexture(value? k_IconPathActive : k_IconPathNormal);
             tooltip = value? k_TooltipActive : k_TooltipNormal;
         }
 
@@ -323,7 +322,7 @@ namespace UnityEditor
 
         [NoAutoStaticsCleanup] // Registered via RegisterResourceForCleanupOnDomainReload and destroyed on reload; the lazy '== null' getter rebuilds it on next access (a destroyed UnityEngine.Object compares == null).
         static Material s_PreviewMaterial = null;
-        
+
         Material previewMaterial
         {
             get
@@ -338,7 +337,7 @@ namespace UnityEditor
                 return s_PreviewMaterial;
             }
         }
-        
+
         CamerasOverlay m_Overlay;
 
         public CameraPreview(CamerasOverlay overlay)

@@ -11,13 +11,17 @@ namespace Unity.Mathematics
     // Mirrors math::trsX in Modules/Mathematics/Include/Mathematics/Simd/vec-trs-type.h. The native float3 and
     // float4 are 16-byte SIMD vectors, so each member starts on a 16-byte boundary.
     [StructLayout(LayoutKind.Explicit)]
-    [VisibleToOtherModules("UnityEngine.EntitiesModule")]
+    [VisibleToOtherModules("UnityEngine.EntitiesModule", "UnityEngine.CoreModule")]
     internal struct trsX
     {
-        [FieldOffset(0)] [VisibleToOtherModules("UnityEngine.EntitiesModule")] internal float3 t;
-        [FieldOffset(16)] [VisibleToOtherModules("UnityEngine.EntitiesModule")] internal float4 q;
-        [FieldOffset(32)] [VisibleToOtherModules("UnityEngine.EntitiesModule")] internal float3 s;
+        [FieldOffset(0)] [VisibleToOtherModules("UnityEngine.EntitiesModule", "UnityEngine.CoreModule")] internal float3 t;
+        [FieldOffset(16)] [VisibleToOtherModules("UnityEngine.EntitiesModule", "UnityEngine.CoreModule")] internal float4 q;
+        [FieldOffset(32)] [VisibleToOtherModules("UnityEngine.EntitiesModule", "UnityEngine.CoreModule")] internal float3 s;
         [FieldOffset(44)] internal float padding;
+
+        // t and s as whole SIMD vectors, for one 16-byte load each. Their w lanes are undefined.
+        [FieldOffset(0)] internal float4 t4;
+        [FieldOffset(32)] internal float4 s4;
     }
 
     // Unity.Mathematics can express mul/invMul via AffineTransform (math.transform, math.inverse),

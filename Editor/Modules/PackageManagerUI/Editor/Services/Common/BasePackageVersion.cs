@@ -25,8 +25,8 @@ namespace UnityEditor.PackageManager.UI.Internal
         public virtual string description => m_Description ?? string.Empty;
 
         [SerializeField]
-        protected string m_MinimumUnityVersion;
-        public string minimumUnityVersion => m_MinimumUnityVersion ?? string.Empty;
+        protected EditorCompatibilityInfo m_EditorCompatibility = new EditorCompatibilityInfo();
+        public EditorCompatibilityInfo editorCompatibility => m_EditorCompatibility;
 
         [SerializeField]
         protected string m_VersionString;

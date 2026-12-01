@@ -267,6 +267,10 @@ namespace UnityEngine.Rendering
         [RequiredByNativeCode]
         internal static unsafe void IsBakedLightingOutputDividedByPI(IntPtr dividePtr)
         {
+            // active only reflects a render pipeline once it has been created; it holds the defaults between a teardown
+            // (quality level switch, domain reload) and the next render. Make sure the configured pipeline exists first.
+            RenderPipelineManager.TryPrepareRenderPipeline(GraphicsSettings.currentRenderPipeline);
+
             var divide = (bool*)dividePtr;
             *divide = active.divideBakedOutputByPI;
         }

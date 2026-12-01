@@ -132,8 +132,11 @@ namespace Unity.Burst.Intrinsics
                 throw new NotImplementedException();
             }
 
-            /// <summary>CRC32 checksum performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
-            /// <br/>Equivalent instruction: <c>CRC32B Wd,Wn,Wm</c></summary>
+            /// <summary>Performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register.</summary>
+            /// <remarks>CRC32 checksum. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
+            ///
+            /// Equivalent instruction: `CRC32B Wd,Wn,Wm`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <param name="a1">Byte a1</param>
             /// <returns>UInt32</returns>
@@ -143,8 +146,11 @@ namespace Unity.Burst.Intrinsics
                 throw new NotImplementedException();
             }
 
-            /// <summary>CRC32 checksum performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
-            /// <br/>Equivalent instruction: <c>CRC32H Wd,Wn,Wm</c></summary>
+            /// <summary>Performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register.</summary>
+            /// <remarks>CRC32 checksum. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
+            ///
+            /// Equivalent instruction: `CRC32H Wd,Wn,Wm`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <param name="a1">UInt16 a1</param>
             /// <returns>UInt32</returns>
@@ -154,8 +160,11 @@ namespace Unity.Burst.Intrinsics
                 throw new NotImplementedException();
             }
 
-            /// <summary>CRC32 checksum performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
-            /// <br/>Equivalent instruction: <c>CRC32W Wd,Wn,Wm</c></summary>
+            /// <summary>Performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register.</summary>
+            /// <remarks>CRC32 checksum. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
+            ///
+            /// Equivalent instruction: `CRC32W Wd,Wn,Wm`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <param name="a1">UInt32 a1</param>
             /// <returns>UInt32</returns>
@@ -165,8 +174,11 @@ namespace Unity.Burst.Intrinsics
                 throw new NotImplementedException();
             }
 
-            /// <summary>CRC32 checksum performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
-            /// <br/>Equivalent instruction: <c>CRC32X Wd,Wn,Xm</c></summary>
+            /// <summary>Performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register.</summary>
+            /// <remarks>CRC32 checksum. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
+            ///
+            /// Equivalent instruction: `CRC32X Wd,Wn,Xm`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <param name="a1">UInt64 a1</param>
             /// <returns>UInt32</returns>
@@ -176,8 +188,11 @@ namespace Unity.Burst.Intrinsics
                 throw new NotImplementedException();
             }
 
-            /// <summary>CRC32 checksum performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
-            /// <br/>Equivalent instruction: <c>CRC32CB Wd,Wn,Wm</c></summary>
+            /// <summary>Performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register.</summary>
+            /// <remarks>CRC32 checksum. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
+            ///
+            /// Equivalent instruction: `CRC32CB Wd,Wn,Wm`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <param name="a1">Byte a1</param>
             /// <returns>UInt32</returns>
@@ -187,8 +202,11 @@ namespace Unity.Burst.Intrinsics
                 throw new NotImplementedException();
             }
 
-            /// <summary>CRC32 checksum performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
-            /// <br/>Equivalent instruction: <c>CRC32CH Wd,Wn,Wm</c></summary>
+            /// <summary>Performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register.</summary>
+            /// <remarks>CRC32 checksum. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
+            ///
+            /// Equivalent instruction: `CRC32CH Wd,Wn,Wm`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <param name="a1">UInt16 a1</param>
             /// <returns>UInt32</returns>
@@ -198,8 +216,11 @@ namespace Unity.Burst.Intrinsics
                 throw new NotImplementedException();
             }
 
-            /// <summary>CRC32 checksum performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
-            /// <br/>Equivalent instruction: <c>CRC32CW Wd,Wn,Wm</c></summary>
+            /// <summary>Performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register.</summary>
+            /// <remarks>CRC32 checksum. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
+            ///
+            /// Equivalent instruction: `CRC32CW Wd,Wn,Wm`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <param name="a1">UInt32 a1</param>
             /// <returns>UInt32</returns>
@@ -209,8 +230,11 @@ namespace Unity.Burst.Intrinsics
                 throw new NotImplementedException();
             }
 
-            /// <summary>CRC32 checksum performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
-            /// <br/>Equivalent instruction: <c>CRC32CX Wd,Wn,Xm</c></summary>
+            /// <summary>Performs a cyclic redundancy check (CRC) calculation on a value held in a general-purpose register.</summary>
+            /// <remarks>CRC32 checksum. It takes an input CRC value in the first source operand, performs a CRC on the input value in the second source operand, and returns the output CRC value. The second source operand can be 8, 16, 32, or 64 bits. To align with common usage, the bit order of the values is reversed as part of the operation, and the polynomial 0x04C11DB7 is used for the CRC calculation.
+            ///
+            /// Equivalent instruction: `CRC32CX Wd,Wn,Xm`
+            /// </remarks>
             /// <param name="a0">UInt32 a0</param>
             /// <param name="a1">UInt64 a1</param>
             /// <returns>UInt32</returns>

@@ -86,8 +86,8 @@ namespace UnityEditorInternal
     [NativeHeader("Editor/Platform/Interface/ColorPicker.h")]
     [NativeHeader("Editor/Platform/Interface/EditorUtility.h")]
     [NativeHeader("Editor/Src/Application/Application.h")]
-    [NativeHeader("Modules/AssetDatabase/Editor/Public/AssetDatabase.h")]
-    [NativeHeader("Modules/AssetDatabase/Editor/Public/AssetDatabaseDeprecated.h")]
+    [NativeHeader("Editor/Modules/AssetDatabase/Editor/Public/AssetDatabase.h")]
+    [NativeHeader("Editor/Modules/AssetDatabase/Editor/Public/AssetDatabaseDeprecated.h")]
     [NativeHeader("Editor/Src/AssetPipeline/TextureImporting/BumpMapSettings.h")]
     [NativeHeader("Editor/Src/ScriptCompilation/PrecompiledAssemblies.h")]
     [NativeHeader("Editor/Src/AssetPipeline/ObjectHashGenerator.h")]
@@ -107,7 +107,7 @@ namespace UnityEditorInternal
     [NativeHeader("Editor/Src/RemoteInput/RemoteInput.h")]
     [NativeHeader("Editor/Src/ShaderMenu.h")]
     [NativeHeader("Editor/Src/Undo/ObjectUndo.h")]
-    [NativeHeader("Modules/AssetDatabase/Editor/Public/AssetDatabaseProperty.h")]
+    [NativeHeader("Editor/Modules/AssetDatabase/Editor/Public/AssetDatabaseProperty.h")]
     [NativeHeader("Editor/Src/Utility/CustomLighting.h")]
     [NativeHeader("Editor/Src/Utility/DiffTool.h")]
     [NativeHeader("Editor/Src/Utility/GameObjectHierarchyProperty.h")]
@@ -1249,7 +1249,7 @@ namespace UnityEditorInternal
         [FreeFunction("GetScriptCompilationDefines")]
         extern internal static string[] GetCompilationDefines(EditorScriptCompilationOptions options, BuildTarget target, int subtarget, ApiCompatibilityLevel apiCompatibilityLevel, string[] extraDefines = null);
 
-        //Launches an application that is kept alive, even during a domain reload
+        //Launches an application that is kept alive, even during a code reload
         [FreeFunction("LaunchApplication")]
         extern internal static bool LaunchApplication(string path, string[] arguments);
 

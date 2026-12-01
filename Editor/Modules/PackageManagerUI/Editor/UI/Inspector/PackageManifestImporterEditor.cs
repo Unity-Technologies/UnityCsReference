@@ -337,7 +337,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         {
             // Discard before base.OnDisable() so the base's unconditional SaveChanges()
             // call (when hasUnsavedChanges is true) never writes the file to disk or shows
-            // unexpected dialogs during domain reloads or tracker rebuilds.
+            // unexpected dialogs during code reloads or tracker rebuilds.
             if (hasUnsavedChanges)
                 DiscardChanges();
             base.OnDisable();
@@ -571,8 +571,8 @@ namespace UnityEditor.PackageManager.UI.Internal
                 if (packageState.hasTechnicalNameChanged && !ConfirmTechnicalNameChange(packageState.originalTechnicalName, packageState.info.technicalName?.Trim()))
                     return;
 
-                // Persist intent across domain reloads (handled by EnterPlayModeAfterApplyChanges).
-                // Some changes may require a domain reload to take effect, so we need to re-enter Play Mode after the reload.
+                // Persist intent across code reloads (handled by EnterPlayModeAfterApplyChanges).
+                // Some changes may require a code reload to take effect, so we need to re-enter Play Mode after the reload.
                 SessionState.SetBool(k_ReenterPlayModeSessionKey, true);
 
                 EditorApplication.delayCall += () => EnterPlayModeAfterApplyChanges();

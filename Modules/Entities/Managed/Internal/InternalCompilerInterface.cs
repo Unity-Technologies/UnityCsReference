@@ -43,6 +43,41 @@ namespace Unity.Entities.Internal
             entityTypeHandle.Update(ref state);
             return entityTypeHandle;
         }
+
+        // Transform
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static TransformLookup GetTransformLookup(
+            ref TransformLookup transformLookup, ref SystemState state)
+        {
+            transformLookup.Update(ref state);
+            return transformLookup;
+        }
+        // The lookup field only registers the system's access to transforms in OnCreate. Indexing it would complete no
+        // jobs, so this gets the TransformRef the way EntityManager does, which completes the jobs on TransformRef and,
+        // for a GameObject entity, the native jobs on its transform.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static unsafe TransformRef GetTransformRef(ref TransformLookup transformLookup, ref SystemState state, Entity entity)
+        {
+            return state.EntityManager.GetUncheckedEntityDataAccess()->GetTransformRef(entity, isReadOnly: false);
+        }
+
+        // Main-thread write access through a TransformTypeHandle that can reach GameObject transforms. Native jobs on
+        // those register only under NativeJobsOnGameObjectTransforms, so complete them as well as TransformRef.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static unsafe void CompleteTransformDependencyBeforeRW(ref SystemState state)
+        {
+            var dependencyManager = state.EntityManager.GetUncheckedEntityDataAccess()->DependencyManager;
+            dependencyManager->CompleteReadAndWriteDependency(TypeManager.GetTypeIndex<TransformRef>());
+            dependencyManager->CompleteReadAndWriteDependency(TypeManager.GetTypeIndex<EntityJobsOnGameObjectTransforms>());
+            dependencyManager->CompleteReadAndWriteDependency(TypeManager.GetTypeIndex<NativeJobsOnGameObjectTransforms>());
+        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static TransformTypeHandle GetTransformTypeHandle(ref TransformTypeHandle transformTypeHandle, ref SystemState state)
+        {
+            transformTypeHandle.Update(ref state);
+            return transformTypeHandle;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ComponentLookup<T> GetComponentLookup<T>(ref ComponentLookup<T> componentLookup,
             ref SystemState state) where T : unmanaged, IComponentData

@@ -471,13 +471,16 @@ namespace UnityEditor.SceneManagement
             Unsupported.SetOverrideLightingSettings(previewScene);
             UnityEngine.RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
             UnityEngine.RenderSettings.customReflectionTexture = GetDefaultReflection();   // ensure chrome materials do not render black
+            UnityEngine.RenderSettings.reflectionIntensity = PreviewRenderUtility.GetDefaultReflectionIntensity();
             UnityEngine.RenderSettings.skybox = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Skybox.mat");
             UnityEngine.RenderSettings.ambientMode = AmbientMode.Skybox;
+            UnityEngine.RenderSettings.ambientIntensity = PreviewRenderUtility.GetDefaultAmbientIntensity();
             UnityEditorInternal.InternalEditorUtility.CalculateAmbientProbeFromSkybox();
             Unsupported.RestoreOverrideLightingSettings();
 
             return previewScene;
         }
+
 
         [NoAutoStaticsCleanup] // Lazy cache of a built-in Cubemap loaded by fixed path; the asset survives reload and the field re-initialises itself on next access via the null-check.
         static Cubemap s_DefaultReflection;

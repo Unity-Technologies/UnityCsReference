@@ -17,7 +17,7 @@ namespace UnityEditor.Toolbars
         static bool s_Available;
         [NoAutoStaticsCleanup] // Re-derived from UnityConnect connect state via the StateChanged callback; safe to persist.
         static bool s_LoggedIn;
-        [NoAutoStaticsCleanup] // Editor icon loaded by fixed name (EditorGUIUtility.LoadIcon); the asset survives domain reload.
+        [NoAutoStaticsCleanup] // Editor icon loaded by fixed name (EditorGUIUtility.LoadIcon); the asset survives code reload.
         static Texture2D s_AccountIcon;
 
         [UnityOnlyMainToolbarPreset]

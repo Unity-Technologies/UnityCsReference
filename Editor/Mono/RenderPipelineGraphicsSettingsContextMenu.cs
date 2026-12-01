@@ -17,7 +17,7 @@ namespace UnityEditor.Rendering
 
     #region Deprecated interface definition
     // This version indicates that it will be applied to any IRenderPipelineGraphicsSettings
-    // UUM-99684: This interface is deprecated because the PropertyDrawer is cached internally by unity editor and will be null after domain reload
+    // UUM-99684: This interface is deprecated because the PropertyDrawer is cached internally by unity editor and will be null after code reload
     [Obsolete("IRenderPipelineGraphicsSettingsContextMenu is deprecated and will be removed in a future release. Use IRenderPipelineGraphicsSettingsContextMenu2 instead. #from(6000.0)")]
     public interface IRenderPipelineGraphicsSettingsContextMenu
     {
@@ -27,7 +27,7 @@ namespace UnityEditor.Rendering
     }
 
     // This version is specialized for T only
-    // UUM-99684: This interface is deprecated because the PropertyDrawer is cached internally by unity editor and will be null after domain reload
+    // UUM-99684: This interface is deprecated because the PropertyDrawer is cached internally by unity editor and will be null after code reload
     [Obsolete("IRenderPipelineGraphicsSettingsContextMenu<T> is deprecated and will be removed in a future release. Use IRenderPipelineGraphicsSettingsContextMenu2<T> instead. #from(6000.0)")]
     public interface IRenderPipelineGraphicsSettingsContextMenu<T> : IRenderPipelineGraphicsSettingsContextMenu
         where T : class, IRenderPipelineGraphicsSettings

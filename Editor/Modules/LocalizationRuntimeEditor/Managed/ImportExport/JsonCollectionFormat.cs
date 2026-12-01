@@ -114,7 +114,7 @@ sealed class JsonCollectionFormat : ITableCollectionExporter, ITableCollectionIm
                     if (keyEntry == null)
                         continue;
                     keyEntry.Flags = tempKey.Flags;
-                    CopyVariantMetadata(tempKey, keyEntry);
+                    CopyVariantMetadata(tempKey.Metadata, keyEntry.Metadata);
                     processed.Add(keyEntry.Id);
                 }
             }
@@ -133,6 +133,16 @@ sealed class JsonCollectionFormat : ITableCollectionExporter, ITableCollectionIm
                         continue;
                     // AddEntry reparents the entry, so the temp table can be destroyed without disturbing it.
                     dataEntry.SetKeyId(id);
+
+                    var tableEntry = table.GetEntry<ResourceEntryBase>(id);
+                    if (tableEntry != null)
+                    {
+                        CopyVariantMetadata(dataEntry.Metadata, tableEntry.Metadata);
+
+                        // Move the existing metadata to the new entry.
+                        dataEntry.Metadata = tableEntry.Metadata;
+                    }
+
                     table.AddEntry(dataEntry);
                     importedIds.Add(id);
                 }
@@ -164,14 +174,14 @@ sealed class JsonCollectionFormat : ITableCollectionExporter, ITableCollectionIm
             table.RemoveEntry(id);
     }
 
-    // Mirror the per-key variant structure by replacing the live key's VariantSelectorMetadata with the rebuilt one.
-    static void CopyVariantMetadata(SharedTableData.SharedTableEntry from, SharedTableData.SharedTableEntry to)
+    // Copy across any variant metadata that may have been included in the JSON whilst also preserving the existing Metadata.
+    static void CopyVariantMetadata(MetadataCollection from, MetadataCollection to)
     {
-        var existing = to.Metadata.GetMetadata<VariantSelectorMetadata>();
+        var existing = to.GetMetadata<VariantSelectorMetadata>();
         if (existing != null)
-            to.Metadata.RemoveMetadata(existing);
-        var source = from.Metadata.GetMetadata<VariantSelectorMetadata>();
+            to.RemoveMetadata(existing);
+        var source = from.GetMetadata<VariantSelectorMetadata>();
         if (source != null)
-            to.Metadata.AddMetadata(source);
+            to.AddMetadata(source);
     }
 }

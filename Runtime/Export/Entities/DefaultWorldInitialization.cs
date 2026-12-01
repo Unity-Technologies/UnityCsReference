@@ -203,6 +203,9 @@ namespace Unity.Entities
                     $"World.PushWorldStack(), or return false to let the default initialization run.");
             }
             s_SystemsInitialized = false;
+
+            // Scenes made before any World, like DontDestroyOnLoad, or whose World a domain reload disposed
+            UnityEngine.SceneManagement.Scene.AttachScenesWithoutWorld(World.DefaultGameObjectInjectionWorld.Unmanaged);
         }
 
         [AutoStaticsCleanupOnCodeReload]

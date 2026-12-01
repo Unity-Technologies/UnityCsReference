@@ -76,7 +76,7 @@ namespace UnityEditor.Macros
             {
                 // The parcel assembly's own directory first (most specific wins), then the search paths
                 // the sender declared in the parcel. Every codeEval must be able to reload the executed
-                // method's assembly and its full dependency closure from disk, because a domain reload
+                // method's assembly and its full dependency closure from disk, because a code reload
                 // unloads anything a previous codeEval already resolved.
                 var searchDirectories = new List<string> { assemblyDirectory };
                 if (additionalSearchPaths != null)

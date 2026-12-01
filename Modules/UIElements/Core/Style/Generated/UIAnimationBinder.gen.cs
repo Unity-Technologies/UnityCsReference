@@ -310,7 +310,7 @@ namespace UnityEngine.UIElements
             EntityId
         }
 
-        [UnityEngine.Bindings.VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [UnityEngine.Bindings.VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal enum AnimationChannelKind
         {
             Float,

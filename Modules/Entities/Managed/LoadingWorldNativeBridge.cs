@@ -28,6 +28,34 @@ namespace Unity.Entities
             *(ExclusiveEntityTransaction*)outTransaction = transaction;
         }
 
+        // Writes the sequence number of a created target to outSequenceNumber, so a later acquire can find the World
+        // again without holding it
+        [RequiredByNativeCode(GenerateNativeLookup = false)]
+        internal static void GetSequenceNumber(IntPtr target, IntPtr outSequenceNumber)
+        {
+            var targetWorld = *(WorldUnmanaged*)target;
+            *(ulong*)outSequenceNumber = targetWorld.IsCreated ? targetWorld.SequenceNumber : 0;
+        }
+
+        // Acquire for the World with the sequence number at targetSequenceNumber. Writes defaults when that World was
+        // destroyed.
+        [RequiredByNativeCode(GenerateNativeLookup = false)]
+        internal static void AcquireForSequenceNumber(IntPtr targetSequenceNumber, bool forLoadingThread, IntPtr outWorld, IntPtr outTransaction)
+        {
+            *(WorldUnmanaged*)outWorld = default;
+            *(ExclusiveEntityTransaction*)outTransaction = default;
+            var sequenceNumber = *(ulong*)targetSequenceNumber;
+            foreach (var world in World.All)
+            {
+                if (world.SequenceNumber != sequenceNumber)
+                    continue;
+
+                *(WorldUnmanaged*)outWorld = LoadingWorldSystem.Acquire(world.Unmanaged, forLoadingThread, out var transaction);
+                *(ExclusiveEntityTransaction*)outTransaction = transaction;
+                return;
+            }
+        }
+
         [RequiredByNativeCode(GenerateNativeLookup = false)]
         internal static void EndLoadingThreadAccess(IntPtr world) => Check(LoadingWorldSystem.EndLoadingThreadAccess(*(WorldUnmanaged*)world));
 

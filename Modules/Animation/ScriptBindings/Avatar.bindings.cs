@@ -791,13 +791,9 @@ namespace UnityEngine
         }
 
         [VisibleToOtherModules("UnityEngine.AnimationCoreModule")]
-        internal unsafe void SetBlobAsset<T>(Unity.Entities.BlobAssetReference<T> blobAssetReference, int version = 0) where T : unmanaged
+        internal unsafe void SetBlobAsset<T>(BlobObjectReference<T> reference, int version = 0) where T : unmanaged
         {
-            var typeHash = BlobObjectReference<T>.TypeHash;
-            if (blobAssetReference.IsCreated)
-                SetBlobDataAndHeader(typeHash, blobAssetReference.GetUnsafePtr(), (uint)blobAssetReference.m_data.Header->Length, version);
-            else
-                SetBlobDataAndHeader(typeHash, null, 0, version);
+            SetBlobDataAndHeader(BlobObjectReference<T>.TypeHash, reference.GetUnsafeRootPtr(), reference.PayloadSize, version);
         }
     }
 }

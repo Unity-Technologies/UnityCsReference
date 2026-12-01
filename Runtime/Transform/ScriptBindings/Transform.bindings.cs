@@ -7,6 +7,10 @@ using UnityEngine.Scripting;
 
 using System;
 using System.Collections;
+using System.Runtime.CompilerServices;
+using Unity.Mathematics;
+using Unity.Scripting.LifecycleManagement;
+using Unity.Transforms;
 
 namespace UnityEngine
 {
@@ -24,11 +28,73 @@ namespace UnityEngine
         internal Transform(global::UnityEngine.EntityId id) : base(id) {}
         protected Transform() { }
 
+        // Byte offset of m_TransformData in the native Transform. Set once by InitializeScriptingAccess rather than
+        // by an initializer, so Transform has no static constructor and IL2CPP emits no class-init check on reads.
+        [NoAutoStaticsCleanup]
+        static int s_OffsetOfTransformData;
+
+        // ManagedThreadId of the main thread, for the C# TRS accessors' debug-build thread check.
+        [NoAutoStaticsCleanup]
+        internal static int s_MainThreadId;
+
+        // A copy of Debug.isDebugBuild that IL2CPP reads without a Debug class-init check.
+        [NoAutoStaticsCleanup]
+        internal static bool s_IsDebugBuild;
+
+        [NativeMethod(Name = "Transform::GetOffsetOfTransformDataMember", IsFreeFunction = true, IsThreadSafe = true)]
+        static extern int GetOffsetOfTransformDataMember();
+
+        internal static void InitializeScriptingAccess()
+        {
+            s_OffsetOfTransformData = GetOffsetOfTransformDataMember();
+            s_MainThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
+            s_IsDebugBuild = Debug.isDebugBuild;
+        }
+
+        // Gets the pointer to the internal TransformAccess of this Transform, or null if it's not available.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        unsafe IntPtr GetTransformData()
+        {
+            IntPtr nativeObject = MarshalledUnityObject.MarshalNotNull(this);
+            return nativeObject == IntPtr.Zero ? IntPtr.Zero : nativeObject + s_OffsetOfTransformData;
+        }
+
         // The position of the transform in world space.
         public extern Vector3 position { get; set; }
 
         // Position of the transform relative to the parent transform.
-        public extern Vector3 localPosition { get; set; }
+        public Vector3 localPosition
+        {
+            get
+            {
+                unsafe
+                {
+                    if (TransformHandle.TryGetSyncedHierarchy(GetTransformData(), false, out var hierarchy, out int index))
+                        return TransformInternal.GetLocalTRS(hierarchy, index).t;
+                }
+                return GetLocalPositionInternal();
+            }
+            set
+            {
+                // IL2CPP takes the binding: the C# write is slower there, and queueing the change calls native anyway.
+                unsafe
+                {
+                    if (TransformHandle.IsAcceptedInput(value) &&
+                        TransformHandle.TryGetSyncedHierarchy(GetTransformData(), true, out var hierarchy, out int index))
+                    {
+                        if (TransformInternal.SetLocalT(hierarchy, index, value))
+                            TransformHandle.QueueTransformChange(hierarchy);
+                        return;
+                    }
+                }
+                SetLocalPositionInternal(value);
+            }
+        }
+
+        [NativeMethod("GetLocalPosition")]
+        extern Vector3 GetLocalPositionInternal();
+        [NativeMethod("SetLocalPosition")]
+        extern void SetLocalPositionInternal(Vector3 localPosition);
 
         // Get local euler angles with rotation order specified
         internal extern Vector3 GetLocalEulerAngles(RotationOrder order);
@@ -59,7 +125,38 @@ namespace UnityEngine
         public extern Quaternion rotation { get; set; }
 
         // The rotation of the transform relative to the parent transform's rotation.
-        public extern Quaternion localRotation { get; set; }
+        public Quaternion localRotation
+        {
+            get
+            {
+                unsafe
+                {
+                    if (TransformHandle.TryGetSyncedHierarchy(GetTransformData(), false, out var hierarchy, out int index))
+                        return new quaternion(TransformInternal.GetLocalTRS(hierarchy, index).q);
+                }
+                return GetLocalRotationInternal();
+            }
+            set
+            {
+                // IL2CPP takes the binding: the C# write is slower there, and queueing the change calls native anyway.
+                unsafe
+                {
+                    if (TransformHandle.IsAcceptedInput(value) &&
+                        TransformHandle.TryGetSyncedHierarchy(GetTransformData(), true, out var hierarchy, out int index))
+                    {
+                        if (TransformInternal.SetLocalR(hierarchy, index, value))
+                            TransformHandle.QueueTransformChange(hierarchy);
+                        return;
+                    }
+                }
+                SetLocalRotationInternal(value);
+            }
+        }
+
+        [NativeMethod("GetLocalRotation")]
+        extern Quaternion GetLocalRotationInternal();
+        [NativeMethod("SetLocalRotation")]
+        extern void SetLocalRotationInternal(Quaternion localRotation);
 
         // The euler rotation order for this transform
         [NativeConditional("UNITY_EDITOR")]
@@ -77,7 +174,38 @@ namespace UnityEngine
         internal extern void SetRotationOrderInternal(RotationOrder rotationOrder);
 
         // The scale of the transform relative to the parent.
-        public extern Vector3 localScale { get; set; }
+        public Vector3 localScale
+        {
+            get
+            {
+                unsafe
+                {
+                    if (TransformHandle.TryGetSyncedHierarchy(GetTransformData(), false, out var hierarchy, out int index))
+                        return TransformInternal.GetLocalTRS(hierarchy, index).s;
+                }
+                return GetLocalScaleInternal();
+            }
+            set
+            {
+                // IL2CPP takes the binding: the C# write is slower there, and queueing the change calls native anyway.
+                unsafe
+                {
+                    if (TransformHandle.IsAcceptedInput(value) &&
+                        TransformHandle.TryGetSyncedHierarchy(GetTransformData(), true, out var hierarchy, out int index))
+                    {
+                        if (TransformInternal.SetLocalS(hierarchy, index, value))
+                            TransformHandle.QueueTransformChange(hierarchy);
+                        return;
+                    }
+                }
+                SetLocalScaleInternal(value);
+            }
+        }
+
+        [NativeMethod("GetLocalScale")]
+        extern Vector3 GetLocalScaleInternal();
+        [NativeMethod("SetLocalScale")]
+        extern void SetLocalScaleInternal(Vector3 localScale);
 
         // The parent of the transform.
         public Transform parent
@@ -115,10 +243,43 @@ namespace UnityEngine
         // Set position and rotation in world space
         public extern void SetPositionAndRotation(Vector3 position, Quaternion rotation);
 
-        public extern void SetLocalPositionAndRotation(Vector3 localPosition, Quaternion localRotation);
+        public void SetLocalPositionAndRotation(Vector3 localPosition, Quaternion localRotation)
+        {
+            // IL2CPP takes the binding: the C# write is slower there, and queueing the change calls native anyway.
+            unsafe
+            {
+                if (TransformHandle.IsAcceptedInput(localPosition) && TransformHandle.IsAcceptedInput(localRotation) &&
+                    TransformHandle.TryGetSyncedHierarchy(GetTransformData(), true, out var hierarchy, out int index))
+                {
+                    if (TransformInternal.SetLocalTR(hierarchy, index, localPosition, localRotation))
+                        TransformHandle.QueueTransformChange(hierarchy);
+                    return;
+                }
+            }
+            SetLocalPositionAndRotationInternal(localPosition, localRotation);
+        }
+
+        [NativeMethod("SetLocalPositionAndRotation")]
+        extern void SetLocalPositionAndRotationInternal(Vector3 localPosition, Quaternion localRotation);
 
         public extern void GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
-        public extern void GetLocalPositionAndRotation(out Vector3 localPosition, out Quaternion localRotation);
+        public void GetLocalPositionAndRotation(out Vector3 localPosition, out Quaternion localRotation)
+        {
+            unsafe
+            {
+                if (TransformHandle.TryGetSyncedHierarchy(GetTransformData(), false, out var hierarchy, out int index))
+                {
+                    ref trsX trs = ref TransformInternal.GetLocalTRS(hierarchy, index);
+                    localPosition = trs.t;
+                    localRotation = new quaternion(trs.q);
+                    return;
+                }
+            }
+            GetLocalPositionAndRotationInternal(out localPosition, out localRotation);
+        }
+
+        [NativeMethod("GetLocalPositionAndRotation")]
+        extern void GetLocalPositionAndRotationInternal(out Vector3 localPosition, out Quaternion localRotation);
 
         // Moves the transform in the direction and distance of /translation/.
         public void Translate(Vector3 translation, [UnityEngine.Internal.DefaultValue("Space.Self")] Space relativeTo)

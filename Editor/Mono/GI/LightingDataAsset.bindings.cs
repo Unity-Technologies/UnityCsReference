@@ -35,5 +35,14 @@ namespace UnityEditor
         internal extern bool isValid {[NativeName("IsValid")] get; }
 
         internal extern string validityErrorMessage { get; }
+
+        internal extern bool bakedOutputDividedByPI {[NativeName("GetBakedOutputDividedByPI")] get; }
+
+        internal extern bool hasEnlightenData
+        {
+            [VisibleToOtherModules("UnityEditor.ProjectAuditorModule")]
+            [NativeName("HasEnlightenData")]
+            get;
+        }
     }
 }

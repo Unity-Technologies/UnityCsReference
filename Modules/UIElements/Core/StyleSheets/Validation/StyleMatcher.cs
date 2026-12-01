@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEngine.UIElements.StyleSheets.Syntax;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements.StyleSheets
 {
@@ -19,6 +20,7 @@ namespace UnityEngine.UIElements.StyleSheets
         ExpectedEndOfValue
     }
 
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal struct MatchResult
     {
         public MatchResultErrorCode errorCode;
@@ -454,6 +456,7 @@ namespace UnityEngine.UIElements.StyleSheets
         }
     }
 
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal class StyleMatcher : BaseStyleMatcher
     {
         private StylePropertyValueParser m_Parser = new StylePropertyValueParser();

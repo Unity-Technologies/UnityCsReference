@@ -13,7 +13,7 @@ namespace UnityEngine.UIElements.StyleSheets
     // https://developer.mozilla.org/en-US/docs/Web/CSS/dimension
     [StructLayout(LayoutKind.Sequential)]
     [Serializable]
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
     internal struct Dimension : IEquatable<Dimension>
     {
         public enum Unit

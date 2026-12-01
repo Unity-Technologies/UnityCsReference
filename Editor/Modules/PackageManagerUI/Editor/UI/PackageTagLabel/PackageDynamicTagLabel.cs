@@ -4,98 +4,35 @@
 
 namespace UnityEditor.PackageManager.UI.Internal
 {
-    internal class PackageDynamicTagLabel : PackageBaseTagLabel
+    internal class PackageDynamicTagLabel : DynamicTagLabel
     {
-        public const string k_DisableEllipsisClass = "disable-ellipsis";
-
-        private PackageTag m_Tag;
-        private bool m_IsVersionItem;
-        public PackageDynamicTagLabel(bool isVersionItem = false)
+        protected override DisplayTag GetTag(IPackageVersion version)
         {
-            m_IsVersionItem = isVersionItem;
-            m_Tag = PackageTag.None;
-            UIUtils.SetElementDisplay(this, false);
+            if (version.HasTag(PackageTag.BuiltIn | PackageTag.LegacyFormat))
+                return DisplayTag.None;
+
+            var sourceTag = GetSourceTag(version);
+            if (sourceTag != DisplayTag.None)
+                return sourceTag;
+
+            // We don't want to see the Deprecated tag in the packageItem, but we also want to hide any other tags
+            if (version.HasTag(PackageTag.Deprecated))
+                return DisplayTag.None;
+
+            return GetReleaseTag(version);
         }
 
-        private void UpdateTag(PackageTag newTag)
+        private static DisplayTag GetSourceTag(IPackageVersion version)
         {
-            var oldTag = m_Tag;
-            m_Tag = newTag;
-            if (oldTag == newTag)
-                return;
-
-            if (oldTag != PackageTag.None)
-                RemoveFromClassList(oldTag.ToString());
-
-            if (newTag != PackageTag.None)
-                AddToClassList(newTag.ToString());
-
-            UIUtils.SetElementDisplay(this, newTag != PackageTag.None);
-
-            switch (newTag)
-            {
-                case PackageTag.Custom:
-                    text = L10n.Tr("Custom", null);
-                    tooltip = string.Empty;
-                    break;
-                case PackageTag.Local:
-                    text = L10n.Tr("Local", null);
-                    tooltip = string.Empty;
-                    break;
-                case PackageTag.Tarball:
-                    text = L10n.Tr("Tarball", null);
-                    tooltip = string.Empty;
-                    break;
-                case PackageTag.Git:
-                    text = L10n.Tr("Git", null);
-                    tooltip = string.Empty;
-                    break;
-                case PackageTag.Deprecated:
-                    text = L10n.Tr("D", null);
-                    tooltip = L10n.Tr("Deprecated", null);
-                    break;
-                case PackageTag.PreRelease:
-                    text = L10n.Tr("Pre", null);
-                    tooltip = L10n.Tr("Pre-release", null);
-                    break;
-                case PackageTag.Experimental:
-                    text = L10n.Tr("Exp", null);
-                    tooltip = L10n.Tr("Experimental", null);
-                    break;
-                case PackageTag.None:
-                default:
-                    text = string.Empty;
-                    tooltip = string.Empty;
-                    break;
-            }
-
-            // Sometimes the UI Element layout engine would calculate the size to be 1px less than it should be, causing
-            // the tag to show up as just ellipsis in some cases. We are adding the special handling here so that short
-            // tags never show ellipsis
-            EnableInClassList(k_DisableEllipsisClass, text.Length <= 3);
-        }
-
-        public override void Refresh(IPackageVersion version)
-        {
-            if (version == null || version.HasTag(PackageTag.BuiltIn | PackageTag.LegacyFormat))
-                UpdateTag(PackageTag.None);
-            else if (version.HasTag(PackageTag.Custom))
-                UpdateTag(PackageTag.Custom);
-            else if (version.HasTag(PackageTag.Local))
-                UpdateTag(PackageTag.Local);
-            else if (version.HasTag(PackageTag.Tarball))
-                UpdateTag(PackageTag.Tarball);
-            else if (version.HasTag(PackageTag.Git))
-                UpdateTag(PackageTag.Git);
-            else if (version.HasTag(PackageTag.Deprecated))
-                // We don't want to see the Deprecated tag in the packageItem, but we also want to hide any other tags
-                UpdateTag(m_IsVersionItem ? PackageTag.Deprecated : PackageTag.None);
-            else if (version.HasTag(PackageTag.PreRelease))
-                UpdateTag(PackageTag.PreRelease);
-            else if (version.HasTag(PackageTag.Experimental))
-                UpdateTag(PackageTag.Experimental);
-            else
-                UpdateTag(PackageTag.None);
+            if (version.HasTag(PackageTag.Custom))
+                return DisplayTag.Custom;
+            if (version.HasTag(PackageTag.Local))
+                return DisplayTag.Local;
+            if (version.HasTag(PackageTag.Tarball))
+                return DisplayTag.Tarball;
+            if (version.HasTag(PackageTag.Git))
+                return DisplayTag.Git;
+            return DisplayTag.None;
         }
     }
 }

@@ -4,12 +4,14 @@
 
 using Unity.Scripting.LifecycleManagement;
 using System;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
     /// <summary>
     /// A utility class for overriding the translation method on strings.
     /// </summary>
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static partial class L10nUtility
     {
         /// <summary>

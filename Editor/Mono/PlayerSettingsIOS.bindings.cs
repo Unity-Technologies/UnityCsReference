@@ -497,6 +497,24 @@ namespace UnityEditor
             [NativeProperty("UIRequiresFullScreen")]
             public extern static bool requiresFullScreen  { get; set; }
 
+            // Minimum window width in points for resizable iPad windows (0 = no restriction)
+            internal static extern uint minimumWindowWidth
+            {
+                [NativeMethod("GetIOSMinimumWindowWidth")]
+                get;
+                [NativeMethod("SetIOSMinimumWindowWidth")]
+                set;
+            }
+
+            // Minimum window height in points for resizable iPad windows (0 = no restriction)
+            internal static extern uint minimumWindowHeight
+            {
+                [NativeMethod("GetIOSMinimumWindowHeight")]
+                get;
+                [NativeMethod("SetIOSMinimumWindowHeight")]
+                set;
+            }
+
             // Status bar style
             [NativeProperty("UIStatusBarStyle")]
             private extern static int  statusBarStyleInternal { get; set; }

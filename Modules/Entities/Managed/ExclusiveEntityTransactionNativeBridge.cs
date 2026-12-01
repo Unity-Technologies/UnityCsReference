@@ -3,7 +3,6 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
-using Unity.Collections;
 using Unity.Entities.LowLevel.Unsafe;
 using UnityEngine.Scripting;
 
@@ -20,15 +19,8 @@ namespace Unity.Entities
         static ComponentType ToComponentType(uint typeId) => GlobalEntityManagerNativeBridge.ToComponentType(typeId);
 
         [RequiredByNativeCode(GenerateNativeLookup = false)]
-        internal static bool Exists(IntPtr transaction, ulong entity) => ToTransaction(transaction)->Exists(ToEntity(entity));
-
-        [RequiredByNativeCode(GenerateNativeLookup = false)]
         internal static bool AttachGameObjectEntity(IntPtr transaction, ulong entity) =>
             ToTransaction(transaction)->AttachGameObjectEntity(ToEntity(entity));
-
-        [RequiredByNativeCode(GenerateNativeLookup = false)]
-        internal static bool HasComponent(IntPtr transaction, ulong entity, uint typeId) =>
-            ToTransaction(transaction)->HasComponent(ToEntity(entity), ToComponentType(typeId));
 
         [RequiredByNativeCode(GenerateNativeLookup = false)]
         internal static void AddComponent(IntPtr transaction, ulong entity, uint typeId) =>
@@ -39,16 +31,16 @@ namespace Unity.Entities
             ToTransaction(transaction)->RemoveComponent(ToEntity(entity), ToComponentType(typeId));
 
         [RequiredByNativeCode(GenerateNativeLookup = false)]
-        internal static IntPtr GetComponentDataPtrRO(IntPtr transaction, ulong entity, uint typeId) =>
-            (IntPtr)ToTransaction(transaction)->GetComponentDataPtrRO(ToEntity(entity), ToComponentType(typeId));
-
-        [RequiredByNativeCode(GenerateNativeLookup = false)]
-        internal static IntPtr GetComponentDataPtrRW(IntPtr transaction, ulong entity, uint typeId) =>
-            (IntPtr)ToTransaction(transaction)->GetComponentDataPtrRW(ToEntity(entity), ToComponentType(typeId));
-
-        [RequiredByNativeCode(GenerateNativeLookup = false)]
         internal static void GetBuffer(IntPtr transaction, ulong entity, uint typeId, bool isReadOnly, IntPtr buffer) =>
             *(UnsafeUntypedDynamicBuffer*)buffer = ToTransaction(transaction)->GetBuffer(ToEntity(entity), ToComponentType(typeId), isReadOnly);
+
+        [RequiredByNativeCode(GenerateNativeLookup = false)]
+        internal static bool IsComponentEnabled(IntPtr transaction, ulong entity, uint typeId) =>
+            ToTransaction(transaction)->IsComponentEnabled(ToEntity(entity), ToComponentType(typeId));
+
+        [RequiredByNativeCode(GenerateNativeLookup = false)]
+        internal static void SetComponentEnabled(IntPtr transaction, ulong entity, uint typeId, bool value) =>
+            ToTransaction(transaction)->SetComponentEnabled(ToEntity(entity), ToComponentType(typeId), value);
 
         // The state crosses as native's GlobalEntityManager::ComponentObjectState, which has the same layout
         [RequiredByNativeCode(GenerateNativeLookup = false)]
@@ -62,18 +54,5 @@ namespace Unity.Entities
         [RequiredByNativeCode(GenerateNativeLookup = false)]
         internal static bool HasComponentObjectState(IntPtr transaction, ulong entity, uint typeId) =>
             ToTransaction(transaction)->HasComponentObjectState(ToEntity(entity), ToComponentType(typeId));
-
-        // Writes up to capacity ids and returns the entity's type count, so the caller can retry with a larger buffer
-        [RequiredByNativeCode(GenerateNativeLookup = false)]
-        internal static int GetComponentTypes(IntPtr transaction, ulong entity, IntPtr typeIds, int capacity)
-        {
-            var types = ToTransaction(transaction)->GetComponentTypes(ToEntity(entity), Allocator.Temp);
-            var count = Math.Min(types.Length, capacity);
-            for (var i = 0; i < count; ++i)
-            {
-                ((uint*)typeIds)[i] = GlobalEntityManagerNativeBridge.ToTypeId(types[i]);
-            }
-            return types.Length;
-        }
     }
 }

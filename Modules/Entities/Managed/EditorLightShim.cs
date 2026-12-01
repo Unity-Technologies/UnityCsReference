@@ -24,7 +24,6 @@ namespace Unity.Entities
             IEnumerable<Type> GetTypesDerivedFrom(Type type);
             IEnumerable<Type> GetTypesWithAttribute(Type attributeType);
 
-            bool CurrentThreadIsMainThread();
             Stream OpenRead(string path);
             string ComponentToJson(object component);
 

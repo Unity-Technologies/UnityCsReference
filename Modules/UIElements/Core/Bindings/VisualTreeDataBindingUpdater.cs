@@ -175,6 +175,13 @@ namespace UnityEngine.UIElements
             {
                 var element = m_BoundsElement[elementIndex];
                 var bindings = manager.GetBindingData(element, m_BoundCollections[elementIndex]);
+
+                // Determined once before the element's bindings run, so a binding that shows or hides its own element
+                // doesn't affect the other bindings of the element until the next update. Only determined when a
+                // binding of the element needs an update, so the frames without changes don't read the styles.
+                bool? isVisible = null;
+                var contextChanged = false;
+
                 for (var i = 0; i < bindings.Count; ++i)
                 {
                     // An earlier binding in this pass may have changed an ancestor's dataSource
@@ -188,6 +195,12 @@ namespace UnityEngine.UIElements
                         ref readonly var resolvedContext = ref manager.GetResolvedDataSourceContextRef(element, bindingData);
                         source = resolvedContext.dataSource;
                         resolvedDataSourcePath = resolvedContext.dataSourcePath;
+
+                        if (bindingData.contextChanged)
+                        {
+                            bindingData.contextChanged = false;
+                            contextChanged = true;
+                        }
 
                         var sourceInfo = manager.GetSourceInfo(source, bindingData);
                         var (changed, version) = GetDataSourceVersion(source, sourceInfo);
@@ -215,10 +228,11 @@ namespace UnityEngine.UIElements
                         if (binding.isDirty)
                             binding.dirtyUpdateStamp = stamp;
 
-                        if (!m_Updater.ShouldProcessBindingAtStage(binding, BindingUpdateStage.UpdateUI, changed, binding.dirtyUpdateStamp == stamp))
+                        var dirty = binding.dirtyUpdateStamp == stamp || bindingData.updateSkipped;
+                        if (!m_Updater.ShouldProcessBindingAtStage(binding, BindingUpdateStage.UpdateUI, changed, dirty))
                             continue;
 
-                        if (binding.updateTrigger == BindingUpdateTrigger.OnSourceChanged && !binding.isDirty && IsChangeTracked(source, sourceInfo, resolvedDataSourcePath))
+                        if (binding.updateTrigger == BindingUpdateTrigger.OnSourceChanged && !dirty && IsChangeTracked(source, sourceInfo, resolvedDataSourcePath))
                         {
                             var changedPaths = sourceInfo?.detectedChangesNoAlloc;
                             var hasChangedPaths = null != changedPaths && changedPaths.Count > 0;
@@ -238,10 +252,20 @@ namespace UnityEngine.UIElements
                                      !IsChangedItem(source, resolvedDataSourcePath, sourceInfo.changedItemsNoAlloc))
                                 continue;
                         }
+
+                        isVisible ??= !AnySkipsWhenNonVisible(bindings) || IsVisible(element, bindings, i + 1, contextChanged);
+                        if ((binding.skipUpdateWhen & BindingUpdateSkipConditions.NonVisible) != 0 && isVisible == false)
+                        {
+                            // The update is deferred until the element can be seen
+                            bindingData.updateSkipped = true;
+                            continue;
+                        }
                     }
 
                     var wasDirty = bindingData.binding.isDirty;
                     bindingData.binding.ClearDirty();
+                    var wasSkipped = bindingData.updateSkipped;
+                    bindingData.updateSkipped = false;
 
                     var context = new BindingContext
                     (
@@ -268,11 +292,10 @@ namespace UnityEngine.UIElements
                             case BindingStatus.Success:
                                 bindingData.binding.uiUpdateStamp = stamp;
                                 break;
-                            case BindingStatus.Pending when wasDirty:
-                                bindingData.binding.MarkDirty();
-                                break;
                             case BindingStatus.Pending:
-                                // Intentionally left empty.
+                                if (wasDirty)
+                                    bindingData.binding.MarkDirty();
+                                bindingData.updateSkipped = wasSkipped;
                                 break;
                         }
                     }
@@ -322,6 +345,50 @@ namespace UnityEngine.UIElements
             }
 
             return (null != source, 0L);
+        }
+
+        // The layout updates the displayed flag after the bindings, so a change of display is seen with a one-frame delay.
+        // An element that gets new data, for example a newly attached element or a pooled ListView row shown for
+        // another item, checks the display styles of its ancestors instead, so it shows the new data in the same frame.
+        static bool IsVisible(VisualElement element, List<DataBindingManager.BindingData> bindings, int firstUnprocessed, bool contextChanged)
+        {
+            if (!element.areAncestorsAndSelfDisplayed)
+            {
+                // The bindings processed earlier in this update already resolved their context, so their change is in contextChanged
+                if (!contextChanged && !HasOutdatedContext(bindings, firstUnprocessed))
+                    return false;
+
+                for (var ve = element; ve != null && !ve.areAncestorsAndSelfDisplayed; ve = ve.hierarchy.parent)
+                {
+                    if (ve.computedStyle.display == DisplayStyle.None)
+                        return false;
+                }
+            }
+
+            return element.computedStyle.visibility != Visibility.Hidden;
+        }
+
+        static bool AnySkipsWhenNonVisible(List<DataBindingManager.BindingData> bindings)
+        {
+            for (var i = 0; i < bindings.Count; ++i)
+            {
+                var binding = bindings[i].binding;
+                if (binding != null && (binding.skipUpdateWhen & BindingUpdateSkipConditions.NonVisible) != 0)
+                    return true;
+            }
+
+            return false;
+        }
+
+        static bool HasOutdatedContext(List<DataBindingManager.BindingData> bindings, int start)
+        {
+            for (var i = start; i < bindings.Count; ++i)
+            {
+                if (bindings[i].IsContextOutdated())
+                    return true;
+            }
+
+            return false;
         }
 
         // A collection that only reports collection changes says nothing about the content of its items or about its other

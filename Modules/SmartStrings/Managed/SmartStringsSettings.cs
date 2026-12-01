@@ -24,7 +24,7 @@ public class SmartStringsSettings : ScriptableObject
     [NoAutoStaticsCleanup]
     static SmartStringsSettings s_Instance;
 
-    // The editor calls this at play-mode transitions to mimic the domain reload skipped when reload is disabled.
+    // The editor calls this at play-mode transitions to mimic the code reload skipped when reload is disabled.
     [VisibleToOtherModules("UnityEditor.SmartStringsModule")]
     internal static void ResetStaticsForPlayMode()
     {

@@ -182,7 +182,7 @@ namespace UnityEditor.PackageManager.UI.Internal
             m_OrderedExtensionPageArgs.Add(args);
             m_OrderedExtensionPageArgs.Sort((x, y) => x.priority - y.priority);
 
-            // Since the pages are serialized but m_OrderedExtensionPageArgs is not serialized, after domain reload
+            // Since the pages are serialized but m_OrderedExtensionPageArgs is not serialized, after code reload
             // we will find an existing page even though we already checked for duplicates earlier. This is expected,
             // we will use as much of the existing page as we can and update the fields that cannot be serialized (the functions)
             if (m_Pages.Get(ExtensionPage.GetIdFromName(args.name)) is ExtensionPage existingPage)

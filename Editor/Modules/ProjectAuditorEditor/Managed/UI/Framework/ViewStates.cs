@@ -13,8 +13,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
     internal class ViewStates
     {
         // foldout preferences
-        public bool filters = true;
-        public bool dependencies = true;
+        public bool dependencies;
 
         // diagnostic preferences
         // TODO: we used to have mutedIssues as a global-state but now it's view-specific

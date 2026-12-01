@@ -514,12 +514,18 @@ namespace UnityEditor
             if (m_TreeView.currentProvider == null)
                 return;
 
-            DrawTitleBar();
+            using (ProjectSettingsAnalytics.TrackPanelEvent(this, m_TreeView.currentProvider, SettingsPanelPart.TitleBar))
+            {
+                DrawTitleBar();
+            }
 
             using (var scrollViewScope = new EditorGUILayout.ScrollViewScope(m_PosRight, GUILayout.ExpandWidth(true)))
             {
                 m_PosRight = scrollViewScope.scrollPosition;
-                DrawControls();
+                using (ProjectSettingsAnalytics.TrackPanelEvent(this, m_TreeView.currentProvider, SettingsPanelPart.Content))
+                {
+                    DrawControls();
+                }
             }
 
             DrawFooterBar();

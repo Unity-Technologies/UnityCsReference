@@ -45,7 +45,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
 
         void OnEnable()
         {
-            // Re-attach listeners after Domain Reload
+            // Re-attach listeners after Code Reload
             foreach (var runtime in GetAllRuntimes())
             {
                 runtime.StatusRefreshed -= OnRuntimeStatusRefreshed;

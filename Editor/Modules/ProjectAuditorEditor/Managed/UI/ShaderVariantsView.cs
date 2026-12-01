@@ -155,7 +155,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             }
         }
 
-        public override void DrawDetails(ReportItem[] selectedIssues)
+        public override void DrawDetails(ReportItem[] selectedIssues, HashSet<string> descriptorIdSet)
         {
             EditorGUILayout.BeginVertical(GUILayout.Width(300));
 

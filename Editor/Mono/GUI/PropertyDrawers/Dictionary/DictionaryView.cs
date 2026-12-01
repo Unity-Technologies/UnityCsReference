@@ -356,7 +356,7 @@ internal partial class DictionaryView : ListView
         SyncMakeItemToLayout();
 
         // Foldout's bindingPath drives open/closed state via SerializedProperty.isExpanded,
-        // so the user's collapse/expand survives rebuilds and domain reloads. The title follows the
+        // so the user's collapse/expand survives rebuilds and code reloads. The title follows the
         // label the hosting PropertyField supplied (like ListView.headerTitle does), so a nested
         // dictionary value reads "Dictionary" while a real field keeps its own display name.
         var foldoutLabel = string.IsNullOrEmpty(preferredLabel)
@@ -876,7 +876,7 @@ internal partial class DictionaryView : ListView
     }
 
     // Foldout toggle handler for one-column rows: persists the new expansion state on the
-    // value property (so it survives rebuilds/domain reloads). The foldout shows/hides its
+    // value property (so it survives rebuilds/code reloads). The foldout shows/hides its
     // content (the value field) natively; DynamicHeight virtualization re-measures the row
     // on the resulting layout change.
     void OnRowFoldoutToggled(OneColumnDictionaryRow row, bool expanded)

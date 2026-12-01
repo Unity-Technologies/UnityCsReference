@@ -5,6 +5,7 @@
 using System;
 using Unity.Loading;
 using System.Collections.Generic;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.SceneManagement
 {
@@ -91,6 +92,18 @@ namespace UnityEngine.SceneManagement
             get { return IsSubScene(handle); }
             set { SetIsSubScene(handle, value); }
         }
+
+        // The World holding the entity whose id is the scene's handle. Default when no World holds it.
+        [VisibleToOtherModules]
+        internal Unity.Entities.WorldUnmanaged GetWorld()
+        {
+            var entityId = handle.ToEntityId();
+            var entity = Unity.Collections.LowLevel.Unsafe.UnsafeUtility.As<EntityId, Unity.Entities.Entity>(ref entityId);
+            return Unity.Entities.GlobalEntityManager.Exists(entity) ? Unity.Entities.GlobalEntityManager.GetWorldUnmanaged(entity) : default;
+        }
+
+        internal static unsafe void AttachScenesWithoutWorld(Unity.Entities.WorldUnmanaged world) =>
+            AttachScenesWithoutWorld(&world);
 
         internal EntityId defaultParent
         {

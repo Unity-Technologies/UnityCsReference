@@ -86,7 +86,9 @@ namespace UnityEditor
         static readonly string k_SDKPlatformNoSupportedGuidsError = L10n.Tr("SDK platform '{0}' is a multi-target platform but has no supported platform guids.", null);
         static readonly string k_SDKPlatformMissingVariantsError = L10n.Tr("SDK platform '{0}' is a multi-target platform but has no preconfigured settings variants in the manifest.", null);
         static readonly string k_SDKPlatformVariantMissingGuidError = L10n.Tr("SDK platform '{0}' is a multi-target platform but has a preconfigured settings variant '{1}' without a platform GUID.", null);
-        static readonly string k_SDKPlatformVariantPackagesNotRecommendedWarning = L10n.Tr("SDK platform '{0}' has a preconfigured settings variant '{1}' requiring packages that are not among the platform's recommended packages: {2}. Packages a variant requires must be listed as recommended packages.", null);
+        static readonly string k_SDKPlatformRequiredNDAPackagesError = L10n.Tr("SDK platform '{0}' requires NDA packages: {1}. NDA packages can only be recommended packages.", null);
+        static readonly string k_SDKPlatformVariantPackagesNotRecommendedError = L10n.Tr("SDK platform '{0}' has a preconfigured settings variant '{1}' requiring packages that are not among the platform's recommended packages: {2}. Packages a variant requires must be listed as recommended packages.", null);
+        static readonly string k_SDKPlatformPublicVariantRequiresNDAPackagesError = L10n.Tr("SDK platform '{0}' has a public preconfigured settings variant '{1}' requiring NDA packages: {2}. Public preconfigured settings variants can't require NDA packages.", null);
         static readonly string k_SDKPlatformVariantUnsupportedGuidError = L10n.Tr("SDK platform '{0}' has a preconfigured settings variant '{1}' with platform GUID '{2}' which is not one of the platform's supported platform guids.", null);
         static readonly string k_SDKPlatformInvalidPlatformTypeError = L10n.Tr("SDK platform '{0}' has an invalid platform type.", null);
         static readonly string k_SDKPlatformMissingDisplayNameWarning = L10n.Tr("SDK platform '{0}' is missing a display name.", null);
@@ -287,8 +289,16 @@ namespace UnityEditor
             IsVisibleInPlatformBrowserOnly = (1 << 12),
             IsDerivedBuildTarget = (1 << 13),
             IsMultiTargetPlatform = (1 << 14),
-            IsSDKPlatform = (1 << 15)
+            IsSDKPlatform = (1 << 15),
+            IsLicensedByAnySupportedPlatform = (1 << 16)
         }
+
+        internal enum PlatformContentAccess
+        {
+            Public = 0,
+            NDA = 1,
+        }
+
         public record struct NameAndLink(string name, string linkUrl);
 
         internal struct PlatformInfo
@@ -333,6 +343,11 @@ namespace UnityEditor
             // TODO: this is a workaround for onboarding instructions to fix EmbeddedLinux and QNX
             // needs to be removed when https://jira.unity3d.com/browse/PLAT-7721 is implemented
             public NameAndLink? temporaryLabelAndLinkForIndustrialOnboarding = null;
+
+            /// <summary>
+            /// Message shown when the user lacks the NDA entitlement for one of the platform's NDA preconfigured settings variants.
+            /// </summary>
+            public string ndaAccessMessage = string.Empty;
 
             /// <summary>
             /// Custom deprecation copy for UI when <see cref="PlatformAttributes.IsDeprecated"/> is set. May be empty if a generic fallback should be used.
@@ -412,6 +427,8 @@ namespace UnityEditor
             /// </summary>
             public string version;
 
+            public PlatformContentAccess access;
+
             public PlatformPackageInfo() {}
 
             public PlatformPackageInfo(string displayName, string qualifiedName, string description, string publisher = "", bool hasThumbnail = false, string version = "")
@@ -426,6 +443,8 @@ namespace UnityEditor
 
             public PlatformPackageIdentifier GetPackageIdentifier() =>
                 new PlatformPackageIdentifier(qualifiedName, version);
+
+            public bool isNDA => access == PlatformContentAccess.NDA;
         }
 
         [VisibleToOtherModules("UnityEditor.BuildProfileModule")]
@@ -1213,18 +1232,19 @@ namespace UnityEditor
                         supportedGuids = Array.ConvertAll(sdkPlatformInfo.supportedPlatformGuids, s => new GUID(s));
                         if (!AreVariantPlatformGuidsValid(sdkPlatformGuid, preconfiguredSettingsVariants, supportedGuids))
                             continue;
+                        if (sdkPlatformInfo.flags.licenseRequirement == SDKLicenseRequirement.AnySupportedPlatform)
+                            flags |= PlatformAttributes.IsLicensedByAnySupportedPlatform;
                         break;
                     default:
                         Debug.LogError(string.Format(k_SDKPlatformInvalidPlatformTypeError, sdkPlatformGuid));
                         continue;
                 }
 
-                foreach (var variant in preconfiguredSettingsVariants)
-                {
-                    var notRecommended = FindVariantPackagesNotRecommended(variant, sdkPlatformInfo.internalPackages, sdkPlatformInfo.partnerPackages);
-                    if (notRecommended.Count > 0)
-                        Debug.LogWarning(string.Format(k_SDKPlatformVariantPackagesNotRecommendedWarning, sdkPlatformGuid, variant.Name, string.Join(", ", notRecommended)));
-                }
+                if (!ArePlatformRequiredPackagesValid(sdkPlatformGuid, sdkPlatformInfo.internalPackages, sdkPlatformInfo.partnerPackages))
+                    continue;
+
+                if (!AreVariantRequiredPackagesValid(sdkPlatformGuid, preconfiguredSettingsVariants, sdkPlatformInfo.internalPackages, sdkPlatformInfo.partnerPackages))
+                    continue;
 
                 var displayName = sdkPlatformInfo.displayName ?? string.Empty;
                 if (string.IsNullOrEmpty(displayName))
@@ -1253,6 +1273,7 @@ namespace UnityEditor
                     partnerPackages = sdkPlatformInfo.partnerPackages,
                     deprecationMessage = deprecationMessage,
                     preconfiguredSettingsVariants = preconfiguredSettingsVariants,
+                    ndaAccessMessage = sdkPlatformInfo.ndaAccessMessage ?? string.Empty,
                     flags = flags | PlatformAttributes.IsSDKPlatform | PlatformAttributes.IsVisibleInPlatformBrowserOnly |
                         PlatformAttributes.IsWindowsBuildTarget | PlatformAttributes.IsWindowsArm64BuildTarget |
                         PlatformAttributes.IsLinuxBuildTarget | PlatformAttributes.IsMacBuildTarget,
@@ -1295,7 +1316,7 @@ namespace UnityEditor
             foreach (var variant in manifestVariants)
             {
                 var guid = string.IsNullOrEmpty(variant.platformGuid) ? default : new GUID(variant.platformGuid);
-                variantList.Add(new PreconfiguredSettingsVariant(variant.displayName, variant.selectedInitially, variant.description, variant.tooltip, guid, variant.requiredPackages));
+                variantList.Add(new PreconfiguredSettingsVariant(variant.displayName, variant.selectedInitially, variant.description, variant.tooltip, guid, variant.requiredPackages, variant.access));
             }
 
             return variantList.ToArray();
@@ -1313,6 +1334,45 @@ namespace UnityEditor
 
             static bool IsRecommended(PlatformPackageList packageList, string packageName) =>
                 packageList != null && Array.Exists(packageList.recommendedPackages, package => package.qualifiedName == packageName);
+        }
+
+        internal static List<string> FindPublicVariantNDAPackages(PreconfiguredSettingsVariant variant, PlatformPackageList internalPackages, PlatformPackageList partnerPackages)
+        {
+            var ndaPackages = new List<string>();
+            foreach (var packageName in variant.RequiredPackages)
+            {
+                if ((IsVariantNDAPackage(internalPackages, packageName) || IsVariantNDAPackage(partnerPackages, packageName)) && !ndaPackages.Contains(packageName))
+                    ndaPackages.Add(packageName);
+            }
+            return ndaPackages;
+
+            static bool IsVariantNDAPackage(PlatformPackageList packageList, string packageName) =>
+                packageList != null && Array.Exists(packageList.recommendedPackages, package => package.qualifiedName == packageName && package.isNDA);
+        }
+
+        internal static bool AreVariantRequiredPackagesValid(GUID sdkPlatformGuid, PreconfiguredSettingsVariant[] variants, PlatformPackageList internalPackages, PlatformPackageList partnerPackages)
+        {
+            foreach (var variant in variants)
+            {
+                var notRecommended = FindVariantPackagesNotRecommended(variant, internalPackages, partnerPackages);
+                if (notRecommended.Count > 0)
+                {
+                    Debug.LogError(string.Format(k_SDKPlatformVariantPackagesNotRecommendedError, sdkPlatformGuid, variant.Name, string.Join(", ", notRecommended)));
+                    return false;
+                }
+
+                if (variant.IsNDA)
+                    continue;
+
+                var ndaPackages = FindPublicVariantNDAPackages(variant, internalPackages, partnerPackages);
+                if (ndaPackages.Count > 0)
+                {
+                    Debug.LogError(string.Format(k_SDKPlatformPublicVariantRequiresNDAPackagesError, sdkPlatformGuid, variant.Name, string.Join(", ", ndaPackages)));
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         static bool AreVariantPlatformGuidsValid(GUID sdkPlatformGuid, PreconfiguredSettingsVariant[] variants, GUID[] supportedGuids)
@@ -1333,6 +1393,25 @@ namespace UnityEditor
             }
 
             return true;
+        }
+
+        internal static bool ArePlatformRequiredPackagesValid(GUID sdkPlatformGuid, PlatformPackageList internalPackages, PlatformPackageList partnerPackages)
+        {
+            var ndaPackages = new List<string>();
+            foreach (var packageList in new[] { internalPackages, partnerPackages })
+            {
+                foreach (var package in packageList.requiredPackages)
+                {
+                    if (package.isNDA)
+                        ndaPackages.Add(package.qualifiedName);
+                }
+            }
+
+            if (ndaPackages.Count == 0)
+                return true;
+
+            Debug.LogError(string.Format(k_SDKPlatformRequiredNDAPackagesError, sdkPlatformGuid, string.Join(", ", ndaPackages)));
+            return false;
         }
 
         static void PreloadBuildPlatformInstalledData()
@@ -1679,6 +1758,11 @@ namespace UnityEditor
             return false;
         }
 
+        internal static bool BuildPlatformIsLicensedByAnySupportedPlatform(GUID guid)
+        {
+            return allPlatforms.TryGetValue(guid, out PlatformInfo platformInfo) && platformInfo.HasFlag(PlatformAttributes.IsLicensedByAnySupportedPlatform);
+        }
+
         public static bool TryGetSupportedPlatformGuids(GUID guid, out GUID[] supportedPlatformGuids)
         {
             supportedPlatformGuids = Array.Empty<GUID>();
@@ -1710,9 +1794,9 @@ namespace UnityEditor
             return new PlatformPackageList();
         }
 
-        public static string[] GetAllPlatformPackageNames()
+        public static PlatformPackageInfo[] GetAllPlatformPackages()
         {
-            var allPackageNames = new HashSet<string>();
+            var allPackages = new Dictionary<string, PlatformPackageInfo>();
             foreach (var platform in allPlatforms)
             {
                 var internalPackages = platform.Value.internalPackages;
@@ -1720,18 +1804,21 @@ namespace UnityEditor
                 if (internalPackages.packageCount == 0 && partnerPackages.packageCount == 0)
                     continue;
 
-                foreach (var package in internalPackages.requiredPackages)
-                    allPackageNames.Add(package.qualifiedName);
-                foreach (var package in internalPackages.recommendedPackages)
-                    allPackageNames.Add(package.qualifiedName);
-                foreach (var package in partnerPackages.requiredPackages)
-                    allPackageNames.Add(package.qualifiedName);
-                foreach (var package in partnerPackages.recommendedPackages)
-                    allPackageNames.Add(package.qualifiedName);
+                AddPackages(internalPackages.requiredPackages);
+                AddPackages(internalPackages.recommendedPackages);
+                AddPackages(partnerPackages.requiredPackages);
+                AddPackages(partnerPackages.recommendedPackages);
             }
-            var result = new string[allPackageNames.Count];
-            allPackageNames.CopyTo(result);
+
+            var result = new PlatformPackageInfo[allPackages.Count];
+            allPackages.Values.CopyTo(result, 0);
             return result;
+
+            void AddPackages(PlatformPackageInfo[] packages)
+            {
+                foreach (var package in packages)
+                    allPackages.TryAdd(package.qualifiedName, package);
+            }
         }
 
         /// <summary>
@@ -1836,6 +1923,14 @@ namespace UnityEditor
         {
             if (allPlatforms.TryGetValue(guid, out PlatformInfo platformInfo))
                 return platformInfo.resources;
+
+            return string.Empty;
+        }
+
+        public static string BuildPlatformNDAAccessMessage(GUID guid)
+        {
+            if (allPlatforms.TryGetValue(guid, out PlatformInfo platformInfo))
+                return platformInfo.ndaAccessMessage;
 
             return string.Empty;
         }

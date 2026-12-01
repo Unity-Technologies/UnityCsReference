@@ -118,13 +118,6 @@ namespace UnityEditor
         SerializedProperty m_DirectEmissiveSamplingMode;
         SerializedProperty m_IndirectEmissiveSamplingMode;
 
-        enum DenoiserTarget
-        {
-            Direct = 0,
-            Indirect = 1,
-            AO = 2
-        }
-
         static partial class Styles
         {
             public static readonly float buttonWidth = 200;
@@ -146,22 +139,6 @@ namespace UnityEditor
                 L10n.TextContent("Baked Indirect", null, null, null),
                 L10n.TextContent("Subtractive", null, null, null),
                 L10n.TextContent("Shadowmask", null, null, null)
-            };
-
-            // must match PVRDenoiserType
-#pragma warning disable 618 // Optix denoiser is obsolete.
-            public static readonly int[] denoiserTypeValues =
-            {
-                (int)LightingSettings.DenoiserType.Optix,
-                (int)LightingSettings.DenoiserType.OpenImage,
-                (int)LightingSettings.DenoiserType.None
-            };
-#pragma warning restore 618
-            public static readonly GUIContent[] denoiserTypeStrings =
-            {
-                L10n.TextContent("Optix", null, null, null),
-                L10n.TextContent("OpenImageDenoise", null, null, null),
-                L10n.TextContent("None", null, null, null)
             };
 
             public static readonly int[] lightmapCompressionValues =
@@ -233,7 +210,6 @@ namespace UnityEditor
 
             public static readonly GUIContent mixedModeNotSupportedWarning = L10n.TextContent("The Mixed mode is not supported by the current Render Pipeline. Fallback mode is ", null, null, null);
             public static readonly GUIContent directionalNotSupportedWarning = L10n.TextContent("Directional Mode is not supported. Fallback will be Non-Directional.", null, null, null);
-            public static readonly GUIContent denoiserNotSupportedWarning = L10n.TextContent("The current hardware or system configuration does not support the selected denoiser. Select a different denoiser.", null, null, null);
 
             public static readonly GUIContent enableBaked = L10n.TextContent("Baked Global Illumination", "Controls whether Mixed and Baked lights will use baked Global Illumination. If enabled, Mixed lights are baked using the specified Lighting Mode and Baked lights will be completely baked and not adjustable at runtime.", null, null);
             public static readonly GUIContent updateThreshold = L10n.TextContent("Update Threshold", "Threshold for updating realtime GI. A lower value causes more frequent updates (default 1.0).", null, null);
@@ -273,9 +249,9 @@ namespace UnityEditor
             public static readonly GUIContent denoisingWarningDirect = L10n.TextContent("Direct Denoiser", "Your hardware does not support denoising. For minimum requirements, please read the documentation.", null, null);
             public static readonly GUIContent denoisingWarningIndirect = L10n.TextContent("Indirect Denoiser", "Your hardware does not support denoising. For minimum requirements, please read the documentation.", null, null);
             public static readonly GUIContent denoisingWarningAO = L10n.TextContent("Ambient Occlusion Denoiser", "Your hardware Your hardware does not support denoising. For minimum requirements, please read the documentation.", null, null);
-            public static readonly GUIContent denoiserTypeDirect = L10n.TextContent("Direct Denoiser", "Specifies the type of denoiser used to reduce noise for direct lights.", null, null);
-            public static readonly GUIContent denoiserTypeIndirect = L10n.TextContent("Indirect Denoiser", "Specifies the type of denoiser used to reduce noise for indirect lights.", null, null);
-            public static readonly GUIContent denoiserTypeAO = L10n.TextContent("Ambient Occlusion Denoiser", "Specifies the type of denoiser used to reduce noise for ambient occlusion.", null, null);
+            public static readonly GUIContent denoiserTypeDirect = L10n.TextContent("Direct Denoiser", "Use a denoiser to reduce noise for direct lights.", null, null);
+            public static readonly GUIContent denoiserTypeIndirect = L10n.TextContent("Indirect Denoiser", "Use a denoiser to reduce noise for indirect lights.", null, null);
+            public static readonly GUIContent denoiserTypeAO = L10n.TextContent("Ambient Occlusion Denoiser", "Use a denoiser to reduce noise for ambient occlusion.", null, null);
             public static readonly GUIContent filteringMode = L10n.TextContent("Filtering", "Specifies the method to reduce noise in baked lightmaps.", null, null);
             public static readonly GUIContent filterTypeDirect = L10n.TextContent("Direct Filter", "Specifies the filter kernel applied to the direct light stored in the lightmap. Gaussian blurs the lightmap with some loss of detail. A-Trous reduces noise based on a threshold while maintaining edge detail.", null, null);
             public static readonly GUIContent filterTypeIndirect = L10n.TextContent("Indirect Filter", "Specifies the filter kernel applied to the indirect light stored in the lightmap. Gaussian blurs the lightmap with some loss of detail. A-Trous reduces noise based on a threshold while maintaining edge detail.", null, null);
@@ -549,17 +525,12 @@ namespace UnityEditor
                                 if (m_PVRFilteringMode.intValue == (int)LightingSettings.FilterMode.Advanced && !m_PVRFilteringMode.hasMultipleDifferentValues)
                                 {
                                     // Check if the platform doesn't support denoising.
-                                    bool anyDenoisingSupported = (Lightmapping.IsOptixDenoiserSupported() || Lightmapping.IsOpenImageDenoiserSupported());
+                                    bool anyDenoisingSupported = Lightmapping.IsOpenImageDenoiserSupported();
 
                                     EditorGUI.indentLevel++;
                                     using (new EditorGUI.DisabledScope(!anyDenoisingSupported))
                                     {
-                                        DrawDenoiserTypeDropdown(m_PVRDenoiserTypeDirect, anyDenoisingSupported ? Styles.denoiserTypeDirect : Styles.denoisingWarningDirect, DenoiserTarget.Direct);
-
-                                        if (anyDenoisingSupported && !DenoiserSupported((LightingSettings.DenoiserType)m_PVRDenoiserTypeDirect.intValue))
-                                        {
-                                            EditorGUILayout.HelpBox(Styles.denoiserNotSupportedWarning.text, MessageType.Info);
-                                        }
+                                        DrawDenoiserCheckbox(m_PVRDenoiserTypeDirect, anyDenoisingSupported ? Styles.denoiserTypeDirect : Styles.denoisingWarningDirect);
                                     }
 
                                     EditorGUILayout.PropertyField(m_PVRFilterTypeDirect, Styles.filterTypeDirect);
@@ -579,12 +550,7 @@ namespace UnityEditor
 
                                     using (new EditorGUI.DisabledScope(!anyDenoisingSupported))
                                     {
-                                        DrawDenoiserTypeDropdown(m_PVRDenoiserTypeIndirect, anyDenoisingSupported ? Styles.denoiserTypeIndirect : Styles.denoisingWarningIndirect, DenoiserTarget.Indirect);
-
-                                        if (anyDenoisingSupported && !DenoiserSupported((LightingSettings.DenoiserType)m_PVRDenoiserTypeIndirect.intValue))
-                                        {
-                                            EditorGUILayout.HelpBox(Styles.denoiserNotSupportedWarning.text, MessageType.Info);
-                                        }
+                                        DrawDenoiserCheckbox(m_PVRDenoiserTypeIndirect, anyDenoisingSupported ? Styles.denoiserTypeIndirect : Styles.denoisingWarningIndirect);
                                     }
                                     EditorGUILayout.PropertyField(m_PVRFilterTypeIndirect, Styles.filterTypeIndirect);
 
@@ -605,12 +571,7 @@ namespace UnityEditor
 
                                         using (new EditorGUI.DisabledScope(!anyDenoisingSupported))
                                         {
-                                            DrawDenoiserTypeDropdown(m_PVRDenoiserTypeAO, anyDenoisingSupported ? Styles.denoiserTypeAO : Styles.denoisingWarningAO, DenoiserTarget.AO);
-
-                                            if (m_AmbientOcclusion.boolValue && anyDenoisingSupported && !DenoiserSupported((LightingSettings.DenoiserType)m_PVRDenoiserTypeAO.intValue))
-                                            {
-                                                EditorGUILayout.HelpBox(Styles.denoiserNotSupportedWarning.text, MessageType.Info);
-                                            }
+                                            DrawDenoiserCheckbox(m_PVRDenoiserTypeAO, anyDenoisingSupported ? Styles.denoiserTypeAO : Styles.denoisingWarningAO);
                                         }
                                         EditorGUILayout.PropertyField(m_PVRFilterTypeAO, Styles.filterTypeAO);
 
@@ -949,18 +910,6 @@ namespace UnityEditor
             GUILayout.EndHorizontal();
         }
 
-        static bool DenoiserSupported(LightingSettings.DenoiserType denoiserType)
-        {
-#pragma warning disable 618 // Suppress obsolete warning for Optix denoiser
-            if (denoiserType == LightingSettings.DenoiserType.Optix && !Lightmapping.IsOptixDenoiserSupported())
-                return false;
-#pragma warning restore 618
-            if (denoiserType == LightingSettings.DenoiserType.OpenImage && !Lightmapping.IsOpenImageDenoiserSupported())
-                return false;
-
-            return true;
-        }
-
         void OnMixedModeSelected(object userData)
         {
             m_MixedBakeMode.intValue = (int)userData;
@@ -983,56 +932,21 @@ namespace UnityEditor
             }
         }
 
-        void OnDirectDenoiserSelected(object userData)
-        {
-            m_PVRDenoiserTypeDirect.intValue = (int)userData;
-            m_PVRDenoiserTypeDirect.serializedObject.ApplyModifiedProperties();
-        }
-
-        void OnIndirectDenoiserSelected(object userData)
-        {
-            m_PVRDenoiserTypeIndirect.intValue = (int)userData;
-            m_PVRDenoiserTypeIndirect.serializedObject.ApplyModifiedProperties();
-        }
-
-        void OnAODenoiserSelected(object userData)
-        {
-            m_PVRDenoiserTypeAO.intValue = (int)userData;
-            m_PVRDenoiserTypeAO.serializedObject.ApplyModifiedProperties();
-        }
-
-        void DrawDenoiserTypeDropdown(SerializedProperty prop, GUIContent label, DenoiserTarget target)
+        static void DrawDenoiserCheckbox(SerializedProperty prop, GUIContent label)
         {
             var rect = EditorGUILayout.GetControlRect();
-            EditorGUI.BeginProperty(rect, label, prop);
-            rect = EditorGUI.PrefixLabel(rect, label);
+            label = EditorGUI.BeginProperty(rect, label, prop);
 
-            int index = Math.Max(0, Array.IndexOf(Styles.denoiserTypeValues, prop.intValue));
-
-            if (EditorGUI.DropdownButton(rect, Styles.denoiserTypeStrings[index], FocusType.Passive))
+            EditorGUI.BeginChangeCheck();
+            EditorGUI.showMixedValue = prop.hasMultipleDifferentValues;
+            bool enabled = EditorGUI.Toggle(rect, label, prop.intValue != (int)LightingSettings.DenoiserType.None);
+            EditorGUI.showMixedValue = false;
+            if (EditorGUI.EndChangeCheck())
             {
-                var menu = new GenericMenu();
-
-                for (int i = 0; i < Styles.denoiserTypeValues.Length; i++)
-                {
-                    int value = Styles.denoiserTypeValues[i];
-                    bool denoiserSupported = DenoiserSupported((LightingSettings.DenoiserType)value);
-                    bool selected = (value == prop.intValue);
-
-                    if (!denoiserSupported)
-                        menu.AddDisabledItem(Styles.denoiserTypeStrings[i], selected);
-                    else
-                    {
-                        if (target == DenoiserTarget.Direct)
-                            menu.AddItem(Styles.denoiserTypeStrings[i], selected, OnDirectDenoiserSelected, value);
-                        else if (target == DenoiserTarget.Indirect)
-                            menu.AddItem(Styles.denoiserTypeStrings[i], selected, OnIndirectDenoiserSelected, value);
-                        else if (target == DenoiserTarget.AO)
-                            menu.AddItem(Styles.denoiserTypeStrings[i], selected, OnAODenoiserSelected, value);
-                    }
-                }
-                menu.DropDown(rect);
+                prop.intValue = enabled ? (int)LightingSettings.DenoiserType.OpenImage : (int)LightingSettings.DenoiserType.None;
+                prop.serializedObject.ApplyModifiedProperties();
             }
+
             EditorGUI.EndProperty();
         }
 

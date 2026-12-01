@@ -186,13 +186,15 @@ namespace UnityEditor
 
                     using (var horizontal = new EditorGUILayout.HorizontalScope())
                     {
+                        GUILayout.Space(EditorGUI.indent);
+
                         if (TemplateGUIThumbnails.Length < 1)
                         {
                             GUILayout.Label(L10n.TextContent("No templates found.", null, null, null));
                         }
                         else
                         {
-                            int numCols = Mathf.Min((int)Mathf.Max((Screen.width - kWebTemplateGridPadding * 2.0f) / kThumbnailSize, 1.0f), TemplateGUIThumbnails.Length);
+                            int numCols = Mathf.Min((int)Mathf.Max((Screen.width - kWebTemplateGridPadding * 2.0f - EditorGUI.indent) / kThumbnailSize, 1.0f), TemplateGUIThumbnails.Length);
                             int numRows = Mathf.Max((int)Mathf.Ceil((float)TemplateGUIThumbnails.Length / (float)numCols), 1);
 
                             var updatedSelectedTemplateIndex =  ThumbnailList(

@@ -66,16 +66,19 @@ namespace UnityEditor.Build.Profile
             set => m_Subtarget = value;
         }
 
-        /// <summary>
-        /// Platform ID of the build profile.
-        /// Correspond to platform GUID in <see cref="BuildTargetDiscovery"/>
-        /// </summary>
         [SerializeField] string m_PlatformId;
-        [VisibleToOtherModules]
-        internal GUID platformGuid
+
+        /// <summary>
+        /// The GUID of the platform this build profile targets.
+        /// </summary>
+        /// <remarks>
+        /// This is the GUID for the underlying platform described by this build profile.
+        /// </remarks>
+        /// <seealso cref="GetInstalledPlatformModules"/>
+        public GUID platformGuid
         {
             get => new GUID(m_PlatformId);
-            set => m_PlatformId = value.ToString();
+            internal set => m_PlatformId = value.ToString();
         }
 
         /// <summary>
@@ -326,7 +329,9 @@ namespace UnityEditor.Build.Profile
                 return false;
             // Note: A platform build profile may have a non-null value even if its module is not installed.
             // This scenario is true for server platform profiles, which are the same type as the standalone one.
-            return platformBuildProfile != null && BuildProfileModuleUtil.IsModuleInstalled(platformGuid);
+            return platformBuildProfile != null
+                && BuildProfileModuleUtil.IsModuleInstalled(platformGuid)
+                && (!isMultiTarget || BuildProfileModuleUtil.IsBuildProfileLicensed(selectedPlatformGuid));
         }
 
         internal string GetLastRunnableBuildPathKey()
@@ -447,7 +452,7 @@ namespace UnityEditor.Build.Profile
                     buildProfilePlayerSettings.name = "Player Settings";
                     buildProfilePlayerSettings.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector;
                     // Defer the AssetDatabase mutation to avoid issues if OnEnable runs inside
-                    // an AssetDatabase refresh, domain reload, or serialization callback.
+                    // an AssetDatabase refresh, code reload, or serialization callback.
                     EditorApplication.delayCall += AttachBuildProfilePlayerSettingsSubasset;
                 }
             }
@@ -480,13 +485,13 @@ namespace UnityEditor.Build.Profile
                     EditorUserBuildSettings.SetCachedActiveProfileScenes(scenes);
             }
 
-            // OnDisable is called when entering play mode, during domain reloads, or when the object is destroyed.
+            // OnDisable is called when entering play mode, during code reloads, or when the object is destroyed.
             // Avoid removing player settings for the first two cases to prevent slow syncs (e.g., color space) caused by global manager updates.
             if (!EditorApplication.isUpdating)
             {
                 // Attach the in-memory subasset synchronously here — OnDisable runs in narrower contexts than
-                // OnEnable (object destroy, play mode entry, domain reload), and a deferred call would be lost
-                // across domain reload or editor quit. The helper is idempotent and self-guards.
+                // OnEnable (object destroy, play mode entry, code reload), and a deferred call would be lost
+                // across code reload or editor quit. The helper is idempotent and self-guards.
                 AttachBuildProfilePlayerSettingsSubasset();
 
                 RemovePlayerSettings();

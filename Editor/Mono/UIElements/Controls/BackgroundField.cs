@@ -43,6 +43,7 @@ namespace UnityEditor.UIElements
         readonly GradientField m_GradientColorsField;
         readonly AngleField m_GradientAngleField;
         float m_GradientAngle = Mathf.PI;
+        bool m_GradientAngleIsToCorner;
         AngleUnit m_GradientAngleUnit;
         readonly VisualElement m_GradientRadialOnlyContainer;
         readonly EnumField m_GradientShapeField;
@@ -123,6 +124,7 @@ namespace UnityEditor.UIElements
                 (radians, unit) =>
                 {
                     m_GradientAngle = radians;
+                    m_GradientAngleIsToCorner = false;
                     m_GradientAngleUnit = unit;
                     OnGradientControlChanged();
                 },
@@ -184,6 +186,7 @@ namespace UnityEditor.UIElements
             {
                 type = (GradientType)m_GradientTypeField.value,
                 angle = m_GradientAngle,
+                angleIsToCorner = m_GradientAngleIsToCorner,
                 angleUnit = m_GradientAngleUnit,
                 shape = (BackgroundGradientShape)m_GradientShapeField.value,
                 size = (BackgroundGradientSize)m_GradientSizeField.value,
@@ -210,6 +213,7 @@ namespace UnityEditor.UIElements
             {
                 m_GradientTypeField.SetValueWithoutNotify(g.type);
                 m_GradientAngle = g.angle;
+                m_GradientAngleIsToCorner = g.angleIsToCorner;
                 m_GradientAngleUnit = g.angleUnit;
                 m_GradientAngleField.SetValueWithoutNotify(RadiansToAngle(g.angle, g.angleUnit));
                 m_GradientShapeField.SetValueWithoutNotify(g.shape);

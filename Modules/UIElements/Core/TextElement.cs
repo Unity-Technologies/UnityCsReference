@@ -26,7 +26,7 @@ namespace UnityEngine.UIElements
     /// Base class for a <see cref="VisualElement"/> that displays text.
     /// </summary>
     /// <summary>
-    /// Use this as the super class if you are declaring a custom VisualElement that displays text. For example, <see cref="Button"/> or <see cref="Label"/> use this as their base class. For more information, refer to [[wiki:UIE-uxml-element-TextElement|UXML element TextElement]].
+    /// Use this as the super class if you are declaring a custom VisualElement that displays text. For example, <see cref="T:UnityEngine.UIElements.Button"/> or <see cref="T:UnityEngine.UIElements.Label"/> use this as their base class. For more information, refer to [[wiki:UIE-uxml-element-TextElement|UXML element TextElement]].
     /// </summary>
     [UxmlElement]
     public partial class TextElement : BindableElement, ITextElement, INotifyValueChanged<string>
@@ -107,6 +107,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal UITKTextHandle uitkTextHandle { get; set; }
 
         // From SelectingManipulator.HandleEventBubbleUp, EditingManipulator.HandleEventBubbleUp
@@ -793,7 +794,11 @@ namespace UnityEngine.UIElements
             return computedStyle.textOverflow == TextOverflow.Ellipsis && computedStyle.overflow == OverflowInternal.Hidden;
         }
 
-        internal bool hasFocus => elementPanel != null && elementPanel.focusController?.GetLeafFocusedElement() == this;
+        internal bool hasFocus
+        {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+            get => elementPanel != null && elementPanel.focusController?.GetLeafFocusedElement() == this;
+        }
         /// <summary>
         /// Computes the size needed to display a text string based on element style values such as font, font-size, word-wrap, and so on.
         /// </summary>

@@ -14,9 +14,8 @@ namespace UnityEngine.UIElements
     {
         None = 0,
         Document = 1 << 0,
-        Text = 1 << 1,
-        StyleSheet = 1 << 2,
-        All = Document | Text | StyleSheet
+        StyleSheet = 1 << 1,
+        All = Document | StyleSheet
     }
 
     [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]

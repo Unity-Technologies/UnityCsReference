@@ -43,7 +43,7 @@ class MSBuildCompilationBuildState
 
     private int ProgressId { get; set; }
 
-    public Task<BuildResultMessage> BuildAsync(bool restore, bool generateBinLog, string configuration, bool useNugetRestore)
+    public Task<BuildResultMessage> BuildAsync(bool restore, bool clean, bool generateBinLog, string configuration, bool useNugetRestore)
     {
         if (_compilerClient == null)
             throw new InvalidOperationException("Compiler client is not initialized");
@@ -61,7 +61,7 @@ class MSBuildCompilationBuildState
             using (new ProgressScope(ProgressId)){
                 _elapsed.Restart();
 
-                await using var asyncStream = _compilerClient.BuildStream(GetBuildParameters(configuration, useNugetRestore, generateBinLog, profilerOutputFile), CancellationTokenSource.Token);
+                await using var asyncStream = _compilerClient.BuildStream(GetBuildParameters(configuration, useNugetRestore, generateBinLog, profilerOutputFile, clean, restore), CancellationTokenSource.Token);
 
                 await foreach (var response in asyncStream.ReadAllAsync())
                 {
@@ -106,7 +106,7 @@ class MSBuildCompilationBuildState
         return Task.Run(async () => await _compilerClient.GetLastBuildResultAsync(GetBuildParameters(configuration, useNugetRestore)), CancellationTokenSource.Token);
     }
 
-    private static BuildParameters GetBuildParameters(string configuration, bool useNugetRestore, bool generateBinLog = false, string? profilerOutputFile = null)
+    private static BuildParameters GetBuildParameters(string configuration, bool useNugetRestore, bool generateBinLog = false, string? profilerOutputFile = null, bool clean = false, bool restore = false)
     {
         var dotnetSdk = Path.Combine(EditorApplication.applicationContentsPath, "DotNetSdk") + Path.DirectorySeparatorChar;
         var rootProject = Path.GetFullPath("Main.EntryPoint.csproj");
@@ -118,7 +118,9 @@ class MSBuildCompilationBuildState
             RootProject = rootProject,
             GenerateBinLog = generateBinLog,
             UseNugetRestore = useNugetRestore,
-            ProfilerOutputFile = profilerOutputFile
+            ProfilerOutputFile = profilerOutputFile,
+            Clean = clean,
+            Restore = restore,
         };
     }
 

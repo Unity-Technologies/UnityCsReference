@@ -218,6 +218,8 @@ namespace UnityEditor
 
         internal Rect scrollViewportRect => m_ScrollView.contentViewport.rect;
 
+        internal static readonly string k_PasteComponentAsNewMenuText = L10n.Tr("Paste Component As New", null);
+
         protected static partial class Styles
         {
             public static readonly GUIStyle preToolbar = "preToolbar";
@@ -267,11 +269,6 @@ namespace UnityEditor
             public static readonly string objectDisabledModuleWithDependencyWarningFormat = L10n.Tr(
                 "The built-in package '{0}', which is required by the package '{1}', which implements this component type, has been disabled in Package Manager. This object will be removed in play mode and from any builds you make."
             , null);
-
-            [NoAutoStaticsCleanup]
-            public static readonly SVC<float> lineSeparatorOffset = new SVC<float>("AC-Button", "--separator-line-top-offset");
-            [NoAutoStaticsCleanup]
-            public static readonly SVC<Color> lineSeparatorColor = new SVC<Color>("--theme-line-separator-color", Color.red);
 
             static Styles()
             {
@@ -390,6 +387,11 @@ namespace UnityEditor
 
             rootVisualElement.RegisterCallback<DragUpdatedEvent>(DragOverBottomArea);
             rootVisualElement.RegisterCallback<DragPerformEvent>(DragPerformInBottomArea);
+            rootVisualElement.RegisterCallback<PointerDownEvent>(OnPointerDownInEmptyArea);
+            rootVisualElement.RegisterCallback<PointerUpEvent>(OnPointerUpInEmptyArea);
+            rootVisualElement.RegisterCallback<PointerMoveEvent>(OnPointerMoveInEmptyArea);
+            rootVisualElement.RegisterCallback<KeyUpEvent>(OnKeyUpInEmptyArea);
+            rootVisualElement.RegisterCallback<ContextualMenuPopulateEvent>(PopulateEmptyAreaMenu);
             rootVisualElement.RegisterCallback<MouseEnterEvent>(OnMouseEnter);
             rootVisualElement.RegisterCallback<MouseLeaveEvent>(OnMouseLeave);
             rootVisualElement.RegisterCallback<FocusInEvent>(OnFocusIn);
@@ -438,7 +440,7 @@ namespace UnityEditor
 
             ClearPreviewables();
 
-            // Persist the live scroll offset so it survives a domain reload.
+            // Persist the live scroll offset so it survives a code reload.
             if (m_ScrollView != null)
                 m_LastVerticalScrollValue = m_ScrollView.verticalScroller.value;
 
@@ -449,6 +451,11 @@ namespace UnityEditor
 
             rootVisualElement.UnregisterCallback<DragUpdatedEvent>(DragOverBottomArea);
             rootVisualElement.UnregisterCallback<DragPerformEvent>(DragPerformInBottomArea);
+            rootVisualElement.UnregisterCallback<PointerDownEvent>(OnPointerDownInEmptyArea);
+            rootVisualElement.UnregisterCallback<PointerUpEvent>(OnPointerUpInEmptyArea);
+            rootVisualElement.UnregisterCallback<PointerMoveEvent>(OnPointerMoveInEmptyArea);
+            rootVisualElement.UnregisterCallback<KeyUpEvent>(OnKeyUpInEmptyArea);
+            rootVisualElement.UnregisterCallback<ContextualMenuPopulateEvent>(PopulateEmptyAreaMenu);
             rootVisualElement.UnregisterCallback<MouseEnterEvent>(OnMouseEnter);
             rootVisualElement.UnregisterCallback<MouseLeaveEvent>(OnMouseLeave);
             rootVisualElement.UnregisterCallback<FocusInEvent>(OnFocusIn);
@@ -1206,7 +1213,7 @@ namespace UnityEditor
         internal virtual void RebuildContentsContainers()
         {
             // Capture the live scroll offset before teardown so it survives the rebuild. Skip on the
-            // first rebuild after a domain reload, where the ScrollView is freshly at 0 and the
+            // first rebuild after a code reload, where the ScrollView is freshly at 0 and the
             // serialized value is authoritative.
             if (!m_FirstInitialize && m_ScrollView != null)
                 m_LastVerticalScrollValue = m_ScrollView.verticalScroller.value;
@@ -1746,6 +1753,101 @@ namespace UnityEditor
                 return;
 
             editorDragging.HandleDragPerformInBottomArea(tracker.activeEditors, bottomAreaDropRectangle, lastChild.layout);
+        }
+
+        void OnPointerDownInEmptyArea(PointerDownEvent evt) => ShowEmptyAreaMenuIfRequested(evt, evt);
+        void OnPointerUpInEmptyArea(PointerUpEvent evt) => ShowEmptyAreaMenuIfRequested(evt, evt);
+
+        // Chorded button presses arrive as pointer moves
+        void OnPointerMoveInEmptyArea(PointerMoveEvent evt) => ShowEmptyAreaMenuIfRequested(evt, evt);
+
+        void OnKeyUpInEmptyArea(KeyUpEvent evt) => ShowEmptyAreaMenuIfRequested(evt, null);
+
+        // The menu is only displayed when PopulateEmptyAreaMenu adds an item to it
+        void ShowEmptyAreaMenuIfRequested(EventBase evt, IPointerEvent pointerEvent)
+        {
+            var menuManager = rootVisualElement.panel?.contextualMenuManager;
+            if (menuManager == null || !menuManager.CheckIfEventMatches(evt))
+                return;
+
+            var element = evt.target as VisualElement;
+            bool isInEmptyArea = pointerEvent != null ? IsInEmptyArea(element, pointerEvent.position) : IsOutsideComponentEditors(element);
+            if (isInEmptyArea)
+                menuManager.DisplayMenuIfEventMatches(evt, m_ScrollView);
+        }
+
+        // The empty area is the scroll view content outside the component editors, which have their own menus.
+        internal bool IsInEmptyArea(VisualElement element, Vector2 worldPosition)
+        {
+            if (!IsOutsideComponentEditors(element) || !m_ScrollView.contentViewport.worldBound.Contains(worldPosition))
+                return false;
+
+            return editorsElement == null || !editorsElement.worldBound.Contains(worldPosition);
+        }
+
+        // Outside the component editors, which have their own menus. For the Menu key, the element is the focused one.
+        internal bool IsOutsideComponentEditors(VisualElement element)
+        {
+            if (element == null || m_ScrollView == null)
+                return false;
+
+            // The viewport ignores picking, so below the content the pointer reaches the scroll view's internals or ancestors
+            bool isScrollViewRelated = element == m_ScrollView || m_ScrollView.Contains(element) || element.Contains(m_ScrollView);
+            if (!isScrollViewRelated)
+                return false;
+
+            return editorsElement == null || (element != editorsElement && !editorsElement.Contains(element));
+        }
+
+        void PopulateEmptyAreaMenu(ContextualMenuPopulateEvent evt)
+        {
+            if (m_ScrollView == null || evt.target != m_ScrollView)
+                return;
+
+            var targets = GetEmptyAreaMenuTargets();
+            if (targets != null)
+                AppendEmptyAreaMenuItems(evt.menu, targets);
+        }
+
+        GameObject[] GetEmptyAreaMenuTargets()
+        {
+            Editor[] editors = tracker.activeEditors;
+            if (editors.Length == 0 || !RootEditorUtils.SupportsAddComponent(editors))
+                return null;
+
+            var editor = GetEditorAcceptingNewComponents(editors);
+            if (editor == null)
+                return null;
+
+            var targets = new List<GameObject>(editor.targets.Length);
+            foreach (var target in editor.targets)
+            {
+                if (target is GameObject gameObject && gameObject)
+                    targets.Add(gameObject);
+            }
+            return targets.Count > 0 ? targets.ToArray() : null;
+        }
+
+        // With nothing copied there is no menu; a copied component that can't be pasted shows a disabled item.
+        internal static void AppendEmptyAreaMenuItems(DropdownMenu menu, GameObject[] targets)
+        {
+            if (!ComponentUtility.HasComponentInPasteboard())
+                return;
+
+            var transformIds = GetTransformIds(targets);
+            if (ComponentUtility.PasteComponentAsNew_Internal(transformIds, true))
+                menu.AppendAction(k_PasteComponentAsNewMenuText, _ => ComponentUtility.PasteComponentAsNew_Internal(transformIds, false));
+            else
+                menu.AppendAction(k_PasteComponentAsNewMenuText, null, DropdownMenuAction.Status.Disabled);
+        }
+
+        // PasteComponentAsNew_Internal pastes onto the GameObject that owns each given component.
+        static EntityId[] GetTransformIds(GameObject[] gameObjects)
+        {
+            var ids = new EntityId[gameObjects.Length];
+            for (int i = 0; i < gameObjects.Length; ++i)
+                ids[i] = gameObjects[i] ? gameObjects[i].transform.GetEntityId() : EntityId.None;
+            return ids;
         }
 
         internal virtual Editor GetLastInteractedEditor()
@@ -2538,7 +2640,7 @@ namespace UnityEditor
                 }
                 catch (Editor.SerializedObjectNotCreatableException)
                 {
-                    // This can happen after a domain reload when the
+                    // This can happen after a code reload when the
                     // target is a pure c# object, like a MonoBehaviour
                     // We'll just attempt to recreate the EditorElement on the next frame
                     // see case 1147234
@@ -2844,30 +2946,34 @@ namespace UnityEditor
             return editors[0] as AssetImporterEditor;
         }
 
-        private void AddComponentButton(Editor[] editors)
+        // The editor of the GameObjects that components can be added to, or null when components can't be added.
+        Editor GetEditorAcceptingNewComponents(Editor[] editors)
         {
-            // Don't show the Add Component button if we are not showing imported objects for Asset Importers
+            // Don't add components if we are not showing imported objects for Asset Importers
             var assetImporter = GetAssetImporter(editors);
             if (assetImporter != null && !assetImporter.showImportedObject)
-                return;
+                return null;
 
             Editor editor = InspectorWindowUtils.GetFirstNonImportInspectorEditor(editors);
+            if (editor == null || editor.target == null || editor.target is not GameObject || !editor.IsEnabled())
+                return null;
 
-            if (editor != null && editor.target != null && editor.target is GameObject && editor.IsEnabled())
+            if (ModeService.HasExecuteHandler("inspector_read_only") && ModeService.Execute("inspector_read_only", editor.target))
+                return null;
+
+            return editor;
+        }
+
+        private void AddComponentButton(Editor[] editors)
+        {
+            Editor editor = GetEditorAcceptingNewComponents(editors);
+            if (editor != null)
             {
-                if (ModeService.HasExecuteHandler("inspector_read_only") && ModeService.Execute("inspector_read_only", editor.target))
-                    return;
-
                 EditorGUILayout.BeginHorizontal(GUIContent.none, GUIStyle.none, GUILayout.Height(kAddComponentButtonHeight));
                 {
                     GUILayout.FlexibleSpace();
                     var content = Styles.addComponentLabel;
                     Rect rect = GUILayoutUtility.GetRect(content, Styles.addComponentButtonStyle);
-
-                    // Visually separates the Add Component button from the existing components
-                    if (Event.current.type == EventType.Repaint)
-                        DrawSplitLine(rect.y);
-                    rect.y += 9;
 
                     if (EditorGUI.DropdownButton(rect, content, FocusType.Passive, Styles.addComponentButtonStyle) ||
                         m_OpenAddComponentMenu && Event.current.type == EventType.Repaint)
@@ -2901,13 +3007,6 @@ namespace UnityEditor
             }
 
             return true;
-        }
-
-        private void DrawSplitLine(float y)
-        {
-            Rect position = new Rect(0, y - Styles.lineSeparatorOffset, m_Pos.width + 1, 1);
-            using (new GUI.ColorScope(Styles.lineSeparatorColor * GUI.color))
-                GUI.DrawTexture(position, EditorGUIUtility.whiteTexture);
         }
 
         private Dictionary<EntityId, IEditorElement> ProcessEditorElementsToRebuild(Editor[] editors)

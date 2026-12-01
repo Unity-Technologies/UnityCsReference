@@ -588,7 +588,7 @@ namespace UnityEditor
     // reloading (life time: session of Editor, not persisted to disk)
     class FavoritesEntityIds : ScriptableSingleton<FavoritesEntityIds>
     {
-        // This list is serializable so survives domain reloading
+        // This list is serializable so survives code reloading
         List<IdPair> m_AllocatedEntityIds = [];
 
         // These dictionaries are not serializable so built on demand for performance
@@ -604,7 +604,7 @@ namespace UnityEditor
             if (m_LookupEntityId.TryGetValue(id, out var entityId))
                 return entityId;
 
-            // Fallback to list traversal (should only happen once per id, at startup and after domain reloading)
+            // Fallback to list traversal (should only happen once per id, at startup and after code reloading)
             foreach (var pair in m_AllocatedEntityIds)
             {
                 if (pair.id == id)
@@ -637,7 +637,7 @@ namespace UnityEditor
                 return true;
             }
 
-            // Fallback to list traversal (should only happen once per id, at startup and after domain reloading)
+            // Fallback to list traversal (should only happen once per id, at startup and after code reloading)
             foreach (var pair in m_AllocatedEntityIds)
             {
                 if (pair.entityId == entityId)

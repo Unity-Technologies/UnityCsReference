@@ -8,11 +8,15 @@ namespace Unity.Scripting.LifecycleManagement
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
     internal sealed class BurstInitializeAttribute : LifecycleAttributeBase
     {
+        public BurstInitializeAttribute() { }
+        internal BurstInitializeAttribute(bool allowsBindingsCalls) { AllowsBindingsCalls = allowsBindingsCalls; }
     }
 
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
     internal sealed class BurstCleanupAttribute : LifecycleAttributeBase
     {
+        public BurstCleanupAttribute() { }
+        internal BurstCleanupAttribute(bool allowsBindingsCalls) { AllowsBindingsCalls = allowsBindingsCalls; }
     }
 
     internal sealed class BurstScope : ImplicitLifecycleScope

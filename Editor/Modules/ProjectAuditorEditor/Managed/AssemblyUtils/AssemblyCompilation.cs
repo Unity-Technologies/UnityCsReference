@@ -202,7 +202,9 @@ namespace Unity.ProjectAuditor.Editor.AssemblyUtils
         {
             if ((CodeAnalysisFlags & CodeAnalysisFlags.Editor) != 0)
             {
+#pragma warning disable CS0618 // GetAssemblies is obsolete; moving to CompilationPipeline.GetProjects is a follow-up
                 editorAssemblies = UnityEditor.Compilation.CompilationPipeline.GetAssemblies(AssembliesType.Editor);
+#pragma warning restore CS0618
 #pragma warning disable UAC2001 // Avoid Linq
                 editorAssemblies = editorAssemblies.Where(a => (a.flags & AssemblyFlags.EditorAssembly) != 0).ToArray();
 #pragma warning restore UAC2001
@@ -226,10 +228,12 @@ namespace Unity.ProjectAuditor.Editor.AssemblyUtils
 
             if ((CodeAnalysisFlags & CodeAnalysisFlags.Player) != 0)
             {
+#pragma warning disable CS0618 // GetAssemblies is obsolete; moving to CompilationPipeline.GetProjects is a follow-up
                 if ((CodeAnalysisFlags & CodeAnalysisFlags.Tests) != 0)
                     playerAssemblies = UnityEditor.Compilation.CompilationPipeline.GetAssemblies(AssembliesType.Player);
                 else
                     playerAssemblies = UnityEditor.Compilation.CompilationPipeline.GetAssemblies(AssembliesType.PlayerWithoutTestAssemblies);
+#pragma warning restore CS0618
             }
             else
             {
@@ -428,7 +432,9 @@ namespace Unity.ProjectAuditor.Editor.AssemblyUtils
 
             if (responseFiles != null && responseFiles.Length > 0)
             {
+#pragma warning disable CS0618 // GetSystemAssemblyDirectories is obsolete; this path only runs with Bee
                 var systemReferenceDirectories = UnityEditor.Compilation.CompilationPipeline.GetSystemAssemblyDirectories(assembly.compilerOptions.ApiCompatibilityLevel);
+#pragma warning restore CS0618
 
                 foreach (var responseFile in responseFiles)
                 {
@@ -469,7 +475,9 @@ namespace Unity.ProjectAuditor.Editor.AssemblyUtils
                 bool isEditorOnly = (assembly.flags & AssemblyFlags.EditorAssembly) != 0;
                 if (assembly.compilerOptions.ApiCompatibilityLevel == ApiCompatibilityLevel.NET || (isEditorOnly && editorAssembliesUseNet))
                 {
+#pragma warning disable CS0618 // GetSystemAssemblyDirectories is obsolete; this path only runs with Bee
                     m_NetReferenceDirectories.UnionWith(UnityEditor.Compilation.CompilationPipeline.GetSystemAssemblyDirectories(ApiCompatibilityLevel.NET));
+#pragma warning restore CS0618
                     return;
                 }
             }

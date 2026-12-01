@@ -4,10 +4,9 @@
 
 using System;
 using System.Diagnostics;
-using Unity.Animations;
+using System.Runtime.CompilerServices;
 using Unity.Burst;
 using Unity.Collections.LowLevel.Unsafe;
-using Unity.Entities;
 using UnityEngine.Bindings;
 
 namespace UnityEngine
@@ -23,7 +22,8 @@ namespace UnityEngine
     ///
     /// The data stays alive until you call <see cref="Dispose"/>, even if the object is destroyed or its data is
     /// replaced, so always dispose the reference when you finish with it. Use <see cref="Clone"/> to get another
-    /// reference that you dispose separately, for example to give another thread its own reference.
+    /// reference that you dispose separately, for example to give another thread its own reference. Safety checks are
+    /// always enabled in the Unity Editor and never in a built player.
     ///
     /// You can't store the reference in serialized data. Reference the BlobObject itself instead.
     ///
@@ -39,6 +39,7 @@ namespace UnityEngine
     public struct BlobObjectReference<T> : IDisposable where T : unmanaged
     {
         BlobObjectReference m_Reference;
+        ulong m_LeakToken;
 
         /// <summary>
         /// Hash that identifies the type of the blob root, used to check that a BlobObject stores the type you expect.
@@ -83,11 +84,17 @@ namespace UnityEngine
             return blobData != null ? blobData + BlobObject.k_BlobAssetHeaderSize : null;
         }
 
+        // Size of the blob, without its BlobAssetHeader
+        [VisibleToOtherModules("UnityEngine.AnimationCoreModule")]
+        internal readonly uint PayloadSize => IsValid ? m_Reference.BlobSize - BlobObject.k_BlobAssetHeaderSize : 0;
+
         // Thread safe
         [VisibleToOtherModules("UnityEngine.AnimationCoreModule")]
-        internal BlobObjectReference(BlobObjectReference reference)
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal unsafe BlobObjectReference(BlobObjectReference reference)
         {
             m_Reference = reference;
+            m_LeakToken = reference.BlobData != null ? BlobObjectReference.AcquireLeakToken(1) : 0;
         }
 
         /// <summary>
@@ -127,39 +134,6 @@ namespace UnityEngine
         }
 
         /// <summary>
-        /// Returns a blob asset reference to the data that this reference points to.
-        /// </summary>
-        /// <remarks>
-        /// Use this method to read the blob data through the `Value` property of the returned
-        /// <see cref="BlobAssetReference{T}"/>. The returned value is a view of the data, not a copy. It stays valid
-        /// only until you dispose this reference, and you must not dispose the returned value yourself.
-        /// </remarks>
-        /// <returns>The blob asset reference to the data. The value is a default value if <see cref="IsValid"/> is
-        /// `false`.</returns>
-        public readonly unsafe BlobAssetReference<T> AsBlobAssetReference()
-        {
-            return BlobAssetExtensions.CreateBorrowedBlobAssetReference<T>(GetUnsafeRootPtr());
-        }
-
-        /// <summary>
-        /// Converts a blob object reference to a blob asset reference to the same data.
-        /// </summary>
-        /// <remarks>
-        /// The result is a view of the data, not a copy. It is the same value that <see cref="AsBlobAssetReference"/>
-        /// returns, and it is a default value if <see cref="IsValid"/> is `false`.
-        ///
-        /// The result stays valid only until you dispose the `BlobObjectReference`. Don't dispose the result yourself,
-        /// and don't keep it after you dispose the `BlobObjectReference`. Reading the data
-        /// after the dispose is undefined behavior. Call `AsBlobAssetReference` when you want the dependency on the
-        /// reference to be visible in your code.
-        /// </remarks>
-        /// <param name="reference">The reference to convert.</param>
-        /// <returns>The blob asset reference to the same data. The value is a default value if <see cref="IsValid"/> is
-        /// `false`.</returns>
-        public static implicit operator BlobAssetReference<T>(BlobObjectReference<T> reference) =>
-            reference.AsBlobAssetReference();
-
-        /// <summary>
         /// Acquires another reference to the same data. Both references must be disposed.
         /// </summary>
         /// <remarks>
@@ -174,15 +148,26 @@ namespace UnityEngine
         /// Releases this reference to the blob data.
         /// </summary>
         /// <remarks>
-        /// After you call this method, <see cref="IsValid"/> is `false` for this copy and you must not use pointers,
-        /// blob asset references, or references to the <see cref="Value"/> that you obtained from it. Disposing a
-        /// default or already disposed reference has no effect.
+        /// After you call this method, <see cref="IsValid"/> is `false` for this copy and you must not use pointers or
+        /// references to the <see cref="Value"/> that you obtained from it. This method is thread safe.
         ///
         /// Copies of the struct share the same underlying reference, and disposing one copy doesn't invalidate the
-        /// others. Dispose only one copy of each reference, and use <see cref="Clone"/> to get an independent one. This
-        /// method is thread safe.
+        /// others. Dispose only one copy of each reference, and use <see cref="Clone"/> to get an independent one.
+        ///
+        /// Disposing a default reference has no effect. Calling this method again on the same variable also has no
+        /// effect. If safety checks are enabled, disposing a copy after you dispose a different copy of the same
+        /// reference throws an `ObjectDisposedException`.
         /// </remarks>
-        public void Dispose() => m_Reference.Dispose();
+        public void Dispose()
+        {
+            if (m_LeakToken != 0)
+            {
+                if (!BlobObjectReference.ReleaseLeakToken(m_LeakToken))
+                    throw new ObjectDisposedException("This BlobObjectReference<T> was already disposed through another copy. Dispose only one copy of each reference, and use Clone to get an independent one.");
+                m_LeakToken = 0;
+            }
+            m_Reference.Dispose();
+        }
     }
 
     struct BlobTypeHashContext

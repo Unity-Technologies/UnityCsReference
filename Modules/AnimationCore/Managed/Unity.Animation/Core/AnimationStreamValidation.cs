@@ -12,7 +12,7 @@ using Unity.Mathematics;
 namespace Unity.Animations
 {
     [GenerateTestsForBurstCompatibility]
-    public partial struct AnimationStream
+    public ref partial struct AnimationStream
     {
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
         internal readonly void ValidateIsNotNull()
@@ -156,9 +156,9 @@ namespace Unity.Animations
         }
 
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
-        internal readonly void ValidateCompatibility(BlobAssetReference<ClipInstance> clipInstance)
+        internal readonly void ValidateCompatibility(ref ClipInstance clipInstance)
         {
-            if (RigId != clipInstance.Value.RigId)
+            if (RigId != clipInstance.RigId)
                 throw new System.InvalidOperationException("The ClipSampler was created for another RigDefinition than the one of this AnimationStream.");
         }
 
@@ -171,6 +171,6 @@ namespace Unity.Animations
         }
 
         // Address of the RigDefinition blob, which identifies the rig
-        internal readonly unsafe ulong RigId => (ulong)m_Rig.GetUnsafePtr();
+        internal readonly unsafe ulong RigId => (ulong)m_Rig.m_Ptr;
     }
 }

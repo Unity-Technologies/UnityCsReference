@@ -153,10 +153,7 @@ namespace UnityEditor.Build.Analysis
             });
             m_ListView.selectionChanged += _ => OnListSelectionChanged();
             m_ListView.columnSortingChanged += () =>
-            {
-                ApplySort();
-                m_ListView.RefreshItems();
-            };
+                SortSelectionUtility.SortKeepingSelection(m_ListView, m_FilteredIndices, ApplySort);
         }
 
         /// <param name="rootStepName">

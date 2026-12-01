@@ -11,6 +11,8 @@ namespace UnityEditor.PackageManager.UI.Internal
 {
     internal class PackageDetailsVersionHistoryItem : VisualElement
     {
+        private const string k_InstalledAsDependencyClass = "installedAsDependency";
+
         public IPackageVersion version => m_Version;
         public bool expanded => versionHistoryItemToggle.value;
         public PackageAction action { get; }
@@ -22,7 +24,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         private readonly IUpmCache m_UpmCache;
         private readonly IPackageLinkFactory m_PackageLinkFactory;
 
-        private PackageDynamicTagLabel m_VersionHistoryItemTag;
+        private readonly VersionHistoryItemDynamicTagLabel m_VersionHistoryItemTag;
 
         public event Action<bool> onToggleChanged = delegate {};
 
@@ -46,8 +48,10 @@ namespace UnityEditor.PackageManager.UI.Internal
             Add(root);
             m_Cache = new VisualElementCache(root);
 
-            m_VersionHistoryItemTag = new PackageDynamicTagLabel(true);
-            versionHistoryItemToggleLeftContainer.Insert(0, m_VersionHistoryItemTag);
+            requestedLabel.text = L10n.Tr("Requested", null);
+
+            m_VersionHistoryItemTag = new VersionHistoryItemDynamicTagLabel { name = "versionHistoryItemTag" };
+            versionHistoryItemToggleLeftContainer.Add(m_VersionHistoryItemTag);
 
             var versionHistoryChangelogLink = m_PackageLinkFactory.CreateVersionHistoryChangelogLink(version);
             if (versionHistoryChangelogLink?.isVisible == true)
@@ -61,10 +65,11 @@ namespace UnityEditor.PackageManager.UI.Internal
             });
 
             this.action = action;
+            UIUtils.SetElementDisplay(versionHistoryItemActionContainer, action != null);
             if (action != null)
             {
                 m_Button = new PackageToolBarSimpleButton(action);
-                versionHistoryItemToggleRightContainer.Add(m_Button.element);
+                versionHistoryItemActionContainer.Add(m_Button.element);
             }
             Refresh();
         }
@@ -97,24 +102,17 @@ namespace UnityEditor.PackageManager.UI.Internal
 
         private void RefreshState()
         {
-            versionHistoryItemState.text = string.Empty;
-            versionHistoryItemState.tooltip = string.Empty;
+            var primary = m_Version?.package.versions.primary;
+            var isInstalled = m_Version != null && m_Version == primary && m_Version.isInstalled;
+            var isInstalledAsDependency = isInstalled && !m_Version.isDirectDependency;
+            UIUtils.SetElementDisplay(versionHistoryItemInstalledIcon, isInstalled);
+            versionHistoryItemInstalledIcon.EnableInClassList(k_InstalledAsDependencyClass, isInstalledAsDependency);
+            versionHistoryItemInstalledIcon.tooltip = !isInstalled ? string.Empty
+                : isInstalledAsDependency ? L10n.Tr("Installed as dependency", null) : L10n.Tr("Installed", null);
 
-            if (m_Version == null)
-                return;
-
-            var primary = m_Version.package.versions.primary;
-            if (m_Version == primary && m_Version.isInstalled)
-                versionHistoryItemState.text = m_Version.isDirectDependency ? L10n.Tr("Installed", null) : L10n.Tr("Installed as dependency", null);
-            else if (m_Version != primary && primary.versionInManifest == m_Version.versionString)
-                versionHistoryItemState.text = L10n.Tr("Requested", null);
-            else if (m_Version == m_Version.package.versions.recommended)
-            {
-                versionHistoryItemState.text = L10n.Tr("Recommended", null);
-                versionHistoryItemState.tooltip = L10n.Tr("Recommended for this Unity release", null);
-            }
-            else if (m_Version == m_Version.package.versions.latest)
-                versionHistoryItemState.text = L10n.Tr("Latest", null);
+            // We don't have an icon for the requested state, so for now we keep it as a label
+            var isRequested = m_Version != null && m_Version != primary && primary.versionInManifest == m_Version.versionString;
+            UIUtils.SetElementDisplay(requestedLabel, isRequested);
         }
 
         private void RefreshContent()
@@ -285,8 +283,9 @@ namespace UnityEditor.PackageManager.UI.Internal
 
         private Toggle versionHistoryItemToggle => m_Cache.Get<Toggle>("versionHistoryItemToggle");
         private VisualElement versionHistoryItemToggleLeftContainer => m_Cache.Get<VisualElement>("versionHistoryItemToggleLeftContainer");
-        private SelectableLabel versionHistoryItemState => m_Cache.Get<SelectableLabel>("versionHistoryItemState");
-        private VisualElement versionHistoryItemToggleRightContainer => m_Cache.Get<VisualElement>("versionHistoryItemToggleRightContainer");
+        private VisualElement versionHistoryItemInstalledIcon => m_Cache.Get<VisualElement>("versionHistoryItemInstalledIcon");
+        private SelectableLabel requestedLabel => m_Cache.Get<SelectableLabel>("requestedLabel");
+        private VisualElement versionHistoryItemActionContainer => m_Cache.Get<VisualElement>("versionHistoryItemActionContainer");
         private HelpBox deprecatedVersionErrorInfoBox => m_Cache.Get<HelpBox>("deprecatedVersionErrorInfoBox");
         private VisualElement versionHistoryItemContainer => m_Cache.Get<VisualElement>("versionHistoryItemContainer");
         private VisualElement versionHistoryItemReleaseContainer => m_Cache.Get<VisualElement>("versionHistoryItemReleaseContainer");

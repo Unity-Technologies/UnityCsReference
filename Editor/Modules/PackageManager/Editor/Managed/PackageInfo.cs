@@ -286,7 +286,7 @@ namespace UnityEditor.PackageManager
                 return null;
 
             // See if there is an asmdef file for this assembly - use it if so
-            var asmdefPath = CompilationPipeline.GetAssemblyDefinitionFilePathFromAssemblyName(fullPath);
+            var asmdefPath = CompilationPipeline.FindAssemblyDefinitionFilePathFromAssemblyName(fullPath);
             if (!String.IsNullOrEmpty(asmdefPath))
                 return FindForAssetPath(asmdefPath);
 
@@ -331,7 +331,7 @@ namespace UnityEditor.PackageManager
             foreach (string assemblyPath in assemblyPaths)
             {
                 // See if there is an asmdef file for this assembly - use it if so
-                var asmdefPath = CompilationPipeline.GetAssemblyDefinitionFilePathFromAssemblyName(assemblyPath);
+                var asmdefPath = CompilationPipeline.FindAssemblyDefinitionFilePathFromAssemblyName(assemblyPath);
                 pathsToProcess.Add(String.IsNullOrEmpty(asmdefPath) ? assemblyPath : asmdefPath);
             }
 

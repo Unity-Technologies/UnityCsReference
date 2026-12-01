@@ -20,6 +20,7 @@ namespace UnityEditor.Build.Profile
         readonly Label m_RequiredIndicator;
         readonly Label m_DeprecatedIndicator;
         readonly Label m_EntitledIndicator;
+        readonly Label m_NDAIndicator;
         readonly Label m_InstalledIndicator;
         readonly Label m_Description;
         readonly Label m_Publisher;
@@ -55,6 +56,9 @@ namespace UnityEditor.Build.Profile
             m_EntitledIndicator = this.Q<Label>("package-list-label-entitled");
             m_EntitledIndicator.text = TrText.entitled;
             m_EntitledIndicator.tooltip = TrText.entitledTooltip;
+            m_NDAIndicator = this.Q<Label>("package-list-label-nda");
+            m_NDAIndicator.text = TrText.nda;
+            m_NDAIndicator.tooltip = TrText.ndaPackageTooltip;
             m_InstalledIndicator = this.Q<Label>("package-list-label-installed");
             m_InstalledIndicator.tooltip = TrText.packageInstalled;
             m_Description = this.Q<Label>("package-list-description");
@@ -82,7 +86,9 @@ namespace UnityEditor.Build.Profile
                     SetDeprecatedIndicator(false);
                     m_DeprecatedIndicator.tooltip = string.Empty;
                     SetEntitledIndicator(false);
+                    SetNDAIndicator(false);
                     m_ShouldInstallToggle.SetEnabled(false);
+                    m_ShouldInstallToggle.tooltip = string.Empty;
 
                     if (!entry.hasThumbnail)
                         m_ThumbnailPlaceholder.Hide();
@@ -101,8 +107,10 @@ namespace UnityEditor.Build.Profile
                     SetDeprecatedIndicator(entry.deprecated);
                     m_DeprecatedIndicator.tooltip = entry.deprecationTooltip;
                     SetEntitledIndicator(entry.entitled);
+                    SetNDAIndicator(entry.isNDA);
                     m_ShouldInstallToggle.SetValueWithoutNotify(entry.shouldInstalled || entry.isInstalled);
-                    m_ShouldInstallToggle.SetEnabled(!entry.required && !entry.isInstalled);
+                    m_ShouldInstallToggle.SetEnabled(!entry.blocked && !entry.required && !entry.isInstalled);
+                    m_ShouldInstallToggle.tooltip = entry.blocked ? TrText.ndaPackageNoAccessTooltip : string.Empty;
                     m_Description.text = entry.description;
 
                     if (string.IsNullOrEmpty(entry.publisher))
@@ -182,6 +190,14 @@ namespace UnityEditor.Build.Profile
                 m_EntitledIndicator.Show();
             else
                 m_EntitledIndicator.Hide();
+        }
+
+        void SetNDAIndicator(bool active)
+        {
+            if (active)
+                m_NDAIndicator.Show();
+            else
+                m_NDAIndicator.Hide();
         }
 
         void SetDeprecatedIndicator(bool active)

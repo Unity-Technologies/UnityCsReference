@@ -66,7 +66,7 @@ namespace UnityEditor.PackageManager.UI.Internal
                         return PackageState.Warning;
                 }
 
-                if (numErrors > 0 && numWarnings == numErrors || isDeprecated)
+                if (numErrors > 0 && numWarnings == numErrors || isDeprecated || primary.isInstalled && primary.editorCompatibility.compatibilityLevel != EditorCompatibilityLevel.Compatible)
                     return PackageState.Warning;
 
                 if (primary.HasTag(PackageTag.Custom))

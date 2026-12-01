@@ -4,6 +4,7 @@
 
 using System;
 using Unity.Collections.LowLevel.Unsafe;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
@@ -38,6 +39,7 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Creates from either an enum or a <see cref="StyleKeyword"/>.
         /// </summary>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         public StyleEnum(T v)
             : this(v, StyleKeyword.Undefined)
         {}
@@ -45,10 +47,12 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Creates from either an enum or a <see cref="StyleKeyword"/>.
         /// </summary>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         public StyleEnum(StyleKeyword keyword)
             : this(default(T), keyword)
         {}
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal StyleEnum(T v, StyleKeyword keyword)
         {
             m_Keyword = keyword;

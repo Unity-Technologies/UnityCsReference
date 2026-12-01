@@ -175,7 +175,6 @@ namespace UnityEditor
             EditorToolbarUtility.LoadStyleSheets("MainToolbar", overlayCanvas.rootVisualElement);
 
             rootVisualElement.style.unityEditorTextRenderingMode = new StyleEnum<EditorTextRenderingMode>(EditorTextSettings.GetEditorTextRenderingMode());
-            rootVisualElement.style.unityTextGenerator = new StyleEnum<TextGeneratorType>(EditorTextSettings.GetEditorTextGeneratorType());
 
             windowFocusChanged += () => { editModeActive = false; };
 

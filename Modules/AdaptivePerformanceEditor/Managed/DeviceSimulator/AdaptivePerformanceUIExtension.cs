@@ -778,9 +778,9 @@ namespace UnityEditor.AdaptivePerformance.Editor
         {
             if (state == PlayModeStateChange.EnteredPlayMode)
             {
-                // Under FEPM (no domain reload) the Holder singleton persists across the play-mode transition but its subsystem fields are transiently
+                // Under FEPM (no code reload) the Holder singleton persists across the play-mode transition but its subsystem fields are transiently
                 // null while the runtime re-wires. Defer the sync + subscribe + Update-register sequence to a bootstrap tick that runs it once every subsystem is populated. On a
-                // normal domain-reload play-mode entry the subsystems are already up on the first tick, so this adds at most one frame of latency.
+                // normal code-reload play-mode entry the subsystems are already up on the first tick, so this adds at most one frame of latency.
                 EditorApplication.update += TryEnteredPlayModeSetup;
             }
             else

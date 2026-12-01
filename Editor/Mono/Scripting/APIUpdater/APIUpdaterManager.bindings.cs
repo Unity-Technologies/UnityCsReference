@@ -80,7 +80,7 @@ namespace UnityEditorInternal.APIUpdating
 
         internal static extern bool AskForConsent(string[] assemblyPaths);
 
-        // These methods are used to persist the list of assemblies to be updated in the native side in order to preserve this list across domain reloads.
+        // These methods are used to persist the list of assemblies to be updated in the native side in order to preserve this list across code reloads.
         static extern void ResetListOfAssembliesToBeUpdateInNativeSide();
         static extern void AddAssemblyToBeUpdatedInNativeSide(string assemblyName, string assemblyPath, string[] assemblyUpdateConfigSources);
         static extern bool GetAndRemoveAssemblyToBeUpdatedFromNative(out string outAssemblyName, out string outAssemblyPath, [Out,NotNull] List<string> outUpdateConfigSources);
@@ -151,7 +151,7 @@ namespace UnityEditorInternal.APIUpdating
 
 
         /*
-         * We store this list at native side so it don't get lost at domain reloads
+         * We store this list at native side so it don't get lost at code reloads
          * Code should call `GetAssembliesToBeUpdated()` instead of using `assembliesToUpdate` direclty.
          */
         private static void PersistListOfAssembliesToUpdate()

@@ -37,6 +37,7 @@ namespace UnityEngine.UIElements
             m_IsNone = false;
         }
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static Scale Initial()
         {
             return new Scale(Vector3.one);

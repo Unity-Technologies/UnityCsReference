@@ -220,6 +220,9 @@ namespace Unity.Entities
         /// </summary>
         public float MaximumDeltaTime;
 
+        internal EntityQuery m_TimeSingletonQuery;
+        byte m_QuitUpdate;
+
         byte m_AllowGetSystem;
 
         internal delegate void UnmanagedUpdateSignature(void* pSystemState);
@@ -233,6 +236,12 @@ namespace Unity.Entities
         public int Version { get; private set; }
         internal void BumpVersion() => Version++;
 
+        public bool QuitUpdate
+        {
+            get => m_QuitUpdate != 0;
+            set => m_QuitUpdate = value ? (byte)1 : (byte)0;
+        }
+
         public bool AllowGetSystem
         {
             get => m_AllowGetSystem != 0;
@@ -240,7 +249,6 @@ namespace Unity.Entities
         }
 
         internal WorldUnmanagedImpl(
-            World worldManaged,
             ulong sequenceNumber,
             WorldFlags flags,
             AllocatorHelper<AutoFreeAllocator> worldAllocatorHelper,
@@ -378,7 +386,7 @@ namespace Unity.Entities
             FreeSlot(handle, statePtr);
         }
 
-        private SystemHandle GetExistingUnmanagedSystem(long typeHash)
+        internal SystemHandle GetExistingUnmanagedSystem(long typeHash)
         {
             if (!_unmanagedSlotByTypeHash.TryGetFirstValue(typeHash, out ushort candidate, out var iterator))
                 return SystemHandle.Null;
@@ -481,20 +489,20 @@ namespace Unity.Entities
             FreeSlot(sysHandle.m_Handle);
         }
 
-        private SystemHandle CreateUnmanagedSystemInternal(World self, int structSize, long typeHash, int typeIndex, out void* systemPtr, bool callOnCreate)
+        private SystemHandle CreateUnmanagedSystemInternal(int structSize, long typeHash, int typeIndex, out void* systemPtr, bool callOnCreate)
         {
             var metaIndex = SystemBaseRegistry.GetSystemTypeMetaIndex(typeHash);
             if (metaIndex == -1)
                 throw new ArgumentException($"Type {TypeManager.GetSystemName(typeIndex)} couldn't be found in the SystemRegistry. (This is likely a bug in an ILPostprocessor.)");
 
             var statePtr = _stateMemory.Alloc(out var handle, out var version, typeHash);
-            var systemEntity = CreateSystemEntity(self, typeIndex, statePtr);
+            var systemEntity = CreateSystemEntity(typeIndex, statePtr);
 
             var systemHandle = new SystemHandle(systemEntity, handle, version, (uint) SequenceNumber);
 
             systemPtr = Memory.Unmanaged.Allocate(structSize, 16, Allocator.Persistent);
             UnsafeUtility.MemClear(systemPtr, structSize);
-            statePtr->InitUnmanaged(self, systemHandle, metaIndex, systemPtr);
+            statePtr->InitUnmanaged(m_EntityManager.WorldUnmanaged, systemHandle, metaIndex, systemPtr);
 
             ++Version;
 
@@ -513,20 +521,20 @@ namespace Unity.Entities
             return systemHandle;
         }
 
-        Entity CreateSystemEntity(World self, int typeIndex, SystemState* statePtr)
+        Entity CreateSystemEntity(int typeIndex, SystemState* statePtr)
         {
             var componentTypes = new NativeArray<ComponentType>(2, Allocator.Temp);
             componentTypes[0] = ComponentType.ReadWrite<SystemInstance>();
             componentTypes[1] = ComponentType.ReadWrite<HideInHierarchy>();
-            Entity systemEntity = self.EntityManager.CreateEntity(self.EntityManager.CreateArchetype(componentTypes));
+            Entity systemEntity = m_EntityManager.CreateEntity(m_EntityManager.CreateArchetype(componentTypes));
             FixedString64Bytes systemName = default;
             systemName.CopyFromTruncated(TypeManager.GetSystemName(typeIndex));
-            self.EntityManager.SetName(systemEntity, systemName);
-            self.EntityManager.SetComponentData(systemEntity, new SystemInstance { state = statePtr });
+            m_EntityManager.SetName(systemEntity, systemName);
+            m_EntityManager.SetComponentData(systemEntity, new SystemInstance { state = statePtr });
             return systemEntity;
         }
 
-        internal SystemState* AllocateSystemStateForManagedSystem(World self, ComponentSystemBase system)
+        internal SystemState* AllocateSystemStateForManagedSystem(ComponentSystemBase system)
         {
             var type = system.GetType();
             long typeHash = GetHashCode64(type);
@@ -535,10 +543,10 @@ namespace Unity.Entities
 
             Entity systemEntity = default;
             if (!typeof(ComponentSystemGroup).IsAssignableFrom(type))
-                systemEntity = CreateSystemEntity(self, TypeManager.GetSystemTypeIndex(type), statePtr);
+                systemEntity = CreateSystemEntity(TypeManager.GetSystemTypeIndex(type), statePtr);
 
             var safeHandle = new SystemHandle(systemEntity, handle, version, (uint) SequenceNumber);
-            statePtr->InitManaged(self, safeHandle, type, system);
+            statePtr->InitManaged(m_EntityManager.WorldUnmanaged, safeHandle, type, system);
             for (var baseType = type; baseType != typeof(ComponentSystemBase); baseType = baseType.BaseType)
                 _unmanagedSlotByTypeHash.Add(GetHashCode64(baseType), handle);
             m_SystemStatePtrMap.Add(statePtr->m_SystemID, (IntPtr) statePtr);
@@ -547,16 +555,15 @@ namespace Unity.Entities
             return statePtr;
         }
 
-        [ExcludeFromBurstCompatTesting("Takes managed World")]
-
-        internal SystemHandle CreateUnmanagedSystem<T>(World self, bool callOnCreate) where T : unmanaged, ISystem
+        [ExcludeFromBurstCompatTesting("Uses managed World")]
+        internal SystemHandle CreateUnmanagedSystem<T>(bool callOnCreate) where T : unmanaged, ISystem
         {
             int systemTypeIndex = TypeManager.GetSystemTypeIndex<T>();
 
             if (!UnsafeUtility.IsUnmanaged<T>())
                 throw new ArgumentException($"The system {TypeManager.GetSystemName(systemTypeIndex)} cannot contain managed fields. If you need have to store managed fields in your system, please use SystemBase instead.");
 
-            var systemHandle = CreateUnmanagedSystemInternal(self, UnsafeUtility.SizeOf<T>(), GetHashCode64<T>(), systemTypeIndex, out var systemPtr, callOnCreate);
+            var systemHandle = CreateUnmanagedSystemInternal(UnsafeUtility.SizeOf<T>(), GetHashCode64<T>(), systemTypeIndex, out var systemPtr, callOnCreate);
 
             EntitiesProfilerPackageCalls.OnSystemCreated(TypeManager.GetSystemTypeIndex<T>(), in systemHandle);
 
@@ -574,7 +581,7 @@ namespace Unity.Entities
             }
 
 
-            var untypedHandle = CreateUnmanagedSystemInternal(m_EntityManager.World, TypeManager.GetSystemTypeSize(t), typeHash, t, out _, callOnCreate);
+            var untypedHandle = CreateUnmanagedSystemInternal(TypeManager.GetSystemTypeSize(t), typeHash, t, out _, callOnCreate);
 
             EntitiesProfilerPackageCalls.OnSystemCreated(t, in untypedHandle);
 
@@ -625,7 +632,7 @@ namespace Unity.Entities
             }
             else
             {
-                return CreateUnmanagedSystem<T>(m_EntityManager.World, callOnCreate);
+                return CreateUnmanagedSystem<T>(callOnCreate);
             }
         }
 
@@ -1017,9 +1024,51 @@ namespace Unity.Entities
         /// </summary>
         public bool IsCreated => m_Impl != null;
 
-        [ExcludeFromBurstCompatTesting("Takes managed World")]
-        internal void Create(World world, WorldFlags flags, AllocatorManager.AllocatorHandle backingAllocatorHandle)
+        /// <summary>
+        /// Set this property to true to abort a world update after the next system update.
+        /// </summary>
+        public bool QuitUpdate
         {
+            get => GetImpl().QuitUpdate;
+            set => GetImpl().QuitUpdate = value;
+        }
+
+        /// <summary>
+        /// Update the World's default system groups.
+        /// </summary>
+        /// <remarks>The system group update order is:
+        /// 1. <see cref="InitializationSystemGroup"/>
+        /// 2. <see cref="SimulationSystemGroup"/>
+        /// 3. <see cref="PresentationSystemGroup"/>
+        ///
+        /// Generally this is not necessary within the context of a UnityEngine application; instead, use
+        /// <see cref="ScriptBehaviourUpdateOrder.AppendWorldToPlayerLoop"/> to insert these system groups into the
+        /// UnityEngine player loop, where they'll be interleaved with existing UnityEngine updates.</remarks>
+        [ExcludeFromBurstCompatTesting("Updates managed system groups, which catch system exceptions")]
+        public void Update()
+        {
+            ref var impl = ref GetImpl();
+            impl.m_WorldAllocatorHelper.Allocator.Update(); // frees were deferred, do them now
+            UpdateIfExists(ref impl, GetHashCode64<InitializationSystemGroup>());
+            UpdateIfExists(ref impl, GetHashCode64<SimulationSystemGroup>());
+            UpdateIfExists(ref impl, GetHashCode64<PresentationSystemGroup>());
+
+            if (!impl.m_TimeSingletonQuery.IsEmptyIgnoreFilter)
+                AssertCore.IsTrue(impl.m_EntityManager.GetBuffer<WorldTimeQueue>(impl.m_TimeSingletonQuery.GetSingletonEntity()).Length == 0, "PushTime without matching PopTime");
+        }
+
+        static void UpdateIfExists(ref WorldUnmanagedImpl impl, long groupTypeHash)
+        {
+            var handle = impl.GetExistingUnmanagedSystem(groupTypeHash);
+            if (handle != SystemHandle.Null)
+                impl.UpdateSystem(handle);
+        }
+
+        [ExcludeFromBurstCompatTesting("Takes managed string")]
+        internal void Create(string name, WorldFlags flags, AllocatorManager.AllocatorHandle backingAllocatorHandle)
+        {
+            SystemState.InitSystemIdCell();
+
             var worldAllocatorHelper = new AllocatorHelper<AutoFreeAllocator>(backingAllocatorHandle);
             worldAllocatorHelper.Allocator.Initialize(backingAllocatorHandle);
             var allocatorHandle = worldAllocatorHelper.Allocator.Handle;
@@ -1028,18 +1077,23 @@ namespace Unity.Entities
             m_Impl = (WorldUnmanagedImpl*)ptr;
             m_Safety = AtomicSafetyHandle.Create();
             CollectionHelper.SetStaticSafetyId(ref m_Safety, ref s_staticSafetyId.Data, "Unity.Entities.WorldUnmanaged");
-            UnsafeUtility.AsRef<WorldUnmanagedImpl>(m_Impl) = new WorldUnmanagedImpl(world,
+            UnsafeUtility.AsRef<WorldUnmanagedImpl>(m_Impl) = new WorldUnmanagedImpl(
                 NextSequenceNumber.Data++,
                 flags,
                 worldAllocatorHelper,
-                world.Name);
+                name);
 
             /*
              * if we init the entitymanager inside the WorldUnmanagedImpl ctor, m_Impl will not be set, and so when the
              * EM asks for the sequence number, it will ask for GetImpl().SequenceNumber and get uninitialized data.
              * so, init it here instead.
              */
-            m_Impl->m_EntityManager.Initialize(world);
+            m_Impl->m_EntityManager.Initialize(this);
+
+            m_Impl->m_TimeSingletonQuery = m_Impl->m_EntityManager.CreateEntityQuery(
+                ComponentType.ReadWrite<WorldTime>(),
+                ComponentType.ReadWrite<WorldTimeQueue>(),
+                ComponentType.ReadWrite<HideInHierarchy>());
         }
 
         [ExcludeFromBurstCompatTesting("AllocatorManager accesses managed delegates")]
@@ -1047,6 +1101,8 @@ namespace Unity.Entities
         {
             AtomicSafetyHandle.CheckDeallocateAndThrow(m_Safety);
             AtomicSafetyHandle.Release(m_Safety);
+            m_Impl->m_TimeSingletonQuery.Dispose();
+
             var allocatorHandle = m_Impl->m_WorldAllocatorHelper.Allocator.Handle;
             var worldAllocatorHelper = m_Impl->m_WorldAllocatorHelper;
 
@@ -1096,12 +1152,12 @@ namespace Unity.Entities
         }
 
         [ExcludeFromBurstCompatTesting("Takes managed system")]
-        internal SystemState* AllocateSystemStateForManagedSystem(World self, ComponentSystemBase system) =>
-            GetImpl().AllocateSystemStateForManagedSystem(self, system);
+        internal SystemState* AllocateSystemStateForManagedSystem(ComponentSystemBase system) =>
+            GetImpl().AllocateSystemStateForManagedSystem(system);
 
-        [ExcludeFromBurstCompatTesting("Takes managed World")]
-        internal SystemHandle CreateUnmanagedSystem<T>(World self, bool callOnCreate) where T : unmanaged, ISystem =>
-            GetImpl().CreateUnmanagedSystem<T>(self, callOnCreate);
+        [ExcludeFromBurstCompatTesting("Uses managed World under the hood")]
+        internal SystemHandle CreateUnmanagedSystem<T>(bool callOnCreate) where T : unmanaged, ISystem =>
+            GetImpl().CreateUnmanagedSystem<T>(callOnCreate);
 
         [ExcludeFromBurstCompatTesting("Uses managed World under the hood")]
         internal SystemHandle GetOrCreateUnmanagedSystem<T>() where T : unmanaged, ISystem =>

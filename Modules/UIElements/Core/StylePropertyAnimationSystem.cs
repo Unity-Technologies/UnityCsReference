@@ -1799,7 +1799,13 @@ namespace UnityEngine.UIElements
                 };
             }
 
-            private static void Lerp(Background a, Background b, ref Background result, float t)
+            // angle plus the whole turns that bring it within half a turn of target.
+            private static float ClosestTurn(float angle, float target)
+            {
+                return target + Mathf.Repeat(angle - target + Mathf.PI, 2f * Mathf.PI) - Mathf.PI;
+            }
+
+            private static void Lerp(Background a, Background b, ref Background result, float t, Vector2 rectSize)
             {
                 var ga = a.gradient;
                 var gb = b.gradient;
@@ -1824,6 +1830,22 @@ namespace UnityEngine.UIElements
                 for (int i = 0; i < maxCount; i++)
                     stops[i] = LerpStop(GetStopOrLast(ga.stops, i), GetStopOrLast(gb.stops, i), t);
 
+                float angleA = ga.angle;
+                float angleB = gb.angle;
+                if (ga.angleIsToCorner || gb.angleIsToCorner)
+                {
+                    // As in CSS Images 4, a corner interpolates as the angle that draws it on this element, so the
+                    // result is an explicit angle (the transition still ends on the end value itself).
+                    angleA = ga.GetExplicitAngle(rectSize);
+                    angleB = gb.GetExplicitAngle(rectSize);
+
+                    // A corner has no authored turn, so it takes the one closest to the other end: the short way.
+                    if (ga.angleIsToCorner)
+                        angleA = ClosestTurn(angleA, angleB);
+                    else
+                        angleB = ClosestTurn(angleB, angleA);
+                }
+
                 // Enum sub-values are discrete and step at the midpoint.
                 var discrete = t < 0.5f ? ga : gb;
                 result = Background.FromGradient(new BackgroundGradient
@@ -1831,7 +1853,7 @@ namespace UnityEngine.UIElements
                     type = discrete.type,
                     shape = discrete.shape,
                     size = discrete.size,
-                    angle = Mathf.Lerp(ga.angle, gb.angle, t),
+                    angle = Mathf.Lerp(angleA, angleB, t),
                     angleUnit = discrete.angleUnit,
                     position = Vector2.Lerp(ga.position, gb.position, t),
                     stops = stops,
@@ -1845,7 +1867,8 @@ namespace UnityEngine.UIElements
                 {
                     ref var timing = ref running.timing[i];
                     ref var style = ref running.style[i];
-                    Lerp(style.startValue, style.endValue, ref style.currentValue, timing.easedProgress);
+                    Lerp(style.startValue, style.endValue, ref style.currentValue, timing.easedProgress,
+                        running.elements[i].layoutSize);
                 }
             }
         }

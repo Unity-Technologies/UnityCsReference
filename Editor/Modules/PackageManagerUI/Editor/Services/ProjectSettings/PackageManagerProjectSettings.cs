@@ -115,7 +115,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         private RegistryInfoDraft m_RegistryInfoDraft = new();
         public RegistryInfoDraft registryInfoDraft => m_RegistryInfoDraft;
 
-        // Stored in SessionState rather than serialized so the draft survives domain reloads
+        // Stored in SessionState rather than serialized so the draft survives code reloads
         // but resets to the applied policy level when the editor is relaunched. When no draft
         // has been set this session, the getter falls back to the applied policy level.
         private const string k_TrustPolicyLevelDraftKey = "PackageManager.TrustPolicyLevelDraft";

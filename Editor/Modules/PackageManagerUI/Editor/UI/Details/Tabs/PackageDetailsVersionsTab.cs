@@ -9,6 +9,7 @@ namespace UnityEditor.PackageManager.UI.Internal
     internal class PackageDetailsVersionsTab : PackageDetailsTabElement
     {
         public const string k_Id = "versions";
+        private const string k_ActionOnSecondLineClass = "actionOnSecondLine";
 
         private readonly VisualElement m_Container;
         private readonly VisualElement m_VersionHistoryList;
@@ -68,6 +69,36 @@ namespace UnityEditor.PackageManager.UI.Internal
             m_NonCompliantPackageLabel = new Label { name = "nonCompliantPackageLabel", text = L10n.Tr("Information is unavailable because the package comes from a restricted registry.", null) };
             m_NonCompliantPackageLabel.AddToClassList("packageDetailsTabMessage");
             m_ContentContainer.Add(m_NonCompliantPackageLabel);
+
+            m_VersionHistoryList.RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+            RegisterCallback<AttachToPanelEvent>(OnAttachToPanel);
+            RegisterCallback<DetachFromPanelEvent>(OnDetachFromPanel);
+        }
+
+        private void OnAttachToPanel(AttachToPanelEvent evt)
+        {
+            evt.destinationPanel.visualTree.RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+        }
+
+        private void OnDetachFromPanel(DetachFromPanelEvent evt)
+        {
+            evt.originPanel.visualTree.UnregisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+        }
+
+        // We have to register to a geometry change event because UIToolkit does not support a table layout
+        private void OnGeometryChanged(GeometryChangedEvent evt)
+        {
+            // All headers share the same bounds, so we check the first one and set the class on the list.
+            var firstHeader = m_VersionHistoryList.Q("versionHistoryItemHeader");
+            if (panel == null || firstHeader == null)
+                return;
+
+            var visibleRight = panel.visualTree.worldBound.xMax;
+            var scrollView = GetFirstAncestorOfType<ScrollView>();
+            if (scrollView != null)
+                visibleRight = System.Math.Min(visibleRight, scrollView.contentViewport.worldBound.xMax);
+
+            m_VersionHistoryList.EnableInClassList(k_ActionOnSecondLineClass, firstHeader.worldBound.xMax - visibleRight > 0.5f);
         }
 
         private void ShowOthersVersion()

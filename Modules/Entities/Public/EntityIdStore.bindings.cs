@@ -412,25 +412,11 @@ namespace UnityEngine
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static void* GetRawNativeObject(EntityId entity)
             {
-                uint index = entity.Index;
-                void* store = s_NativeStore;
-                uint* committedIndexBound = s_CommittedIndexBound;
-                EntitySlot* slots;
-                if (committedIndexBound != null)
-                {
-                    if (index >= Volatile.Read(ref *committedIndexBound))
-                        return null;
-                    slots = (EntitySlot*)store;
-                }
-                else
-                {
-                    slots = (EntitySlot*)Volatile.Read(ref ((IntPtr*)store)[index / k_NativeBlockSlots]);
-                    if (slots == null)
-                        return null;
-                    index %= k_NativeBlockSlots;
-                }
+                EntitySlot* slotPtr = GetSlotOrNull(entity.Index);
+                if (slotPtr == null)
+                    return null;
 
-                ref EntitySlot slot = ref slots[index];
+                ref EntitySlot slot = ref *slotPtr;
                 IntPtr ptr = Volatile.Read(ref slot.nativeObjectPtr);
                 ulong vac = Volatile.Read(ref slot.versionAndChunk);
 
@@ -473,6 +459,41 @@ namespace UnityEngine
                     return null;
 
                 return (void*)ptr;
+            }
+
+            // Mirrors GetNativeObject: resolves only a published Object.
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static void* GetNativeObject(EntityId entity)
+            {
+                EntitySlot* slotPtr = GetSlotOrNull(entity.Index);
+                if (slotPtr == null)
+                    return null;
+
+                // Ordered as in GetNativeObject.
+                IntPtr ptr = Volatile.Read(ref slotPtr->nativeObjectPtr);
+                ulong vac = Volatile.Read(ref slotPtr->versionAndChunk);
+                if ((uint)(vac & k_SlotVersionAndKindMask) != entity.Version)
+                    return null;
+
+                return (void*)ptr;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            static EntitySlot* GetSlotOrNull(uint index)
+            {
+                void* store = s_NativeStore;
+                uint* committedIndexBound = s_CommittedIndexBound;
+                if (committedIndexBound != null)
+                {
+                    if (index >= Volatile.Read(ref *committedIndexBound))
+                        return null;
+                    return (EntitySlot*)store + index;
+                }
+
+                var slots = (EntitySlot*)Volatile.Read(ref ((IntPtr*)store)[index / k_NativeBlockSlots]);
+                if (slots == null)
+                    return null;
+                return slots + index % k_NativeBlockSlots;
             }
         }
 

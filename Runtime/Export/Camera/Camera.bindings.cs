@@ -303,15 +303,7 @@ namespace UnityEngine
         public StereoTargetEyeMask stereoTargetEye
         {
             get { return stereoTargetEyeInternal; }
-            set
-            {
-                if (GraphicsSettings.isScriptableRenderPipelineEnabled)
-                {
-                    Debug.LogWarning("Your project uses a scriptable render pipeline. You can use Camera.stereoTargetEye only with the built-in renderer.");
-                }
-
-                stereoTargetEyeInternal = value;
-            }
+            set { stereoTargetEyeInternal = value; }
         }
         [NativeProperty("StereoTargetEye")]extern internal StereoTargetEyeMask stereoTargetEyeInternal { get; set; }
         extern public MonoOrStereoscopicEye stereoActiveEye {[FreeFunction("CameraScripting::GetStereoActiveEye", HasExplicitThis = true)] get; }

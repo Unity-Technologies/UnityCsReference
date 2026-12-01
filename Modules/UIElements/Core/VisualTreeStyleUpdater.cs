@@ -12,6 +12,7 @@ using UnityEngine.UIElements.StyleSheets;
 
 namespace UnityEngine.UIElements
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static partial class StyleCache
     {
         // hash of a set of rules to a specified style data
@@ -261,8 +262,12 @@ namespace UnityEngine.UIElements
     {
         private List<StyleSheet> m_StyleSheetStack;
         private List<SelectorAccelerationCacheEntry> m_CacheEntryStack;
+        private int m_DuplicateCount;
 
         public int styleSheetCount => m_StyleSheetStack.Count;
+
+        // Number of stack entries whose sheet also appears at a lower index.
+        internal int duplicateCount => m_DuplicateCount;
 
         public StyleVariableContext variableContext;
         public VisualElement currentElement;
@@ -302,14 +307,44 @@ namespace UnityEngine.UIElements
             // layout here rather than on load (guarded to run once per sheet).
             sheet.EnsureSerializationLayoutChecked();
 
+            if (ContainsSheet(sheet, 0, m_StyleSheetStack.Count))
+                m_DuplicateCount++;
+
             m_StyleSheetStack.Add(sheet);
             m_CacheEntryStack.Add(SelectorAccelerationCache.shared.GetOrCreate(sheet));
         }
 
         public void RemoveStyleSheetRange(int index, int count)
         {
+            var end = index + count;
+            Debug.Assert(end == m_StyleSheetStack.Count);
+
+            if (m_DuplicateCount > 0)
+            {
+                if (index == 0)
+                    m_DuplicateCount = 0;
+                else
+                {
+                    for (var i = index; i < end; i++)
+                    {
+                        if (ContainsSheet(m_StyleSheetStack[i], 0, i))
+                            m_DuplicateCount--;
+                    }
+                }
+            }
+
             m_StyleSheetStack.RemoveRange(index, count);
             m_CacheEntryStack.RemoveRange(index, count);
+        }
+
+        bool ContainsSheet(StyleSheet sheet, int start, int end)
+        {
+            for (var i = start; i < end; i++)
+            {
+                if (ReferenceEquals(m_StyleSheetStack[i], sheet))
+                    return true;
+            }
+            return false;
         }
 
         // Returns the context to its initial state, dropping anything an aborted traversal left behind.
@@ -317,6 +352,7 @@ namespace UnityEngine.UIElements
         {
             m_StyleSheetStack.Clear();
             m_CacheEntryStack.Clear();
+            m_DuplicateCount = 0;
             variableContext = StyleVariableContext.none;
             currentElement = null;
             ancestorFilter.Clear();
@@ -440,6 +476,7 @@ namespace UnityEngine.UIElements
             else
             {
                 ve.stylesDirty = true;
+                ve.stylesDirtyAffectsDescendants = true;
                 PropagateToParents(ve);
             }
         }
@@ -455,6 +492,7 @@ namespace UnityEngine.UIElements
                 if (ve.stylesDirty)
                     continue;
                 ve.stylesDirty = true;
+                ve.stylesDirtyAffectsDescendants = true;
                 PropagateToParents(ve);
             }
             m_ApplyStyleUpdateList.Clear();
@@ -482,26 +520,39 @@ namespace UnityEngine.UIElements
             }
         }
 
+        static bool DirtiesChildren(VisualElement parent)
+        {
+            return parent != null && parent.stylesDirty && parent.stylesDirtyAffectsDescendants;
+        }
+
         public override void TraverseRecursive(VisualElement element, int depth)
         {
             // Skip if element is neither dirty nor ancestor of dirty
-            // Note: We check parent.stylesDirty because children inherit from parent and need updating
             var parent = element.hierarchy.parent;
-            bool isDirty = element.stylesDirty || (parent != null && parent.stylesDirty);
+            var dirtiedByParent = DirtiesChildren(parent);
+            bool isDirty = element.stylesDirty || dirtiedByParent;
 
             if (!element.stylesAncestorOfDirty && !isDirty)
             {
                 return;
             }
 
+            // Masks set while matching descendants; restored if the descendants end up not re-matched.
+            var savedTriggerPseudoMask = PseudoStates.None;
+            var savedDependencyPseudoMask = PseudoStates.None;
+
             // If the element is dirty (either directly or inherited from parent), we need to erase pseudo masks
             // and ensure the flag is set so children can inherit it during recursion
             if (isDirty)
             {
                 element.stylesDirty = true; // Propagate inherited dirty to this element's flag for children
+                if (dirtiedByParent)
+                    element.stylesDirtyAffectsDescendants = true; // descendant combinators span several levels
                 unsafe
                 {
                     ref var selectorData = ref *element.selectorDataPtr;
+                    savedTriggerPseudoMask = selectorData.triggerPseudoMask;
+                    savedDependencyPseudoMask = selectorData.dependencyPseudoMask;
                     selectorData.triggerPseudoMask = PseudoStates.None;
                     selectorData.dependencyPseudoMask = PseudoStates.None;
                 }
@@ -525,8 +576,9 @@ namespace UnityEngine.UIElements
             var styleUnchanged = false;
             if (isDirty)
             {
-                var previousVariableContext = element.variableContext;
                 var previousInheritedStylesHash = element.inheritedStylesHash;
+                var previousVariableContext = element.variableContext;
+                var wasStyleInitialized = element.styleInitialized;
                 m_StyleMatchingContext.currentElement = element;
                 StyleSelectorHelper<TStyleProfiler>.FindMatches(m_StyleMatchingContext, m_TempMatchResults, originalStyleSheetCount - 1);
                 var newStyle = ProcessMatchedRules(element, m_TempMatchResults);
@@ -580,6 +632,22 @@ namespace UnityEngine.UIElements
                     previousInheritedStylesHash == element.inheritedStylesHash;
                 m_StyleMatchingContext.currentElement = null;
                 m_TempMatchResults.Clear();
+
+                // Children read their parent only through inherited data and variables.
+                if (!wasStyleInitialized || element.inheritedStylesHash != previousInheritedStylesHash ||
+                    !ReferenceEquals(element.variableContext, previousVariableContext))
+                    element.stylesDirtyAffectsDescendants = true;
+
+                if (!element.stylesDirtyAffectsDescendants && element.hierarchy.childCount > 0)
+                {
+                    // Also keeps the element's own stale bits, which only cost a spurious restyle.
+                    unsafe
+                    {
+                        ref var selectorData = ref *element.selectorDataPtr;
+                        selectorData.triggerPseudoMask |= savedTriggerPseudoMask;
+                        selectorData.dependencyPseudoMask |= savedDependencyPseudoMask;
+                    }
+                }
             }
             else
             {

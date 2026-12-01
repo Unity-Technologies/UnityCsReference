@@ -52,7 +52,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
 
             AssetDatabaseCallbacks.OnPostprocessAllAssetsCallback += (didDomainReload, numAssetsChanged) =>
             {
-                // If the main editor is still compiling, there will be another refresh/domain reload when it’s complete.
+                // If the main editor is still compiling, there will be another refresh/code reload when it’s complete.
                 // So we won’t bother getting the clone to do an intermediate refresh that is likely to have out of date assets that will trigger the assert message.
                 if (!EditorApplication.isCompiling)
                     AssetImportEvents.InvokeRequestImport(didDomainReload, numAssetsChanged);

@@ -115,7 +115,7 @@ namespace UnityEngineInternal.Input
         [OnCodeLoaded]
         static void Clear()
         {
-            // This property is backed by a native field, and so its state is preserved over domain reload.
+            // This property is backed by a native field, and so its state is preserved over code reload.
             // Reset it on initialization to keep it current.
             hasDeviceDiscoveredCallback = false;
         }

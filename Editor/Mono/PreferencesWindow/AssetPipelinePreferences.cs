@@ -17,6 +17,144 @@ namespace UnityEditor
         EnabledOutsidePlaymode = 2
     }
 
+    // The Accelerator version, Hosting, endpoint and TLS rows shared by Project Settings and Preferences.
+    internal static class AcceleratorGUI
+    {
+        static readonly GUIContent s_HostingLabel = L10n.TextContent("Hosting", "Where the V2 Accelerator runs.", null, null);
+        static readonly GUIContent s_UnityCloudNote = L10n.TextContent("The endpoint comes from the Unity Cloud region service. Switch Hosting to Self-hosted to use your own Accelerator.", null, null, null);
+        internal static readonly GUIContent s_UrlLabel = L10n.TextContent("URL", "host:port of your Accelerator; typing ssl:// in front turns on SSL/TLS. A missing port is filled in when you finish editing: 18087, or 18088 with SSL/TLS.", null, null);
+        internal static readonly GUIContent s_SslTlsLabel = L10n.TextContent("SSL/TLS", "Encrypts the connection to your Accelerator.", null, null);
+        static readonly GUIContent[] s_VersionOptions = { L10n.TextContent("V1 (legacy)", null, null, null), L10n.TextContent("V2", null, null, null) };
+
+        const string kSslPrefix = "ssl://";
+
+        // Stores the edited choice in useV2Client (never the forced one) and returns the version in effect.
+        // selectsRunningClient: whether this value is the one UseV2CacheClient() read at startup.
+        internal static bool VersionPopup(GUIContent label, ref bool useV2Client, bool selectsRunningClient)
+        {
+            bool forced = AssetDatabase.IsV2CacheClientForced();
+            using (new EditorGUI.DisabledScope(forced))
+            {
+                int edited = EditorGUILayout.Popup(label, forced || useV2Client ? 1 : 0, s_VersionOptions);
+                if (!forced)
+                    useV2Client = edited == 1;
+            }
+            if (forced)
+                EditorGUILayout.HelpBox(L10n.Tr("V2 is forced by the '-cacheServerUseV2Client' command-line argument or the UNITY_CACHE_SERVER_USE_V2_CLIENT environment variable. The setting is ignored for this session.", null), MessageType.Info, true);
+            else if (selectsRunningClient && useV2Client != AssetDatabase.IsV2CacheClientEnabled())
+                EditorGUILayout.HelpBox(useV2Client
+                    ? L10n.Tr("This Editor session uses V1. V2 takes effect after an Editor restart.", null)
+                    : L10n.Tr("This Editor session uses V2. V1 takes effect after an Editor restart.", null), MessageType.Info, true);
+            return VersionInEffect(useV2Client);
+        }
+
+        internal static bool VersionInEffect(bool useV2Client) => AssetDatabase.IsV2CacheClientForced() || useV2Client;
+
+        // A check blocks the main thread, so clicks made during it are only delivered after it ends; those are dropped.
+        const double kClicksDroppedAfterCheckSeconds = 0.5;
+        [NoAutoStaticsCleanup] // a timestamp, safe to persist across reload
+        static double s_CheckConnectionEndTime = double.NegativeInfinity;
+
+        internal static bool CheckConnectionClicked(bool clicked) => clicked && EditorApplication.timeSinceStartup - s_CheckConnectionEndTime > kClicksDroppedAfterCheckSeconds;
+
+        internal static void CheckConnectionFinished() => s_CheckConnectionEndTime = EditorApplication.timeSinceStartup;
+
+        internal static bool IsUnityCloud(bool useV2Client, AcceleratorV2Hosting hosting) => VersionInEffect(useV2Client) && hosting == AcceleratorV2Hosting.UnityCloud;
+
+        // Unity Cloud shows a note instead of the URL and SSL/TLS rows, which only apply to Self-hosted.
+        internal static AcceleratorV2Hosting HostingPopup(AcceleratorV2Hosting hosting)
+        {
+            hosting = (AcceleratorV2Hosting)EditorGUILayout.EnumPopup(s_HostingLabel, hosting);
+            if (hosting == AcceleratorV2Hosting.UnityCloud)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(EditorGUIUtility.labelWidth);
+                GUILayout.Label(s_UnityCloudNote, EditorStyles.wordWrappedMiniLabel);
+                GUILayout.EndHorizontal();
+            }
+            return hosting;
+        }
+
+        internal static void SelfHostedUrlGUI(ref string endpoint, ref bool tls)
+        {
+            EditorGUI.indentLevel++;
+            endpoint = EndpointField(s_UrlLabel, endpoint, ref tls, v2: true);
+            EditorGUI.indentLevel--;
+            endpoint = TlsToggle(endpoint, ref tls, v2: true);
+        }
+
+        internal static void V1EndpointGUI(GUIContent label, ref string endpoint, ref bool tls)
+        {
+            endpoint = EndpointField(label, endpoint, ref tls, v2: false);
+            endpoint = TlsToggle(endpoint, ref tls, v2: false);
+        }
+
+        // Applied when the edit is committed, not per keystroke.
+        internal static string EndpointField(GUIContent label, string endpoint, ref bool tls, bool v2)
+        {
+            return EndpointAfterEdit(EditorGUILayout.DelayedTextField(label, endpoint).Trim(), endpoint, ref tls, v2);
+        }
+
+        // Stores host:port only: a typed "ssl://" turns TLS on and is dropped. An unchanged endpoint is returned as is, so an older one without a port is not rewritten.
+        internal static string EndpointAfterEdit(string edited, string previous, ref bool tls, bool v2)
+        {
+            if (edited == previous)
+                return previous;
+            if (edited.StartsWith(kSslPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                tls = true;
+                edited = edited.Substring(kSslPrefix.Length);
+            }
+            return WithPortOrDefault(edited, tls, v2);
+        }
+
+        static string TlsToggle(string endpoint, ref bool tls, bool v2)
+        {
+            Rect toggleRect = EditorGUILayout.GetControlRect();
+            toggleRect.xMin += EditorGUIUtility.labelWidth + EditorGUI.kPrefixPaddingRight;
+            bool edited = EditorGUI.ToggleLeft(toggleRect, s_SslTlsLabel, tls);
+            if (edited != tls)
+            {
+                tls = edited;
+                endpoint = EndpointForTls(endpoint, edited, v2);
+            }
+            return endpoint;
+        }
+
+        // Only the default ports (V2 18087/18088, V1 10080/10443) follow TLS, and a missing port becomes the new default; any other port is the user's choice.
+        internal static string EndpointForTls(string endpoint, bool tls, bool v2)
+        {
+            if (endpoint != null && endpoint.StartsWith(kSslPrefix, StringComparison.OrdinalIgnoreCase))
+                endpoint = endpoint.Substring(kSslPrefix.Length);
+            string from = DefaultPort(!tls, v2);
+            if (endpoint != null && endpoint.Length > from.Length && endpoint.EndsWith(from, StringComparison.Ordinal))
+                endpoint = endpoint.Substring(0, endpoint.Length - from.Length);
+            return WithPortOrDefault(endpoint, tls, v2);
+        }
+
+        // A default port moves to the other version's matching default (10080 <-> 18087, 10443 <-> 18088); any other port stays.
+        internal static string EndpointForVersion(string endpoint, bool v2)
+            => WithPortMoved(WithPortMoved(endpoint, DefaultPort(false, !v2), DefaultPort(false, v2)), DefaultPort(true, !v2), DefaultPort(true, v2));
+
+        static string WithPortMoved(string endpoint, string from, string to)
+            => endpoint != null && endpoint.Length > from.Length && endpoint.EndsWith(from, StringComparison.Ordinal) ? endpoint.Substring(0, endpoint.Length - from.Length) + to : endpoint;
+
+        // Leaves an entry without a host (empty, ":port") alone.
+        internal static string WithPortOrDefault(string hostPort, bool tls, bool v2)
+        {
+            if (string.IsNullOrEmpty(hostPort))
+                return hostPort;
+            int colon = hostPort.LastIndexOf(':');
+            if (colon == 0)
+                return hostPort;
+            if (colon < 0)
+                return hostPort + DefaultPort(tls, v2);
+            return colon == hostPort.Length - 1 ? hostPort + DefaultPort(tls, v2).Substring(1) : hostPort;
+        }
+
+        static string DefaultPort(bool tls, bool v2) => v2 ? (tls ? ":18088" : ":18087") : (tls ? ":10443" : ":10080");
+    }
+
     internal class AssetPipelinePreferences : PreferencesProvider
     {
         class Properties
@@ -31,8 +169,10 @@ namespace UnityEditor
 
             public static readonly GUIContent cacheServer = new GUIContent("Unity Accelerator (Cache Server)");
             public static readonly GUIContent cacheServerDefaultMode = new GUIContent("Default Mode", "Specifies if Accelerator should be enabled or disabled by default. This can be overridden per project in editor settings.");
-            public static readonly GUIContent cacheServerIPLabel = new GUIContent("Default IP address", "This IP address is used for the Accelerator if not overridden in the editor settings per project.");
+            public static readonly GUIContent cacheServerIPLabel = new GUIContent("Default IP address", "This IP address (host:port) is used for the Accelerator if not overridden in the editor settings per project. A missing port is filled in when you finish editing: 10080, or 10443 with SSL/TLS.");
             public static readonly GUIContent cacheServerLearnMore = new GUIContent("Learn more...", "Open Unity Accelerator documentation.");
+            public static readonly GUIContent cacheServerVersion = L10n.TextContent("Accelerator version", "Which Accelerator client to use. Used by projects whose cache server mode is 'Use global settings'.", null, null);
+            public static readonly GUIContent cacheServerSslTls = AcceleratorGUI.s_SslTlsLabel;
         }
 
         AssetPipelineAutoRefreshMode m_AutoRefresh;
@@ -47,6 +187,9 @@ namespace UnityEditor
 
         const string kCacheServerIPAddressKey = "CacheServer2IPAddress";
         const string kCacheServerModeKey = "CacheServer2Mode";
+        const string kCacheServerUseV2ClientKey = "CacheServer2UseV2Client";
+        const string kCacheServerV2HostingKey = "CacheServer2V2Hosting";
+        const string kCacheServerEnableTlsKey = "CacheServer2EnableTls";
 
         const string kModeKey = "CacheServerMode";
         const string kDeprecatedEnabledKey = "CacheServerEnabled";
@@ -65,6 +208,12 @@ namespace UnityEditor
         enum CacheServer2Mode { Enabled, Disabled }
         [NoAutoStaticsCleanup] // plain enum preference cache, safe to persist across reload
         static CacheServer2Mode s_CacheServer2Mode;
+        [NoAutoStaticsCleanup] // bool preference cache loaded from EditorPrefs, safe to persist across reload
+        static bool s_CacheServer2UseV2Client;
+        [NoAutoStaticsCleanup] // plain enum preference cache, safe to persist across reload
+        static AcceleratorV2Hosting s_CacheServer2V2Hosting;
+        [NoAutoStaticsCleanup] // bool preference cache loaded from EditorPrefs, safe to persist across reload
+        static bool s_CacheServer2EnableTls;
 
         public enum CacheServerMode { Local, Remote, Disabled }
         [NoAutoStaticsCleanup] // plain enum preference cache, safe to persist across reload
@@ -156,6 +305,10 @@ namespace UnityEditor
                 return;
             s_CacheServer2IPAddress = EditorPrefs.GetString(kCacheServerIPAddressKey, s_CacheServer2IPAddress);
             s_CacheServer2Mode = (CacheServer2Mode)EditorPrefs.GetInt(kCacheServerModeKey, (int)CacheServer2Mode.Disabled);
+            s_CacheServer2UseV2Client = EditorPrefs.GetBool(kCacheServerUseV2ClientKey, false);
+            s_CacheServer2V2Hosting = (AcceleratorV2Hosting)EditorPrefs.GetInt(kCacheServerV2HostingKey, (int)AcceleratorV2Hosting.UnityCloud);
+            // Until the TLS preference exists, projects that use global settings keep their own TLS value, as native resolution does.
+            s_CacheServer2EnableTls = EditorPrefs.GetBool(kCacheServerEnableTlsKey, EditorSettings.cacheServerEnableTls);
             s_CacheServerMode = (CacheServerMode)EditorPrefs.GetInt(kModeKey, (int)(EditorPrefs.GetBool(kDeprecatedEnabledKey) ? CacheServerMode.Remote : CacheServerMode.Disabled));
             s_CachePath = EditorPrefs.GetString(LocalCacheServer.PathKey);
             s_EnableCustomPath = EditorPrefs.GetBool(LocalCacheServer.CustomPathKey);
@@ -188,6 +341,9 @@ namespace UnityEditor
 
             EditorPrefs.SetString(kCacheServerIPAddressKey, s_CacheServer2IPAddress);
             EditorPrefs.SetInt(kCacheServerModeKey, (int)s_CacheServer2Mode);
+            EditorPrefs.SetBool(kCacheServerUseV2ClientKey, s_CacheServer2UseV2Client);
+            EditorPrefs.SetInt(kCacheServerV2HostingKey, (int)s_CacheServer2V2Hosting);
+            EditorPrefs.SetBool(kCacheServerEnableTlsKey, s_CacheServer2EnableTls);
             EditorPrefs.SetInt(kModeKey, (int)s_CacheServerMode);
             EditorPrefs.SetString(LocalCacheServer.PathKey, s_CachePath);
             EditorPrefs.SetBool(LocalCacheServer.CustomPathKey, s_EnableCustomPath);
@@ -323,10 +479,15 @@ namespace UnityEditor
 
         internal static bool ParseCacheServerAddress(string input, out string ip, out UInt16 port)
         {
-            var address = input.Split(':');
+            var address = (input ?? string.Empty).Split(':');
             ip = address[0];
             port = 0;
-            if (address.Length == 2)
+            if (ip.Length == 0)
+            {
+                Debug.LogError($"Failure attempting to parse the address '{input}' as it has no host. Please double check the address and try again.");
+                return false;
+            }
+            if (address.Length == 2 && address[1].Length != 0)
             {
                 try
                 {
@@ -334,13 +495,13 @@ namespace UnityEditor
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError($"{e.Message} Exception thrown attempting to parse the port '{address[1]}'. Please double check the 'Default IP Address' and try again.");
+                    Debug.LogError($"{e.Message} Exception thrown attempting to parse the port '{address[1]}' of the address '{input}'. Please double check the address and try again.");
                     return false;
                 }
             }
             else if (address.Length > 2)
             {
-                Debug.LogError($"Failure attempting to parse the address '{input}' as multiple ports were detected. Please double check the 'Default IP Address' and try again.");
+                Debug.LogError($"Failure attempting to parse the address '{input}' as multiple ports were detected. Please double check the address and try again.");
                 return false;
             }
             return true;
@@ -351,8 +512,30 @@ namespace UnityEditor
             bool changeStateBeforeControls = GUI.changed;
 
             s_CacheServer2Mode = (CacheServer2Mode)EditorGUILayout.EnumPopup(Properties.cacheServerDefaultMode, s_CacheServer2Mode);
-
-            s_CacheServer2IPAddress = EditorGUILayout.TextField(Properties.cacheServerIPLabel, s_CacheServer2IPAddress);
+            if (s_CacheServer2Mode == CacheServer2Mode.Enabled)
+            {
+                bool wasV2Client = s_CacheServer2UseV2Client;
+                bool showV2 = AcceleratorGUI.VersionPopup(Properties.cacheServerVersion, ref s_CacheServer2UseV2Client, EditorSettings.cacheServerMode == UnityEditor.CacheServerMode.AsPreferences);
+                if (s_CacheServer2UseV2Client != wasV2Client)
+                    s_CacheServer2IPAddress = AcceleratorGUI.EndpointForVersion(s_CacheServer2IPAddress, s_CacheServer2UseV2Client);
+                if (showV2)
+                {
+                    s_CacheServer2V2Hosting = AcceleratorGUI.HostingPopup(s_CacheServer2V2Hosting);
+                    if (!AcceleratorGUI.IsUnityCloud(s_CacheServer2UseV2Client, s_CacheServer2V2Hosting))
+                        AcceleratorGUI.SelfHostedUrlGUI(ref s_CacheServer2IPAddress, ref s_CacheServer2EnableTls);
+                }
+                else
+                {
+                    AcceleratorGUI.V1EndpointGUI(Properties.cacheServerIPLabel, ref s_CacheServer2IPAddress, ref s_CacheServer2EnableTls);
+                }
+            }
+            else if (!AcceleratorGUI.IsUnityCloud(s_CacheServer2UseV2Client, s_CacheServer2V2Hosting))
+            {
+                bool v2 = AcceleratorGUI.VersionInEffect(s_CacheServer2UseV2Client);
+                var label = v2 ? AcceleratorGUI.s_UrlLabel : Properties.cacheServerIPLabel;
+                s_CacheServer2IPAddress = AcceleratorGUI.EndpointField(label, s_CacheServer2IPAddress, ref s_CacheServer2EnableTls, v2: v2);
+            }
+            bool cloud = AcceleratorGUI.IsUnityCloud(s_CacheServer2UseV2Client, s_CacheServer2V2Hosting);
 
             if (GUI.changed != changeStateBeforeControls)
             {
@@ -361,13 +544,20 @@ namespace UnityEditor
 
             EditorGUILayout.Space();
 
-            if (GUILayout.Button("Check Connection", GUILayout.Width(150)))
+            // Nothing to probe under Unity Cloud until the region service supplies the endpoint.
+            using (new EditorGUI.DisabledScope(cloud))
             {
-                if (ParseCacheServerAddress(s_CacheServer2IPAddress, out var ip, out var port) && AssetDatabase.CanConnectToCacheServer(ip, port))
-                    s_ConnectionState = ConnectionState.Success;
-                else
-                    s_ConnectionState = ConnectionState.Failure;
+                if (AcceleratorGUI.CheckConnectionClicked(GUILayout.Button("Check Connection", GUILayout.Width(150))))
+                {
+                    EditorGUI.CommitActiveDelayedTextField();
+                    bool v2 = AcceleratorGUI.VersionInEffect(s_CacheServer2UseV2Client);
+                    if (!string.IsNullOrEmpty(s_CacheServer2IPAddress) && ParseCacheServerAddress(s_CacheServer2IPAddress, out var ip, out var port) && AssetDatabase.CanConnectToCacheServerUsingTls(ip, port, s_CacheServer2EnableTls, v2))
+                        s_ConnectionState = ConnectionState.Success;
+                    else
+                        s_ConnectionState = ConnectionState.Failure;
+                    AcceleratorGUI.CheckConnectionFinished();
 
+                }
             }
 
             GUILayout.Space(-25);

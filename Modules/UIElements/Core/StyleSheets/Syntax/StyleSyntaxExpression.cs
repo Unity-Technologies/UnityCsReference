@@ -6,6 +6,7 @@ using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements.StyleSheets.Syntax
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal class Expression
     {
         public ExpressionType type;
@@ -30,6 +31,7 @@ namespace UnityEngine.UIElements.StyleSheets.Syntax
         }
     }
 
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal enum ExpressionType
     {
         Unknown,
@@ -38,6 +40,7 @@ namespace UnityEngine.UIElements.StyleSheets.Syntax
         Combinator // any combinator
     }
 
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal enum DataType
     {
         None,

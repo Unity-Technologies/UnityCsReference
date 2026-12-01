@@ -292,6 +292,7 @@ namespace UnityEditor
             {
                 RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
                 RenderSettings.customReflectionTexture = defaultEnvTexture;
+                RenderSettings.reflectionIntensity = GetDefaultReflectionIntensity();
             }
 
             InitPreview(r);
@@ -322,7 +323,46 @@ namespace UnityEditor
             {
                 RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
                 RenderSettings.customReflectionTexture = GetDefaultReflection();
+                RenderSettings.reflectionIntensity = GetDefaultReflectionIntensity();
             }
+        }
+
+        static unsafe bool IsBakedOutputDividedByPI()
+        {
+            bool divide;
+            SupportedRenderingFeatures.IsBakedLightingOutputDividedByPI((IntPtr)(&divide));
+            return divide;
+        }
+
+        internal static float GetDefaultReflectionIntensity()
+        {
+            if (IsBakedOutputDividedByPI())
+                return 1f;
+
+            return QualitySettings.activeColorSpace == ColorSpace.Linear
+                ? Mathf.LinearToGammaSpace(1f / Mathf.PI)
+                : 1f / Mathf.PI;
+        }
+
+        internal static float GetDefaultAmbientIntensity()
+        {
+            if (IsBakedOutputDividedByPI())
+                return 1f;
+
+            return Mathf.LinearToGammaSpace(1f / Mathf.PI);
+        }
+
+        internal static Color GetDefaultAmbientColor(Color color)
+        {
+            if (IsBakedOutputDividedByPI())
+                return color;
+
+            Color linear = color.linear;
+            linear.r /= Mathf.PI;
+            linear.g /= Mathf.PI;
+            linear.b /= Mathf.PI;
+            linear.a = color.a;
+            return linear.gamma;
         }
 
         [NoAutoStaticsCleanup] // Lazy cache of a fixed-path editor asset (Cubemap); survives reload and self-reloads on null, safe to persist.
@@ -586,7 +626,7 @@ namespace UnityEditor
                     // User can set an ambientColor if they want to override the default black color
                     // Cannot grab the main scene light probe/color instead as this is sometimes run on a worker without access to the original probe/color.
                     RenderSettings.ambientMode = AmbientMode.Flat;
-                    RenderSettings.ambientLight = ambientColor;
+                    RenderSettings.ambientLight = GetDefaultAmbientColor(ambientColor);
                 }
 
                 foreach (var light in lights)
@@ -609,7 +649,7 @@ namespace UnityEditor
                 // ScriptableRenderPipeline might call SetRenderTarget. Restore the preview render target.
                 if (allowScriptableRenderPipeline && GraphicsSettings.isScriptableRenderPipelineEnabled)
                     Graphics.SetRenderTarget(m_RenderTexture);
-                
+
                 camera.fieldOfView = saveFieldOfView;
                 Unsupported.useScriptableRenderPipeline = oldAllowPipes;
             }

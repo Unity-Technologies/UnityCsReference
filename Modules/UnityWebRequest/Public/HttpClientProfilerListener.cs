@@ -8,13 +8,14 @@ using System.Diagnostics;
 using System.Net.Http;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine.Bindings;
+using UnityEngine.Profiling;
 
 namespace UnityEngine.Networking
 {
     // Records HttpClient requests that never reach UnityWebRequest, through HttpClient's DiagnosticListener.
-    // While subscribed, .NET stamps `traceparent` on every outbound request, so keep it attached only while capturing.
+    // .NET only creates an activity, and with it stamps `traceparent`, for a request IsEnabled accepts.
     [VisibleToOtherModules("UnityEditor.NetworkProfilerModule")]
-    internal static class HttpClientProfilerListener
+    internal static partial class HttpClientProfilerListener
     {
         const string k_DiagnosticListenerName = "HttpHandlerDiagnosticListener";
         const string k_ActivityName = "System.Net.Http.HttpRequestOut";
@@ -50,21 +51,21 @@ namespace UnityEngine.Networking
         [NoAutoStaticsCleanup]
         static readonly object s_InFlightLock = new object();
 
-        [VisibleToOtherModules("UnityEditor.NetworkProfilerModule")]
         internal static bool isListening => s_Listening;
 
-        [VisibleToOtherModules("UnityEditor.NetworkProfilerModule")]
-        internal static void StartListening()
+        [OnCodeLoaded]
+        static void StartListening()
         {
-            if (s_Listening)
+            // Runtime modules are not compiled per development build, so a release player is told apart here.
+            if (s_Listening || !Profiler.supported)
                 return;
 
             s_Listening = true;
             s_AllListenersSubscription = DiagnosticListener.AllListeners.Subscribe(new DiagnosticListenerObserver());
         }
 
-        [VisibleToOtherModules("UnityEditor.NetworkProfilerModule")]
-        internal static void StopListening()
+        [OnCodeUnloading]
+        static void StopListening()
         {
             if (!s_Listening)
                 return;
@@ -93,12 +94,19 @@ namespace UnityEngine.Networking
         {
             if (name == k_ActivityName)
             {
+                if (!WebRequestProfilerCapture.IsCapturing())
+                    return false;
+
                 if (context is HttpRequestMessage request)
                     t_PendingRequest = request;
                 return true;
             }
 
-            return name == k_StartEventName || name == k_StopEventName;
+            if (name == k_StartEventName)
+                return WebRequestProfilerCapture.IsCapturing();
+
+            // A request started while capturing still owes its finish after capturing stops.
+            return name == k_StopEventName;
         }
 
         static void OnStart(Activity activity)

@@ -8,6 +8,7 @@ using System.Linq;
 using Bee.BeeDriver;
 using ScriptCompilationBuildProgram.Data;
 using UnityEditor.Scripting.ScriptCompilation;
+using UnityEditor.Scripting.ScriptCompilation.MsBuild;
 
 namespace UnityEditor.Compilation
 {
@@ -87,6 +88,12 @@ namespace UnityEditor.Compilation
 
         public bool Build()
         {
+            // It builds with Bee from EditorCompilation, which has no project scripts or asmdefs under MSBuild.
+            if (MsBuildCompilationInterface.IsEnabled())
+            {
+                UnityEngine.Debug.LogError("AssemblyBuilder is not supported when the MSBuild compilation pipeline is enabled. To compile assemblies, add them as projects to the Unity project instead.");
+                return false;
+            }
             return Build(EditorCompilationInterface.Instance);
         }
 

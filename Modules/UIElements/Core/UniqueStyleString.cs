@@ -81,7 +81,7 @@ public readonly partial struct UniqueStyleString : IEquatable<UniqueStyleString>
     /// </summary>
     internal string value
     {
-        [VisibleToOtherModules("UnityEngine.HierarchyModule")]
+        [VisibleToOtherModules("UnityEngine.HierarchyModule", "UnityEngine.UIElementsControlsModule")]
         get => k_IndexToString[m_Id];
     }
 

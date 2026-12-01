@@ -12,16 +12,16 @@ namespace UnityEngine.Video
     ///<summary>Type of destination for the images read by a VideoPlayer.</summary>
     ///<remarks>Set this enumeration to determine where and how the VideoPlayer renders the images of a video clip.</remarks>
     ///<example>
-    ///  <code><![CDATA[ // This script switches between the render modes when you press the Spacebar. 
-    /// // To set up your project for this script: 
-    /// // 1. Attach this script to a GameObject in your scene. 
-    /// // 2. Add a VideoPlayer component to your GameObject. 
-    /// // 3. Assign a Camera to the script component in the Inspector. 
-    /// // 4. Add a plane to your scene. 
-    /// // 5. Create a Material (right click in Asset folder, Create > Material). 
+    ///  <code><![CDATA[ // This script switches between the render modes when you press the Spacebar.
+    /// // To set up your project for this script:
+    /// // 1. Attach this script to a GameObject in your scene.
+    /// // 2. Add a VideoPlayer component to your GameObject.
+    /// // 3. Assign a Camera to the script component in the Inspector.
+    /// // 4. Add a plane to your scene.
+    /// // 5. Create a Material (right click in Asset folder, Create > Material).
     /// // 6. Create a new RenderTexture (right click in Asset folder, Create > Material).
     /// // 7. Assign the RenderTexture to the Inspector of your material (Base Map).
-    /// // 8. Assign the material to your plane. 
+    /// // 8. Assign the material to your plane.
     ///
     ///using UnityEngine;
     ///using UnityEngine.Video;
@@ -32,21 +32,21 @@ namespace UnityEngine.Video
     ///    public RenderTexture renderTexture;
     ///    Camera mainCamera;
     ///
-    ///    // Tracks the current render mode. 
-    ///    private int renderModeIndex = 0; 
+    ///    // Tracks the current render mode.
+    ///    private int renderModeIndex = 0;
     ///
     ///    void Start()
     ///    {
     ///        mainCamera = Camera.main;
     ///        videoPlayer = GetComponent<VideoPlayer>();
-    ///        videoPlayer.isLooping = true; 
+    ///        videoPlayer.isLooping = true;
     ///        UpdateRenderMode();
     ///    }
     ///
     ///    private void Update()
     ///    {
-    ///        // If you press the Spacebar, cycle through the render modes. 
-    ///        if (Input.GetKeyDown(KeyCode.Space)) 
+    ///        // If you press the Spacebar, cycle through the render modes.
+    ///        if (Input.GetKeyDown(KeyCode.Space))
     ///        {
     ///            renderModeIndex = (renderModeIndex + 1) % 5;
     ///            UpdateRenderMode();
@@ -56,7 +56,7 @@ namespace UnityEngine.Video
     ///    void UpdateRenderMode()
     ///    {
     ///        ClearPreviousRenderMode();
-    ///        // Switch render mode when you press the Spacebar. 
+    ///        // Switch render mode when you press the Spacebar.
     ///        switch (renderModeIndex)
     ///        {
     ///            case 0:
@@ -73,11 +73,11 @@ namespace UnityEngine.Video
     ///                break;
     ///            case 4:
     ///                SwitchToMaterialOverride();
-    ///                break; 
+    ///                break;
     ///        }
     ///    }
     ///
-    ///    // Show video on the surface of an object. 
+    ///    // Show video on the surface of an object.
     ///    void SwitchToRenderTexture()
     ///    {
     ///        videoPlayer.renderMode = VideoRenderMode.RenderTexture;
@@ -85,7 +85,7 @@ namespace UnityEngine.Video
     ///        Debug.Log("Switched to RenderTexture mode");
     ///    }
     ///
-    ///    // Show the video on your screen in front of your Scene.  
+    ///    // Show the video on your screen in front of your Scene.
     ///    void SwitchToCameraNearPlane()
     ///    {
     ///        videoPlayer.renderMode = VideoRenderMode.CameraNearPlane;
@@ -93,7 +93,7 @@ namespace UnityEngine.Video
     ///        Debug.Log("Switched to CameraNearPlane mode");
     ///    }
     ///
-    ///    // Show video in the background of your Scene, behind your objects. 
+    ///    // Show video in the background of your Scene, behind your objects.
     ///    void SwitchToCameraFarPlane()
     ///    {
     ///        videoPlayer.renderMode = VideoRenderMode.CameraFarPlane;
@@ -101,29 +101,29 @@ namespace UnityEngine.Video
     ///        Debug.Log("Switched to CameraFarPlane mode");
     ///    }
     ///
-    ///    // Don't show the video anywhere. 
+    ///    // Don't show the video anywhere.
     ///    void SwitchToAPIOnly()
     ///    {
     ///        videoPlayer.renderMode = VideoRenderMode.APIOnly;
     ///        Debug.Log("Switched to APIOnly mode");
     ///    }
     ///
-    ///    // Show the video wherever a certain material is applied. 
+    ///    // Show the video wherever a certain material is applied.
     ///    void SwitchToMaterialOverride()
     ///    {
     ///        videoPlayer.renderMode = VideoRenderMode.MaterialOverride;
     ///        Debug.Log("Switched to Material Override mode");
     ///    }
     ///
-    ///    // Clear the previous render target from the VideoPlayer. 
+    ///    // Clear the previous render target from the VideoPlayer.
     ///    void ClearPreviousRenderMode()
     ///    {
-    ///        // Temporarily disable rendering. 
-    ///        videoPlayer.renderMode = VideoRenderMode.APIOnly; 
+    ///        // Temporarily disable rendering.
+    ///        videoPlayer.renderMode = VideoRenderMode.APIOnly;
     ///        videoPlayer.targetTexture = null;
     ///        videoPlayer.targetCamera = null;
     ///
-    ///        // Clear the RenderTexture. 
+    ///        // Clear the RenderTexture.
     ///        if (renderTexture != null)
     ///        {
     ///            RenderTexture.active = renderTexture;
@@ -143,15 +143,15 @@ namespace UnityEngine.Video
         ///<summary>Draw video content in front of a camera's scene.</summary>
         ///<remarks>Scene content is visible through any transparent areas of the video content.
         ///
-        ///Use for cutscenes, splashscreens and videos that overlay the scene. 
+        ///Use for cutscenes, splashscreens and videos that overlay the scene.
         ///Since the VideoPlayer has a transparency control, you can use this render mode to display the video on top of an active scene and still see as much of the scene as you want behind it. To control the transparency, use <see cref="VideoPlayer.targetCameraAlpha" />.
         ///
         ///The <see cref="Camera" /> clipping planes determine where video content is rendered. Video content is offset by a factor of 0.00005.
         ///To render scene content on top of the video, you have to position it between <see cref="Camera.nearClipPlane" /> and  <see cref="Camera.nearClipPlane" /> + (<see cref="Camera.farClipPlane" /> - <see cref="Camera.nearClipPlane" />) * 0.00005.</remarks>
         CameraNearPlane  = 1,
         ///<summary>Draw video content into a RenderTexture.</summary>
-        ///<remarks>Use this setting to play your video on a 3D surface in your scene. For example, you can use this to show videos on TV/computer screens in your scene. 
-        ///You can display your video on multiple objects that share the same RenderTexture. You can also use this to add post-processing effects and shaders to your video content. If you want to show the video on one object, it might be more efficient to use <see cref="MaterialOverride" /> instead. 
+        ///<remarks>Use this setting to play your video on a 3D surface in your scene. For example, you can use this to show videos on TV/computer screens in your scene.
+        ///You can display your video on multiple objects that share the same RenderTexture. You can also use this to add post-processing effects and shaders to your video content. If you want to show the video on one object, it might be more efficient to use <see cref="MaterialOverride" /> instead.
         ///When you use this mode, if the target RenderTexture has the same resolution as the content played by the VideoPlayer, this will enable an internal optimization that saves a texture copy, which skips unnecessary steps and improves performance.</remarks>
         RenderTexture    = 2,
         ///<summary>Draw the video content into a user-specified property of the current GameObject's material.</summary>
@@ -173,12 +173,12 @@ namespace UnityEngine.Video
     ///<summary>Types of 3D content layout within a video.</summary>
     ///<remarks>Use this enum to change how the VideoPlayer displays 3D stereoscopic videos. 3D videos include slightly different views for the left and right eyes, which the video combines to create the illusion of depth.
     ///
-    ///These formats give you more flexibility to cater to different types of tools that were used to create the stereoscopic movie, and what are the limitations of the platform decoding the movie for rendering. 
+    ///These formats give you more flexibility to cater to different types of tools that were used to create the stereoscopic movie, and what are the limitations of the platform decoding the movie for rendering.
     ///
     ///The choice of stereoscopic video layout offers you more flexibility because it's easier to adapt to the different tools used to create the 3D movie and the limitations of the platform decoding it. If the platform or decoder can't handle wide resolutions (for example 3840x1080 for side-by-side HD), you can switch to the over/under layout (e.g., 1920x2160) to solve the issue. Both layouts use the same number of pixels but differ in aspect ratio, so it's easier to adapt.</remarks>
     ///<example>
-    ///  <code><![CDATA[ // This script sets a video's layout to 3D and plays the video. 
-    /// // Attach a VideoPlayer that contains a 3D video clip. 
+    ///  <code><![CDATA[ // This script sets a video's layout to 3D and plays the video.
+    /// // Attach a VideoPlayer that contains a 3D video clip.
     ///
     ///using UnityEngine;
     ///using UnityEngine.Video;
@@ -192,7 +192,7 @@ namespace UnityEngine.Video
     ///        // Set the video layout to Side-by-Side 3D.
     ///        videoPlayer.targetCamera3DLayout = Video3DLayout.SideBySide3D;
     ///
-    ///        // Play the video. 
+    ///        // Play the video.
     ///        videoPlayer.Play();
     ///    }
     ///}
@@ -213,14 +213,14 @@ namespace UnityEngine.Video
     }
 
     ///<summary>Use these methods to fit a video into your target area.</summary>
-    ///<remarks>This enum gives you several options to manage how the VideoPlayer renders the video to a target area. To do this, the VideoPlayer adjusts or maintains the video's original aspect ratio. 
+    ///<remarks>This enum gives you several options to manage how the VideoPlayer renders the video to a target area. To do this, the VideoPlayer adjusts or maintains the video's original aspect ratio.
     ///If you render a video into a <see cref="RenderTexture" />, and the aspect ratio of the <see cref="RenderTexture" /> doesn't match that of the video being rendered, the <see cref="VideoPlayer" /> automatically adds black bars around the video. If you render a video into a <see cref="Camera" />, any area around the video remains transparent.</remarks>
     ///<example>
-    ///  <code><![CDATA[ // This script switches between the aspect ratios when you press the Spacebar. 
-    /// // To set up your project for this script: 
-    /// // 1. Attach this script to a GameObject in your Scene. 
+    ///  <code><![CDATA[ // This script switches between the aspect ratios when you press the Spacebar.
+    /// // To set up your project for this script:
+    /// // 1. Attach this script to a GameObject in your Scene.
     /// // 2. Add a VideoPlayer component to your GameObject.
-    /// // 3. Assign a VideoClip to your VideoPlayer. 
+    /// // 3. Assign a VideoClip to your VideoPlayer.
     ///
     ///using UnityEngine;
     ///using UnityEngine.Video;
@@ -228,14 +228,14 @@ namespace UnityEngine.Video
     ///public class VideoRenderModeExample : MonoBehaviour
     ///{
     ///    VideoPlayer videoPlayer;
-    ///    
+    ///
     ///    void Start()
     ///    {
     ///        videoPlayer = GetComponent<VideoPlayer>();
     ///
-    ///        // Make video play over the Scene. 
+    ///        // Make video play over the Scene.
     ///        videoPlayer.renderMode = VideoRenderMode.CameraNearPlane;
-    ///        Camera mainCamera = Camera.main; 
+    ///        Camera mainCamera = Camera.main;
     ///        videoPlayer.targetCamera = mainCamera;
     ///
     ///        // Loop the video.
@@ -255,7 +255,7 @@ namespace UnityEngine.Video
     ///        {
     ///            VideoAspectRatio currentAspectRatio = videoPlayer.aspectRatio;
     ///
-    ///            // Cycle through the enum values and loop back around. 
+    ///            // Cycle through the enum values and loop back around.
     ///            int nextAspectRatio = ((int)currentAspectRatio + 1) % System.Enum.GetValues(typeof(VideoAspectRatio)).Length;
     ///
     ///            // Apply the new aspect ratio.
@@ -306,22 +306,22 @@ namespace UnityEngine.Video
     ///<summary>The clock that the <see cref="UnityEngine.Video.VideoPlayer" /> observes to detect and correct drift.</summary>
     ///<remarks>Use these settings to control how the playback time of the video is synchronized with time sources.</remarks>
     ///<example>
-    ///  <code><![CDATA[ // This script changes the video playback speed based on a custom timer. 
-    /// // Attach this script and a VideoPlayer component to a GameObject in your Scene. 
-    /// // Assign a video clip to the VideoPlayer. 
+    ///  <code><![CDATA[ // This script changes the video playback speed based on a custom timer.
+    /// // Attach this script and a VideoPlayer component to a GameObject in your Scene.
+    /// // Assign a video clip to the VideoPlayer.
     ///
     ///using UnityEngine;
     ///using UnityEngine.Video;
     ///
     ///public class VideoTimeReferenceExample : MonoBehaviour
     ///{
-    ///    VideoPlayer videoPlayer; 
+    ///    VideoPlayer videoPlayer;
     ///    float customExternalTime = 0.0f;
     ///    float timeSlider = 1.0f;
     ///
     ///    private void OnGUI()
     ///    {
-    ///        // Create a slider you can use to change the playback speed. 
+    ///        // Create a slider you can use to change the playback speed.
     ///        GUI.Label(new Rect(0, 0, 300, 300),$"Time scale : {timeSlider}");
     ///        timeSlider = GUI.HorizontalSlider(new Rect(0, 30, 300, 300), timeSlider, 1.0f, 3.0f);
     ///    }
@@ -335,14 +335,14 @@ namespace UnityEngine.Video
     ///            return;
     ///        }
     ///
-    ///        // Set default time reference to External time. 
+    ///        // Set default time reference to External time.
     ///        videoPlayer.timeReference = VideoTimeReference.ExternalTime;
     ///        videoPlayer.Play();
     ///    }
     ///
     ///    void Update()
     ///    {
-    ///        // Increment custom time manually. 
+    ///        // Increment custom time manually.
     ///        customExternalTime += timeSlider * Time.deltaTime;
     ///        videoPlayer.externalReferenceTime = customExternalTime;
     ///    }
@@ -381,13 +381,13 @@ namespace UnityEngine.Video
     ///<remarks>Use these settings to synchronize your video with audio, gameplay scaled time or unscaled time.</remarks>
     ///<example>
     ///  <code><![CDATA[ // This script switches between the time update modes when you press the Spacebar.
-    /// // It also creates a slider that you can use to change the timescale of the game. 
+    /// // It also creates a slider that you can use to change the timescale of the game.
     /// // The changes are visible on your video when you enter the GameTime time update mode.
     ///
-    /// // To set up your project for this script: 
-    /// // 1. Attach this script to a GameObject in your Scene. 
+    /// // To set up your project for this script:
+    /// // 1. Attach this script to a GameObject in your Scene.
     /// // 2. Add a VideoPlayer component to your GameObject.
-    /// // 3. Assign a VideoClip to your VideoPlayer. 
+    /// // 3. Assign a VideoClip to your VideoPlayer.
     ///
     ///using UnityEngine;
     ///using UnityEngine.Video;
@@ -395,12 +395,12 @@ namespace UnityEngine.Video
     ///public class VideoRenderModeExample : MonoBehaviour
     ///{
     ///    VideoPlayer videoPlayer;
-    ///    
+    ///
     ///    void Start()
     ///    {
     ///        videoPlayer = GetComponent<VideoPlayer>();
     ///
-    ///        // Make video play in background of Scene. 
+    ///        // Make video play in background of Scene.
     ///        videoPlayer.renderMode = VideoRenderMode.CameraFarPlane;
     ///        Camera mainCamera = Camera.main;
     ///        videoPlayer.targetCamera = mainCamera;
@@ -414,7 +414,7 @@ namespace UnityEngine.Video
     ///
     ///    private void OnGUI()
     ///    {
-    ///        // Slider to alter the time scale of the game. 
+    ///        // Slider to alter the time scale of the game.
     ///        GUI.Label(new Rect(0, 20, 300, 300), $"Time scale: {Time.timeScale:F1}");
     ///        Time.timeScale = GUI.HorizontalSlider(new Rect(100, 20, 300, 1000), Time.timeScale, 0.0f, 5.0f);
     ///    }
@@ -425,7 +425,7 @@ namespace UnityEngine.Video
     ///        if (Input.GetKeyDown(KeyCode.Space))
     ///        {
     ///            VideoTimeUpdateMode currentVideoTimeUpdateMode = videoPlayer.timeUpdateMode;
-    ///            // Cycle through the enum values and loop back around. 
+    ///            // Cycle through the enum values and loop back around.
     ///            int nextTimeUpdate = ((int)currentVideoTimeUpdateMode + 1) % System.Enum.GetValues(typeof(VideoTimeUpdateMode)).Length;
     ///
     ///            videoPlayer.timeUpdateMode = (VideoTimeUpdateMode)nextTimeUpdate;
@@ -458,19 +458,19 @@ namespace UnityEngine.Video
     ///<summary>Places where the audio embedded in a video can be sent.</summary>
     ///<remarks>Use this enum to mute your audio, output your audio through Unity’s audio system, or output the audio directly to the audio hardware.</remarks>
     ///<example>
-    ///  <code><![CDATA[ // This script changes the audio output of a video when you press the Spacebar. 
-    /// // Attach this script, an AudioSource component and a VideoPlayer component to a GameObject in your Scene. 
-    /// // Assign a video clip to the VideoPlayer. 
-    /// // Edit the values of the AudioSource so that it edits the audio when it enters that mode. 
+    ///  <code><![CDATA[ // This script changes the audio output of a video when you press the Spacebar.
+    /// // Attach this script, an AudioSource component and a VideoPlayer component to a GameObject in your Scene.
+    /// // Assign a video clip to the VideoPlayer.
+    /// // Edit the values of the AudioSource so that it edits the audio when it enters that mode.
     ///
     ///using UnityEngine;
     ///using UnityEngine.Video;
     ///
     ///public class SwitchAudioOutputMode : MonoBehaviour
     ///{
-    ///    VideoPlayer videoPlayer; 
-    ///    AudioSource audioSource; 
-    ///    private int currentAudioOutputMode = 0; 
+    ///    VideoPlayer videoPlayer;
+    ///    AudioSource audioSource;
+    ///    private int currentAudioOutputMode = 0;
     ///
     ///    void Start()
     ///    {
@@ -483,7 +483,7 @@ namespace UnityEngine.Video
     ///            return;
     ///        }
     ///
-    ///        // Set the initial audio output mode. 
+    ///        // Set the initial audio output mode.
     ///        SetAudioOutputMode(VideoAudioOutputMode.None);
     ///
     ///        videoPlayer.Play();
@@ -500,27 +500,27 @@ namespace UnityEngine.Video
     ///
     ///    private void CycleAudioOutputMode()
     ///    {
-    ///        // Cycle through the VideoAudioOutputMode enum values. 
+    ///        // Cycle through the VideoAudioOutputMode enum values.
     ///        currentAudioOutputMode = (currentAudioOutputMode + 1) % System.Enum.GetValues(typeof(VideoAudioOutputMode)).Length;
     ///
-    ///        // Apply the new audio output mode. 
+    ///        // Apply the new audio output mode.
     ///        SetAudioOutputMode((VideoAudioOutputMode)currentAudioOutputMode);
     ///    }
     ///
     ///    private void SetAudioOutputMode(VideoAudioOutputMode audioOutputMode)
     ///    {
-    ///        // Stop video before the audio output changes. 
-    ///        videoPlayer.Stop(); 
+    ///        // Stop video before the audio output changes.
+    ///        videoPlayer.Stop();
     ///        videoPlayer.audioOutputMode = audioOutputMode;
     ///
     ///        switch (audioOutputMode)
     ///        {
-    ///            // The video plays without audio. 
+    ///            // The video plays without audio.
     ///            case VideoAudioOutputMode.None:
     ///                Debug.Log("Audio Output Mode: None");
     ///                break;
     ///
-    ///            // The video plays audio through an AudioSource. 
+    ///            // The video plays audio through an AudioSource.
     ///            case VideoAudioOutputMode.AudioSource:
     ///                if (audioSource == null)
     ///                {
@@ -533,12 +533,12 @@ namespace UnityEngine.Video
     ///                Debug.Log("Audio Output Mode: AudioSource");
     ///                break;
     ///
-    ///                // Play the audio from the video unaltered. 
+    ///                // Play the audio from the video unaltered.
     ///            case VideoAudioOutputMode.Direct:
     ///                Debug.Log("Audio Output Mode: Direct");
     ///                break;
     ///
-    ///             
+    ///
     ///            case VideoAudioOutputMode.APIOnly:
     ///                Debug.Log("Audio Output Mode: APIOnly (Raw audio samples exposed)");
     ///                break;
@@ -548,8 +548,8 @@ namespace UnityEngine.Video
     ///                break;
     ///        }
     ///
-    ///        // Restart video playback with the new output mode. 
-    ///        videoPlayer.Play(); 
+    ///        // Restart video playback with the new output mode.
+    ///        videoPlayer.Play();
     ///    }
     ///}
     ///]]></code>
@@ -567,9 +567,44 @@ namespace UnityEngine.Video
         ///<remarks>The VideoPlayer bypasses Unity’s AudioSource and plays the video with its original audio directly to audio hardware (speakers, headphones etc.). Useful if you don’t want to alter the audio or you want to save resources.</remarks>
         Direct      = 2,
         ///<summary>Send the embedded audio to the associated <see cref="UnityEngine.Experimental.Audio.AudioSampleProvider" />.</summary>
-        ///<remarks>Use this setting if you want to use Unity scripting to alter the video’s raw audio data. This is useful if you want direct, low-level control over the audio, or to analyse the data. 
+        ///<remarks>Use this setting if you want to use Unity scripting to alter the video’s raw audio data. This is useful if you want direct, low-level control over the audio, or to analyse the data.
         ///Since the audio data goes through scripts instead of to the system's speakers or an Audio Mixer, the audio won't automatically play or be heard by the user. Therefore, if you want audio playback, you need to implement a way to process and output the data to suit your needs (via third-party plugins or custom implementations.</remarks>
         APIOnly     = 3
+    }
+
+    ///<summary>Options for where a <see cref="VideoPlayer" /> maps high dynamic range (HDR) video to the brightness range of the display.</summary>
+    ///<remarks>Set this value with <see cref="VideoPlayer.tonemapMode" />.
+    ///
+    ///Choose the option that matches where the video is displayed. A video inside the scene is usually processed by the render pipeline tonemapper, so use <see cref="VideoTonemapMode.None" />. A video in a UI overlay isn't processed by any tonemapper, so use <see cref="VideoTonemapMode.HDRToSDR" />.
+    ///
+    ///Standard dynamic range (SDR) video is unaffected.</remarks>
+    ///<example>
+    ///  <code><![CDATA[
+    ///using UnityEngine;
+    ///using UnityEngine.Video;
+    ///
+    ///public class TonemapExample : MonoBehaviour
+    ///{
+    ///    void Start()
+    ///    {
+    ///        // This video is displayed in a UI overlay, which no render pipeline tonemapper processes.
+    ///        var videoPlayer = GetComponent<VideoPlayer>();
+    ///        videoPlayer.tonemapMode = VideoTonemapMode.HDRToSDR;
+    ///    }
+    ///}
+    ///]]></code>
+    ///</example>
+    [RequiredByNativeCode]
+    public enum VideoTonemapMode
+    {
+        ///<summary>Leaves the HDR video for the render pipeline tonemapper to process.</summary>
+        ///<remarks>Use this value when the video is displayed inside the scene. If nothing tonemaps the video afterward, highlights brighter than SDR white are clipped.</remarks>
+        None     = 0,
+        ///<summary>Maps the HDR video to the SDR range.</summary>
+        ///<remarks>Use this value when the video is displayed in a UI overlay or anywhere a render pipeline tonemapper doesn't process it. The output is SDR even when HDR output is active.
+        ///
+        ///This value only supports video that uses the perceptual quantizer (PQ) transfer function, such as HDR10, and maps it with the ITU-R BT.2446 Method A tone curve.</remarks>
+        HDRToSDR = 1,
     }
 
     ///<summary>Plays video content onto a target.</summary>
@@ -652,6 +687,12 @@ namespace UnityEngine.Video
         ///<summary>The clock source used by the <see cref="VideoPlayer" /> to derive its current time.</summary>
         public extern VideoTimeUpdateMode timeUpdateMode { get; set; }
 
+        ///<summary>Where the <see cref="VideoPlayer" /> maps high dynamic range (HDR) video to the brightness range of the display.</summary>
+        ///<remarks>Set to <see cref="VideoTonemapMode.None" /> for video inside the scene, and to <see cref="VideoTonemapMode.HDRToSDR" /> for video in a UI overlay. For more information, refer to <see cref="VideoTonemapMode" />.
+        ///
+        ///Only Android applies this value. Other platforms ignore it.</remarks>
+        public extern VideoTonemapMode tonemapMode { get; set; }
+
         ///<summary>The file URL or web URL that the <see cref="VideoPlayer" /> reads content from.</summary>
         ///<remarks>In addition to URLs, this property also accepts raw paths to local files. The raw paths can either be absolute on the platform or relative to the Player root.
         ///
@@ -660,8 +701,8 @@ namespace UnityEngine.Video
         ///**Examples**:</remarks>
         ///<example>
         ///  <code><![CDATA[
-        ///using UnityEngine; 
-        ///using UnityEngine.Video; 
+        ///using UnityEngine;
+        ///using UnityEngine.Video;
         ///
         ///public class UrlExample : MonoBehaviour
         ///{
@@ -669,7 +710,7 @@ namespace UnityEngine.Video
         ///
         ///    private void Start()
         ///    {
-        ///        // Get the VideoPlayer component from the GameObject that contains this script.  
+        ///        // Get the VideoPlayer component from the GameObject that contains this script.
         ///        videoPlayer = GetComponent<VideoPlayer>();
         ///
         ///        // Using an absolute raw path to a local file.
@@ -756,20 +797,20 @@ namespace UnityEngine.Video
         public extern Texture texture { get; }
 
         ///<summary>Prepares the playback engine so that it's ready for playback.</summary>
-        ///<remarks>To prepare, the playback engine reserves the resources vital for playback, and preloads some of the content to be played.  If the preparation succeeds, this method emits the <see cref="VideoPlayer.prepareCompleted" /> event and sets <see cref="VideoPlayer.isPrepared" /> to true. The VideoPlayer is then ready to display the frames immediately and you can access all properties related to the source. 
+        ///<remarks>To prepare, the playback engine reserves the resources vital for playback, and preloads some of the content to be played.  If the preparation succeeds, this method emits the <see cref="VideoPlayer.prepareCompleted" /> event and sets <see cref="VideoPlayer.isPrepared" /> to true. The VideoPlayer is then ready to display the frames immediately and you can access all properties related to the source.
         ///
-        ///If you don't prepare the VideoPlayer before you play a video, the <see cref="VideoPlayer.Play" /> method will do the preparation but the video won't play instantly. 
-        ///                
+        ///If you don't prepare the VideoPlayer before you play a video, the <see cref="VideoPlayer.Play" /> method will do the preparation but the video won't play instantly.
+        ///
         ///If you use <see cref="VideoPlayer.Stop" />, the VideoPlayer becomes unprepared again because it frees its resources for performance reasons. To halt a video but keep its preparation, use <see cref="VideoPlayer.Pause" /> instead.</remarks>
         ///<example>
         ///  <code><![CDATA[using UnityEngine;
         ///using UnityEngine.UI;
         ///using UnityEngine.Video;
-        /// 
-        /// // The button to play the video in the script only becomes interactable after the preparation is finished.
-        /// // To start the preparation process, press the Space key in Play mode. 
         ///
-        /// // Attach this script to the GameObject you want to play a video clip on. 
+        /// // The button to play the video in the script only becomes interactable after the preparation is finished.
+        /// // To start the preparation process, press the Space key in Play mode.
+        ///
+        /// // Attach this script to the GameObject you want to play a video clip on.
         /// // Attach a VideoPlayer component with a video clip and assign a UI Button in the Inspector.
         ///
         ///public class PrepareExample: MonoBehaviour
@@ -779,27 +820,27 @@ namespace UnityEngine.Video
         ///
         ///    private void Awake()
         ///    {
-        ///        // Get the VideoPlayer component attached to GameObject with this script attached.  
+        ///        // Get the VideoPlayer component attached to GameObject with this script attached.
         ///        videoPlayer = GetComponent<VideoPlayer>();
-        ///        // Attach the event handler, which triggers when the VideoPlayer finishes its preparation. 
+        ///        // Attach the event handler, which triggers when the VideoPlayer finishes its preparation.
         ///        videoPlayer.prepareCompleted += OnPrepareCompleted;
         ///        videoPlayer.playOnAwake = false;
         ///        playButton.interactable = false;
         ///    }
         ///
-        ///    // Event handler for when VideoPlayer finishes the preparation process. 
+        ///    // Event handler for when VideoPlayer finishes the preparation process.
         ///    void OnPrepareCompleted(VideoPlayer vp)
         ///    {
         ///        Debug.Log("Preparation complete. You can now play the video.");
-        ///        
-        ///        // Preparation is complete so allow interactions with the play button. 
+        ///
+        ///        // Preparation is complete so allow interactions with the play button.
         ///        playButton.interactable = true;
         ///        playButton.onClick.AddListener(OnPlayButtonClicked);
         ///    }
         ///
         ///    void OnPlayButtonClicked()
         ///    {
-        ///        // If the play button is clicked and the preparation is done, play the video. 
+        ///        // If the play button is clicked and the preparation is done, play the video.
         ///        if(videoPlayer.isPrepared)
         ///        {
         ///            videoPlayer.Play();
@@ -808,12 +849,12 @@ namespace UnityEngine.Video
         ///
         ///    private void Update()
         ///    {
-        ///        // Press Spacebar to prepare the video. 
+        ///        // Press Spacebar to prepare the video.
         ///        if (Input.GetKeyDown("space"))
         ///        {
         ///            if (!videoPlayer.isPrepared)
         ///            {
-        ///                videoPlayer.Prepare(); 
+        ///                videoPlayer.Prepare();
         ///            }
         ///        }
         ///    }
@@ -826,7 +867,7 @@ namespace UnityEngine.Video
         ///<summary>Returns whether the <see cref="VideoPlayer" /> has successfully prepared the content to be played.</summary>
         ///<remarks>A prepared VideoPlayer can play back the content instantly because preliminary parsing and buffering has been done.
         ///
-        ///A VideoPlayer starts out as not prepared (<c>false</c>). To prepare the VideoPlayer, you need to use <see cref="VideoPlayer.Prepare" />. When preparation is done, the VideoPlayer emits the <see cref="VideoPlayer.prepareCompleted" /> event, which sets isPrepared to true. 
+        ///A VideoPlayer starts out as not prepared (<c>false</c>). To prepare the VideoPlayer, you need to use <see cref="VideoPlayer.Prepare" />. When preparation is done, the VideoPlayer emits the <see cref="VideoPlayer.prepareCompleted" /> event, which sets isPrepared to true.
         ///
         ///The property goes back to false when you or the VideoPlayer calls <see cref="VideoPlayer.Stop" />.
         ///
@@ -836,9 +877,9 @@ namespace UnityEngine.Video
         ///using UnityEngine.Video;
         ///using System.Collections;
         ///
-        /// // In the Inspector of your GameObject, attach this script and a VideoPlayer component. 
-        /// // Also, assign a VideoClip to your VideoPlayer component.  
-        /// // Use this script to prepare a video.  
+        /// // In the Inspector of your GameObject, attach this script and a VideoPlayer component.
+        /// // Also, assign a VideoClip to your VideoPlayer component.
+        /// // Use this script to prepare a video.
         ///
         ///public class IsPreparedExample : MonoBehaviour
         ///{
@@ -847,7 +888,7 @@ namespace UnityEngine.Video
         ///        VideoPlayer videoPlayer = GetComponent<VideoPlayer>();
         ///        videoPlayer.Prepare();
         ///        // Loops until the video is ready.
-        ///        // Then outputs the message to the console when the preparation is done. 
+        ///        // Then outputs the message to the console when the preparation is done.
         ///        while (!videoPlayer.isPrepared)
         ///        {
         ///            yield return null;
@@ -888,7 +929,7 @@ namespace UnityEngine.Video
         ///    void Start()
         ///    {
         ///        // Get the VideoPlayer attached to this GameObject.
-        ///        // You need to attach a VideoPlayer component in the Inspector for this script to work. 
+        ///        // You need to attach a VideoPlayer component in the Inspector for this script to work.
         ///        var videoPlayer = GetComponent<VideoPlayer>();
         ///
         ///        videoPlayer.Play();
@@ -903,36 +944,36 @@ namespace UnityEngine.Video
         public extern void Play();
 
         ///<summary>Pauses the playback and leaves the current time intact.</summary>
-        ///<remarks>Use this method to pause the playback of a video. This method sets <see cref="VideoPlayer.isPlaying" /> to false. To play again, use <see cref="VideoPlayer.Play" />. 
+        ///<remarks>Use this method to pause the playback of a video. This method sets <see cref="VideoPlayer.isPlaying" /> to false. To play again, use <see cref="VideoPlayer.Play" />.
         ///
-        ///If you pause the video when the VideoPlayer isn't prepared, this method triggers preparation and shows the first frame of the video. 
+        ///If you pause the video when the VideoPlayer isn't prepared, this method triggers preparation and shows the first frame of the video.
         ///
         ///If you seek through to a different point in the video and then call <c>Pause()</c> before the VideoPlayer finishes preparation, it triggers preparation and shows the frame that was the seek target. For example, if you set <see cref="VideoPlayer.time" /> to /10.0f/ and then call <c>Pause()</c>, it shows the frame at 10 seconds.</remarks>
         ///<example>
-        ///  <code><![CDATA[ // In the Inspector of a GameObject, attach this script and a VideoPlayer component. 
+        ///  <code><![CDATA[ // In the Inspector of a GameObject, attach this script and a VideoPlayer component.
         ///
         ///using UnityEngine;
         ///using UnityEngine.Video;
         ///
         ///public class PauseExample: MonoBehaviour
         ///{
-        ///    VideoPlayer videoPlayer; 
+        ///    VideoPlayer videoPlayer;
         ///
         ///    void Start()
         ///    {
-        ///        // Get the VideoPlayer component from the GameObject with this script attached. 
+        ///        // Get the VideoPlayer component from the GameObject with this script attached.
         ///        videoPlayer = GetComponent<VideoPlayer>();
         ///    }
         ///
         ///    private void Update()
         ///    {
-        ///        // Press the Spacebar to pause the video if it's playing. 
+        ///        // Press the Spacebar to pause the video if it's playing.
         ///        if (Input.GetKeyDown("space"))
         ///        {
-        ///            // If the VideoPlayer is currently playing a video, pause the video. 
+        ///            // If the VideoPlayer is currently playing a video, pause the video.
         ///            if (videoPlayer.isPlaying)
         ///            {
-        ///                videoPlayer.Pause(); 
+        ///                videoPlayer.Pause();
         ///            }
         ///        }
         ///    }
@@ -949,30 +990,30 @@ namespace UnityEngine.Video
         ///<summary>Returns whether the VideoPlayer is currently playing the content.</summary>
         ///<remarks>This variable returns false if the video is paused. If you call <see cref="VideoPlayer.Play" />, it might not always set isPlaying to true. The <see cref="VideoPlayer" /> must successfully prepare the content before it starts to play. To prepare the content before you use <see cref="VideoPlayer.Play" />, use <see cref="VideoPlayer.Prepare" />.</remarks>
         ///<example>
-        ///  <code><![CDATA[ // In the Inspector of a GameObject, attach this script and a VideoPlayer component. 
+        ///  <code><![CDATA[ // In the Inspector of a GameObject, attach this script and a VideoPlayer component.
         ///
         ///using UnityEngine;
         ///using UnityEngine.Video;
         ///
         ///public class IsPlayingExample: MonoBehaviour
         ///{
-        ///    VideoPlayer videoPlayer; 
+        ///    VideoPlayer videoPlayer;
         ///
         ///    void Start()
         ///    {
-        ///        // Get the VideoPlayer component from the GameObject with this script attached. 
+        ///        // Get the VideoPlayer component from the GameObject with this script attached.
         ///        videoPlayer = GetComponent<VideoPlayer>();
         ///    }
         ///
         ///    private void Update()
         ///    {
-        ///        // Press the Spacebar to pause the video if it's playing. 
+        ///        // Press the Spacebar to pause the video if it's playing.
         ///        if (Input.GetKeyDown("space"))
         ///        {
-        ///            // If the VideoPlayer is currently playing a video, pause the video. 
+        ///            // If the VideoPlayer is currently playing a video, pause the video.
         ///            if(videoPlayer.isPlaying)
         ///            {
-        ///                videoPlayer.Pause(); 
+        ///                videoPlayer.Pause();
         ///            }
         ///        }
         ///    }
@@ -1005,7 +1046,7 @@ namespace UnityEngine.Video
         }
 
         ///<summary>The presentation time of the currently available frame in <see cref="VideoPlayer.texture" /> in seconds.</summary>
-        ///<remarks>Use <c>VideoPlayer.time</c> to achieve the following actions: 
+        ///<remarks>Use <c>VideoPlayer.time</c> to achieve the following actions:
         ///
         ///* Start the video at a certain time.
         ///* Search through a video.
@@ -1022,8 +1063,8 @@ namespace UnityEngine.Video
         ///
         ///If you set time to another value during this operation, the VideoPlayer creates a new seek operation and adds it to a queue. The new operation will start when the previous one completes.</remarks>
         ///<example>
-        ///  <code><![CDATA[using UnityEngine; 
-        ///using UnityEngine.Video; 
+        ///  <code><![CDATA[using UnityEngine;
+        ///using UnityEngine.Video;
         ///
         ///public class TimeExample : MonoBehaviour
         ///{
@@ -1031,11 +1072,11 @@ namespace UnityEngine.Video
         ///
         ///    private void Start()
         ///    {
-        ///        // Get the VideoPlayer component from the GameObject that contains this script.  
+        ///        // Get the VideoPlayer component from the GameObject that contains this script.
         ///        videoPlayer = GetComponent<VideoPlayer>();
-        ///        // Skip to 10 seconds into the video. 
+        ///        // Skip to 10 seconds into the video.
         ///        videoPlayer.time = 10.0f;
-        ///        // Play the video. 
+        ///        // Play the video.
         ///        videoPlayer.Play();
         ///    }
         ///}
@@ -1067,9 +1108,9 @@ namespace UnityEngine.Video
         }
 
         ///<summary>Immediately advance the current time by one frame.</summary>
-        ///<remarks>If the video is currently playing, this method will pause the video before it advances to the next frame. However, if the VideoPlayer isn't prepared, this method will trigger preparation and display the first frame, but will not skip to the next frame. It steps forward from non-initialized to frame 0. 
+        ///<remarks>If the video is currently playing, this method will pause the video before it advances to the next frame. However, if the VideoPlayer isn't prepared, this method will trigger preparation and display the first frame, but will not skip to the next frame. It steps forward from non-initialized to frame 0.
         ///
-        ///This method is useful if you want to: 
+        ///This method is useful if you want to:
         ///
         ///* Analyze each frame of a video.
         ///* Debug issues related to the video or elements that play at certain frames.
@@ -1079,9 +1120,9 @@ namespace UnityEngine.Video
         ///using UnityEngine.Video;
         ///using System.Collections;
         ///
-        /// // In the Inspector of your GameObject, attach this script and a VideoPlayer component. 
-        /// // Also, assign a VideoClip to your VideoPlayer component.  
-        /// // Use this script to cycle through a video frame by frame. 
+        /// // In the Inspector of your GameObject, attach this script and a VideoPlayer component.
+        /// // Also, assign a VideoClip to your VideoPlayer component.
+        /// // Use this script to cycle through a video frame by frame.
         ///
         ///public class StepForwardExample : MonoBehaviour
         ///{
@@ -1097,9 +1138,9 @@ namespace UnityEngine.Video
         ///    {
         ///        if (Input.GetKeyDown("space") && videoPlayer.isPrepared)
         ///        {
-        ///            Debug.Log("Space key pressed."); 
-        ///            // Go forward one frame in the video when you press the Spacebar. 
-        ///            videoPlayer.StepForward(); 
+        ///            Debug.Log("Space key pressed.");
+        ///            // Go forward one frame in the video when you press the Spacebar.
+        ///            videoPlayer.StepForward();
         ///        }
         ///    }
         ///}
@@ -1159,7 +1200,7 @@ namespace UnityEngine.Video
         public extern bool skipOnDrop { get; set; }
 
         ///<summary>Number of frames in the current video content. (RO)</summary>
-        ///<remarks>This value may be adjusted as the frameCount changes during playback. The value is most accurate after the video completes a full playthrough. 
+        ///<remarks>This value may be adjusted as the frameCount changes during playback. The value is most accurate after the video completes a full playthrough.
         ///
         ///For URL sources, this will only be set once the source preparation is completed.  See <see cref="Video.VideoPlayer.Prepare" />.
         ///
@@ -1167,7 +1208,7 @@ namespace UnityEngine.Video
         public extern ulong frameCount { get; }
 
         ///<summary>The frame rate of the clip or URL in frames/second. (RO)</summary>
-        ///<remarks>For URL sources, this is only set once the source preparation is completed.  See <see cref="Video.VideoPlayer.Prepare" />. This property is most accurate after the video does a complete playthrough. 
+        ///<remarks>For URL sources, this is only set once the source preparation is completed.  See <see cref="Video.VideoPlayer.Prepare" />. This property is most accurate after the video does a complete playthrough.
         ///
         ///**Note:** On WebGL, the frame rate is always set to 24FPS because the underlying implementation, the javascript API for HTML5 &lt;video&gt;, does not expose frame rate information.</remarks>
         public extern float frameRate { get; }
@@ -1302,17 +1343,17 @@ namespace UnityEngine.Video
         public extern void SetTargetAudioSource(ushort trackIndex, AudioSource source);
 
         ///<summary>Delegate type for all events without parameters emitted by <see cref="VideoPlayer" />s.</summary>
-        ///<remarks>Use this EventHandler to define what you want to happen when the <see cref="VideoPlayer" /> emits certain events. This EventHandler accepts the following VideoPlayer events: 
+        ///<remarks>Use this EventHandler to define what you want to happen when the <see cref="VideoPlayer" /> emits certain events. This EventHandler accepts the following VideoPlayer events:
         ///
         ///* <see cref="VideoPlayer.loopPointReached" />
         ///* <see cref="VideoPlayer.started" />
         ///* <see cref="VideoPlayer.prepareCompleted" />
-        ///* <see cref="VideoPlayer.seekCompleted" /> 
+        ///* <see cref="VideoPlayer.seekCompleted" />
         ///
         ///This EventHandler doesn't accept events that have parameters.</remarks>
         ///<param name="source">The <see cref="VideoPlayer" /> that emits the event.</param>
         ///<example>
-        ///  <code><![CDATA[ // This script sets up a generic EventHandler to process a few different parameter-less events from the VideoPlayer. 
+        ///  <code><![CDATA[ // This script sets up a generic EventHandler to process a few different parameter-less events from the VideoPlayer.
         ///
         ///using UnityEngine;
         ///using UnityEngine.Video;
@@ -1329,7 +1370,7 @@ namespace UnityEngine.Video
         ///        // Define a generic EventHandler for events that have the same signature.
         ///        VideoPlayer.EventHandler eventHandler = OnVideoPlayerEvent;
         ///
-        ///        // Assign the generic EventHandler to manage multiple VideoPlayer events. 
+        ///        // Assign the generic EventHandler to manage multiple VideoPlayer events.
         ///        videoPlayer.prepareCompleted += eventHandler;
         ///        videoPlayer.started += eventHandler;
         ///        videoPlayer.loopPointReached += eventHandler;
@@ -1338,7 +1379,7 @@ namespace UnityEngine.Video
         ///        videoPlayer.Prepare();
         ///    }
         ///
-        ///    // All those events will invoke this same function and be handled the same way. 
+        ///    // All those events will invoke this same function and be handled the same way.
         ///    private void OnVideoPlayerEvent(VideoPlayer vp)
         ///    {
         ///        Debug.Log("An event occurred on VideoPlayer.");
@@ -1368,10 +1409,10 @@ namespace UnityEngine.Video
         ///<remarks>The <see cref="VideoPlayer" /> uses <see cref="VideoPlayer.Prepare" /> to ready a video for playback. When the preparation finishes, the <see cref="VideoPlayer" /> invokes this callback. If you start playback after this callback is invoked, frames become available instantly.
         ///If you call <see cref="VideoPlayer.Play" /> without using <see cref="VideoPlayer.Prepare" /> first, the <see cref="VideoPlayer" /> invokes <c>Prepare()</c> anyway. If preparation succeeds, the <see cref="VideoPlayer" /> still invokes this event.</remarks>
         ///<example>
-        ///  <code><![CDATA[ // In this script, you can only interact with the button to play the video after the VideoPlayer 
-        /// // finishes its preparation of the video. To start the preparation process, press Spacebar in Play mode. 
+        ///  <code><![CDATA[ // In this script, you can only interact with the button to play the video after the VideoPlayer
+        /// // finishes its preparation of the video. To start the preparation process, press Spacebar in Play mode.
         ///
-        /// // Attach this script to the GameObject you want to play a video clip on. 
+        /// // Attach this script to the GameObject you want to play a video clip on.
         /// // Attach a VideoPlayer component with a video clip and assign a Button in the Inspector.
         ///
         ///using UnityEngine;
@@ -1385,27 +1426,27 @@ namespace UnityEngine.Video
         ///
         ///    private void Awake()
         ///    {
-        ///        // Get the VideoPlayer component from GameObject with this script attached.  
+        ///        // Get the VideoPlayer component from GameObject with this script attached.
         ///        videoPlayer = GetComponent<VideoPlayer>();
-        ///        // Attach the event handler, which triggers when the VideoPlayer finishes its preparation. 
+        ///        // Attach the event handler, which triggers when the VideoPlayer finishes its preparation.
         ///        videoPlayer.prepareCompleted += OnPrepareCompleted;
         ///        videoPlayer.playOnAwake = false;
         ///        playButton.interactable = false;
         ///    }
         ///
-        ///    // Event handler for when VideoPlayer finishes the preparation process. 
+        ///    // Event handler for when VideoPlayer finishes the preparation process.
         ///    void OnPrepareCompleted(VideoPlayer vp)
         ///    {
         ///        Debug.Log("Preparation complete. You can now play the video.");
-        ///        
-        ///        // Preparation is complete so allow interactions with the play button. 
+        ///
+        ///        // Preparation is complete so allow interactions with the play button.
         ///        playButton.interactable = true;
         ///        playButton.onClick.AddListener(OnPlayButtonClicked);
         ///    }
         ///
         ///    void OnPlayButtonClicked()
         ///    {
-        ///        // If the play button is clicked and the preparation is done, play the video. 
+        ///        // If the play button is clicked and the preparation is done, play the video.
         ///        if (videoPlayer.isPrepared)
         ///        {
         ///            videoPlayer.Play();
@@ -1414,12 +1455,12 @@ namespace UnityEngine.Video
         ///
         ///    private void Update()
         ///    {
-        ///        // Press Spacebar to prepare the video. 
+        ///        // Press Spacebar to prepare the video.
         ///        if (Input.GetKeyDown("space"))
         ///        {
         ///            if (!videoPlayer.isPrepared)
         ///            {
-        ///                videoPlayer.Prepare(); 
+        ///                videoPlayer.Prepare();
         ///            }
         ///        }
         ///    }
@@ -1432,8 +1473,8 @@ namespace UnityEngine.Video
         ///<summary>The VideoPlayer emits this event when the video reaches the end of its playback.</summary>
         ///<remarks>If you set the <see cref="VideoPlayer.isLooping" /> property to <c>true</c>, this event makes the video play again. Otherwise the <see cref="VideoPlayer" /> stops. You can also set the **Loop** property in the Inspector window of the <see cref="VideoPlayer" /> component.</remarks>
         ///<example>
-        ///  <code><![CDATA[ // This script plays a Particle System when the video finishes, and then loops the video. 
-        /// // Attach this script and a VideoPlayer component to a GameObject. Also attach a ParticleSystem in the Inspector. 
+        ///  <code><![CDATA[ // This script plays a Particle System when the video finishes, and then loops the video.
+        /// // Attach this script and a VideoPlayer component to a GameObject. Also attach a ParticleSystem in the Inspector.
         ///
         ///using UnityEngine;
         ///using UnityEngine.Video;
@@ -1441,17 +1482,17 @@ namespace UnityEngine.Video
         ///public class LoopPointReachedExample : MonoBehaviour
         ///{
         ///    VideoPlayer videoPlayer;
-        ///    public ParticleSystem particles; 
+        ///    public ParticleSystem particles;
         ///
         ///    void Start()
         ///    {
         ///        videoPlayer = GetComponent<VideoPlayer>();
-        ///        particles.playOnAwake = false; 
+        ///        particles.playOnAwake = false;
         ///
-        ///        // When the video playback is done, restart the video. 
+        ///        // When the video playback is done, restart the video.
         ///        videoPlayer.isLooping = true;
         ///
-        ///        // Each time the video reaches the end, call this function. 
+        ///        // Each time the video reaches the end, call this function.
         ///        videoPlayer.loopPointReached += OnLoopPointReached;
         ///
         ///        videoPlayer.Play();
@@ -1459,7 +1500,7 @@ namespace UnityEngine.Video
         ///
         ///    void OnLoopPointReached(VideoPlayer vp)
         ///    {
-        ///        // Play the particle effect when the video reaches the end.  
+        ///        // Play the particle effect when the video reaches the end.
         ///        Debug.Log("Loop finished, play particle effect.");
         ///        particles.Play();
         ///    }
@@ -1473,8 +1514,8 @@ namespace UnityEngine.Video
         ///<summary>The VideoPlayer emits this event when the video starts to play.</summary>
         ///<remarks>After the VideoPlayer prepares the video and plays it, it emits this event. This event is useful if you want to play sounds, visual effects, timers or similar effects when the video starts.</remarks>
         ///<example>
-        ///  <code><![CDATA[ // This script plays some audio when the video starts. 
-        /// // Make sure to assign a [[VideoPlayer]] and [[AudioSource]] to your GameObject in the Inspector. 
+        ///  <code><![CDATA[ // This script plays some audio when the video starts.
+        /// // Make sure to assign a [[VideoPlayer]] and [[AudioSource]] to your GameObject in the Inspector.
         ///
         ///using UnityEngine;
         ///using UnityEngine.Video;
@@ -1489,12 +1530,12 @@ namespace UnityEngine.Video
         ///
         ///        if (videoPlayer != null)
         ///        {
-        ///            // Call these functions when the video is prepared and started. 
+        ///            // Call these functions when the video is prepared and started.
         ///            videoPlayer.prepareCompleted += OnPrepareCompleted;
         ///            videoPlayer.started += OnVideoStarted;
-        ///            // Prepare the VideoPlayer. 
+        ///            // Prepare the VideoPlayer.
         ///            videoPlayer.Prepare();
-        ///        }  
+        ///        }
         ///    }
         ///
         ///    void OnPrepareCompleted(VideoPlayer vp)
@@ -1521,11 +1562,11 @@ namespace UnityEngine.Video
         ///<summary>Invoked when the video decoder does not produce a frame as per the time source during playback.</summary>
         public event EventHandler frameDropped;
         ///<summary>The VideoPlayer uses this callback to report various types of errors.</summary>
-        ///<remarks>The types of errors the VideoPlayer reports include: 
+        ///<remarks>The types of errors the VideoPlayer reports include:
         ///
-        ///* HTTP connection problems. 
-        ///* Issues finding the file. 
-        ///* Unsupported file types. 
+        ///* HTTP connection problems.
+        ///* Issues finding the file.
+        ///* Unsupported file types.
         ///* Permission issues.
         ///* Runtime issues.
         ///
@@ -1543,7 +1584,7 @@ namespace UnityEngine.Video
         ///        videoPlayer = GetComponent<VideoPlayer>();
         ///        if (videoPlayer != null)
         ///        {
-        ///            // When the VideoPlayer detects an error, call this OnErrorReceived function. 
+        ///            // When the VideoPlayer detects an error, call this OnErrorReceived function.
         ///            videoPlayer.errorReceived += OnErrorReceived;
         ///            videoPlayer.Play();
         ///        }
@@ -1576,18 +1617,18 @@ namespace UnityEngine.Video
         }
 
         ///<summary>The VideoPlayer invokes this event when a new frame is ready to be displayed.</summary>
-        ///<remarks>Use this event to: 
+        ///<remarks>Use this event to:
         ///
         ///* Analyze certain frames of a video.
-        ///* Track progress of the video. 
-        ///* Play other effects such as animations or sound effects at a certain frame. 
+        ///* Track progress of the video.
+        ///* Play other effects such as animations or sound effects at a certain frame.
         ///
-        ///To enable this event so that the VideoPlayer emits it, set the <see cref="VideoPlayer.sendFrameReadyEvents" /> property to <c>true</c>. This event is likely to tax the CPU, so set <see cref="VideoPlayer.sendFrameReadyEvents" /> back to <c>false</c> when you don’t need it. 
+        ///To enable this event so that the VideoPlayer emits it, set the <see cref="VideoPlayer.sendFrameReadyEvents" /> property to <c>true</c>. This event is likely to tax the CPU, so set <see cref="VideoPlayer.sendFrameReadyEvents" /> back to <c>false</c> when you don’t need it.
         ///
         ///The VideoPlayer also emits this event if you call <see cref="VideoPlayer.Pause" /> on a VideoPlayer that's not prepared yet or isn’t currently playing. When you call <c>Pause()</c> on a VideoPlayer that's not prepared or playing, it behaves as if you called <c>Play()</c> and then immediately called <c>Pause()</c>. This allows you to seek to a certain point in the video, and pause to give it time to prepare the frame before you play it.</remarks>
         ///<example>
-        ///  <code><![CDATA[ // This script plays some audio when the VideoPlayer reaches the frame ( /targetFrame/ ) you set.  
-        /// // Make sure to assign a VideoPlayer component to your GameObject and assign an AudioSource in the Inspector. 
+        ///  <code><![CDATA[ // This script plays some audio when the VideoPlayer reaches the frame ( /targetFrame/ ) you set.
+        /// // Make sure to assign a VideoPlayer component to your GameObject and assign an AudioSource in the Inspector.
         ///
         ///using UnityEngine;
         ///using UnityEngine.UIElements;
@@ -1598,7 +1639,7 @@ namespace UnityEngine.Video
         ///    VideoPlayer videoPlayer;
         ///    public AudioSource audioSource;
         ///
-        ///    // The frame you want to play the sound at (set this value in the Inspector). 
+        ///    // The frame you want to play the sound at (set this value in the Inspector).
         ///    public int targetFrame;
         ///
         ///    void Start()
@@ -1607,7 +1648,7 @@ namespace UnityEngine.Video
         ///
         ///        if (videoPlayer != null)
         ///        {
-        ///            // Prepare the VideoPlayer to play the video. 
+        ///            // Prepare the VideoPlayer to play the video.
         ///            videoPlayer.prepareCompleted += OnPrepareCompleted;
         ///            videoPlayer.Prepare();
         ///        }
@@ -1617,15 +1658,15 @@ namespace UnityEngine.Video
         ///
         ///    void OnPrepareCompleted(VideoPlayer vp)
         ///    {
-        ///        // Clamp targetFrame to be within the frame count of the video. 
-        ///        var totalFrames = videoPlayer.frameCount; 
+        ///        // Clamp targetFrame to be within the frame count of the video.
+        ///        var totalFrames = videoPlayer.frameCount;
         ///        targetFrame = Mathf.Clamp(targetFrame, 0, (int)totalFrames - 1);
         ///
         ///        videoPlayer.sendFrameReadyEvents = true;
-        ///        // When frameReady event is invoked, call this function. 
+        ///        // When frameReady event is invoked, call this function.
         ///        videoPlayer.frameReady += OnFrameReady;
         ///
-        ///        videoPlayer.Play(); 
+        ///        videoPlayer.Play();
         ///    }
         ///
         ///    void OnFrameReady(VideoPlayer vp, long frameToPlay)
@@ -1640,8 +1681,8 @@ namespace UnityEngine.Video
         ///                audioSource.Play();
         ///            }
         ///            else
-        ///                Debug.LogWarning("AudioSource component is missing."); 
-        ///           
+        ///                Debug.LogWarning("AudioSource component is missing.");
+        ///
         ///            videoPlayer.sendFrameReadyEvents = false;
         ///        }
         ///    }

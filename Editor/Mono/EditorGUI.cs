@@ -239,6 +239,14 @@ namespace UnityEditor
         [NoAutoStaticsCleanup] // transient control id; value type
         private static int s_CurveID;
         [NoAutoStaticsCleanup] // themed style constant (SVC), immutable, safe to persist
+        internal static readonly SVC<Color> kTransformLabelX = new SVC<Color>("--foreground-label-transform-x", new Color(219f / 255f, 62f / 255f, 29f / 255f, 1f));
+        [NoAutoStaticsCleanup] // themed style constant (SVC), immutable, safe to persist
+        internal static readonly SVC<Color> kTransformLabelY = new SVC<Color>("--foreground-label-transform-y", new Color(154f / 255f, 243f / 255f, 72f / 255f, 1f));
+        [NoAutoStaticsCleanup] // themed style constant (SVC), immutable, safe to persist
+        internal static readonly SVC<Color> kTransformLabelZ = new SVC<Color>("--foreground-label-transform-z", new Color(58f / 255f, 122f / 255f, 248f / 255f, 1f));
+        [NoAutoStaticsCleanup] // opt-in flag; value type, safe to persist
+        internal static bool s_AxisSubLabelColorsEnabled;
+        [NoAutoStaticsCleanup] // themed style constant (SVC), immutable, safe to persist
         internal static readonly SVC<Color> kCurveColor = new SVC<Color>("--foreground-control-green", new Color(20f / 255f, 211f / 255f, 104f / 255f, 1f));
         [NoAutoStaticsCleanup] // themed style constant (SVC), immutable, safe to persist
         internal static readonly SVC<Color> kCurveBGColor = new SVC<Color>("--background-control-base", new Color(80f / 255f, 80f / 255f, 80f / 255f, 1f));
@@ -4957,7 +4965,17 @@ namespace UnityEditor
 
         static Rect GetObjectFieldThumbnailRect(Rect position, Type objType)
         {
-            if (EditorGUIUtility.HasObjectThumbnail(objType) && position.height > kSingleLineHeight)
+            return GetObjectFieldThumbnailRect(position, objType, GUIUtility.pixelsPerPoint);
+        }
+
+        internal static bool IsTallerThanSingleLine(float height, float pixelsPerPoint)
+        {
+            return GUIUtility.IsGreaterThanOnPixelGrid(height, GUIUtility.CeilToPixelGrid(kSingleLineHeight, pixelsPerPoint), pixelsPerPoint);
+        }
+
+        internal static Rect GetObjectFieldThumbnailRect(Rect position, Type objType, float pixelsPerPoint)
+        {
+            if (EditorGUIUtility.HasObjectThumbnail(objType) && IsTallerThanSingleLine(position.height, pixelsPerPoint))
             {
                 // Make object field with thumbnail quadratic and align to the right
                 float size = Mathf.Min(position.width, position.height);
@@ -5313,8 +5331,7 @@ namespace UnityEditor
             s_Vector3Floats[1] = value.y;
             s_Vector3Floats[2] = value.z;
             position.height = kSingleLineHeight;
-            const float kPrefixWidthOffset = 3.65f;
-            LockingMultiFloatFieldInternal(position, proportionalScale, mixedValues, s_XYZLabels, s_Vector3Floats, new float[] {initialScale.x, initialScale.y, initialScale.z}, property, EditorGUI.CalcPrefixLabelWidth(s_XYZLabels[0]) + kPrefixWidthOffset);
+            LockingMultiFloatFieldInternal(position, proportionalScale, mixedValues, s_XYZLabels, s_Vector3Floats, new float[] {initialScale.x, initialScale.y, initialScale.z}, property);
             if (EndChangeCheck())
             {
                 valueAfterChangeCheck.x = s_Vector3Floats[0];
@@ -5806,6 +5823,37 @@ namespace UnityEditor
             MultiFloatFieldInternal(position, subLabels, values);
         }
 
+        internal struct AxisSubLabelColorsScope : IDisposable
+        {
+            bool m_Disposed;
+            bool m_PreviousValue;
+
+            public AxisSubLabelColorsScope()
+            {
+                m_Disposed = false;
+                m_PreviousValue = s_AxisSubLabelColorsEnabled;
+                s_AxisSubLabelColorsEnabled = true;
+            }
+
+            public void Dispose()
+            {
+                if (m_Disposed)
+                    return;
+                m_Disposed = true;
+                if (!GUIUtility.guiIsExiting)
+                    s_AxisSubLabelColorsEnabled = m_PreviousValue;
+            }
+        }
+
+        internal static Color GetAxisSubLabelColor(GUIContent label, Color fallback)
+        {
+            if (!s_AxisSubLabelColorsEnabled) return fallback;
+            if (label?.text == "X") return kTransformLabelX.value;
+            if (label?.text == "Y") return kTransformLabelY.value;
+            if (label?.text == "Z") return kTransformLabelZ.value;
+            return fallback;
+        }
+
         internal static float GetLabelWidth(GUIContent Label, float prefixLabelWidth = -1)
         {
             float LabelWidth = EditorGUI.CalcPrefixLabelWidth(Label);
@@ -5855,6 +5903,7 @@ namespace UnityEditor
             bool mixedValueState = showMixedValue;
             indentLevel = 0;
 
+            var labelStyle = defaultLabelStyle;
             int changedFields = 0;
             for (int i = 0; i < count; i++)
             {
@@ -5862,10 +5911,28 @@ namespace UnityEditor
                 if (mixedValues != 0)
                     showMixedValue = (mixedValues & (1 << i)) != 0;
 
-                BeginChangeCheck();
-                FloatField(nr, subLabels[i], ref values[i]);
-                if (EndChangeCheck() && values[i].hasResult)
-                    changedFields |= 1 << i;
+                var savedNormal = labelStyle.normal.textColor;
+                var savedFocused = labelStyle.focused.textColor;
+                var savedHover = labelStyle.hover.textColor;
+                var savedActive = labelStyle.active.textColor;
+                labelStyle.normal.textColor = GetAxisSubLabelColor(subLabels[i], savedNormal);
+                labelStyle.focused.textColor = GetAxisSubLabelColor(subLabels[i], savedFocused);
+                labelStyle.hover.textColor = GetAxisSubLabelColor(subLabels[i], savedHover);
+                labelStyle.active.textColor = GetAxisSubLabelColor(subLabels[i], savedActive);
+                try
+                {
+                    BeginChangeCheck();
+                    FloatField(nr, subLabels[i], ref values[i]);
+                    if (EndChangeCheck() && values[i].hasResult)
+                        changedFields |= 1 << i;
+                }
+                finally
+                {
+                    labelStyle.normal.textColor = savedNormal;
+                    labelStyle.focused.textColor = savedFocused;
+                    labelStyle.hover.textColor = savedHover;
+                    labelStyle.active.textColor = savedActive;
+                }
 
                 nr.x += w + kSpacingSubLabel;
             }
@@ -5907,7 +5974,7 @@ namespace UnityEditor
             {
                 if (property != null)
                     property.Next(true);
-                EditorGUIUtility.labelWidth = prefixLabelWidth > 0 ? prefixLabelWidth : EditorGUI.CalcPrefixLabelWidth(subLabels[i]);
+                EditorGUIUtility.labelWidth = prefixLabelWidth > 0 ? prefixLabelWidth : GetLabelWidth(subLabels[i]);
 
                 if (guiEnabledState)
                 {
@@ -5925,14 +5992,33 @@ namespace UnityEditor
                 if (hasMixedValues)
                     EditorGUI.showMixedValue = ConstrainProportionsTransformScale.IsBit(mixedValues, i);
 
-                if (property != null)
+                var labelStyle = defaultLabelStyle;
+                var savedNormal = labelStyle.normal.textColor;
+                var savedFocused = labelStyle.focused.textColor;
+                var savedHover = labelStyle.hover.textColor;
+                var savedActive = labelStyle.active.textColor;
+                labelStyle.normal.textColor = GetAxisSubLabelColor(subLabels[i], savedNormal);
+                labelStyle.focused.textColor = GetAxisSubLabelColor(subLabels[i], savedFocused);
+                labelStyle.hover.textColor = GetAxisSubLabelColor(subLabels[i], savedHover);
+                labelStyle.active.textColor = GetAxisSubLabelColor(subLabels[i], savedActive);
+                try
                 {
-                    EditorGUI.PropertyField(nr, property, subLabels[i]);
-                    values[i] = property.floatValue;
+                    if (property != null)
+                    {
+                        EditorGUI.PropertyField(nr, property, subLabels[i]);
+                        values[i] = property.floatValue;
+                    }
+                    else
+                    {
+                        values[i] = EditorGUI.FloatField(nr, subLabels[i], values[i]);
+                    }
                 }
-                else
+                finally
                 {
-                    values[i] = EditorGUI.FloatField(nr, subLabels[i], values[i]);
+                    labelStyle.normal.textColor = savedNormal;
+                    labelStyle.focused.textColor = savedFocused;
+                    labelStyle.hover.textColor = savedHover;
+                    labelStyle.active.textColor = savedActive;
                 }
 
                 if (hasMixedValues)
@@ -5963,11 +6049,29 @@ namespace UnityEditor
             int eCount = values.Length;
             float w = (position.width - (eCount - 1) * kSpacingSubLabel) / eCount;
             Rect nr = new Rect(position) {width = w};
+            var labelStyle = defaultLabelStyle;
             for (int i = 0; i < values.Length; i++)
             {
                 EditorGUIUtility.labelWidth = GetLabelWidth(subLabels[i]);
-
-                values[i] = IntField(nr, subLabels[i], values[i]);
+                var savedNormal = labelStyle.normal.textColor;
+                var savedFocused = labelStyle.focused.textColor;
+                var savedHover = labelStyle.hover.textColor;
+                var savedActive = labelStyle.active.textColor;
+                labelStyle.normal.textColor = GetAxisSubLabelColor(subLabels[i], savedNormal);
+                labelStyle.focused.textColor = GetAxisSubLabelColor(subLabels[i], savedFocused);
+                labelStyle.hover.textColor = GetAxisSubLabelColor(subLabels[i], savedHover);
+                labelStyle.active.textColor = GetAxisSubLabelColor(subLabels[i], savedActive);
+                try
+                {
+                    values[i] = IntField(nr, subLabels[i], values[i]);
+                }
+                finally
+                {
+                    labelStyle.normal.textColor = savedNormal;
+                    labelStyle.focused.textColor = savedFocused;
+                    labelStyle.hover.textColor = savedHover;
+                    labelStyle.active.textColor = savedActive;
+                }
                 nr.x += w + kSpacingSubLabel;
             }
 
@@ -6019,7 +6123,26 @@ namespace UnityEditor
 
                 if (disabledMask != null)
                     BeginDisabled(disabledMask[i]);
-                PropertyField(nr, valuesIterator, subLabels[i]);
+                var labelStyle = defaultLabelStyle;
+                var savedNormal = labelStyle.normal.textColor;
+                var savedFocused = labelStyle.focused.textColor;
+                var savedHover = labelStyle.hover.textColor;
+                var savedActive = labelStyle.active.textColor;
+                labelStyle.normal.textColor = GetAxisSubLabelColor(subLabels[i], savedNormal);
+                labelStyle.focused.textColor = GetAxisSubLabelColor(subLabels[i], savedFocused);
+                labelStyle.hover.textColor = GetAxisSubLabelColor(subLabels[i], savedHover);
+                labelStyle.active.textColor = GetAxisSubLabelColor(subLabels[i], savedActive);
+                try
+                {
+                    PropertyField(nr, valuesIterator, subLabels[i]);
+                }
+                finally
+                {
+                    labelStyle.normal.textColor = savedNormal;
+                    labelStyle.focused.textColor = savedFocused;
+                    labelStyle.hover.textColor = savedHover;
+                    labelStyle.active.textColor = savedActive;
+                }
                 if (disabledMask != null)
                     EndDisabled();
                 nr.x += w + kSpacingSubLabel;
@@ -6743,7 +6866,7 @@ namespace UnityEditor
                 menu.AddItem(copyContent, false, () => ComponentUtility.CopyComponent(componentIds, false));
             else
                 menu.AddDisabledItem(copyContent);
-            GUIContent pasteAsNewContent = L10n.TextContent("Paste Component As New", null, null, null);
+            GUIContent pasteAsNewContent = new GUIContent(PropertyEditor.k_PasteComponentAsNewMenuText);
             if (ComponentUtility.PasteComponentAsNew_Internal(componentIds, true))
                 menu.AddItem(pasteAsNewContent, false, () => ComponentUtility.PasteComponentAsNew_Internal(componentIds, false));
             else
@@ -8446,7 +8569,7 @@ namespace UnityEditor
             }
         }
 
-        // before we had preview materials as static vars, but these go null on domain reload, leaking memory
+        // before we had preview materials as static vars, but these go null on code reload, leaking memory
         // so now we keep them in native land
         // we load shaders from assets and create materials once (in native), and managed code queries them when needed
 

@@ -388,22 +388,6 @@ namespace Unity.Entities
 
         // The untyped forms of GlobalEntityManager's methods that the native ExclusiveEntityTransaction needs
 
-        internal void* GetComponentDataPtrRO(Entity entity, ComponentType type)
-        {
-            GlobalEntityManager.AssertCanPointToComponentData(type.TypeIndex);
-            var store = GetCheckedEntityDataAccess(entity)->EntityComponentStore;
-            store->AssertEntityHasComponent(entity, type.TypeIndex);
-            return store->GetComponentDataWithTypeRO(entity, type.TypeIndex);
-        }
-
-        internal void* GetComponentDataPtrRW(Entity entity, ComponentType type)
-        {
-            GlobalEntityManager.AssertCanPointToComponentData(type.TypeIndex);
-            var store = GetCheckedEntityDataAccess(entity)->EntityComponentStore;
-            store->AssertEntityHasComponent(entity, type.TypeIndex);
-            return store->GetComponentDataWithTypeRW(entity, type.TypeIndex, store->GlobalSystemVersion);
-        }
-
         internal UnsafeUntypedDynamicBuffer GetBuffer(Entity entity, ComponentType type, bool isReadOnly) =>
             GlobalEntityManager.GetBuffer(GetCheckedEntityDataAccess(entity), entity, type.TypeIndex, isReadOnly);
 
@@ -420,12 +404,5 @@ namespace Unity.Entities
         // id without a chunk one in this World. Returns false when the id is unknown or already has a chunk in any World.
         internal bool AttachGameObjectEntity(Entity entity) =>
             GameObjectComponentStoreBridge.AttachGameObjectEntity(GetCheckedEntityDataAccess(), entity);
-
-        internal NativeArray<ComponentType> GetComponentTypes(Entity entity, AllocatorManager.AllocatorHandle allocator)
-        {
-            var store = GetCheckedEntityDataAccess(entity)->EntityComponentStore;
-            store->AssertEntitiesExist(&entity, 1);
-            return new EntityArchetype { Archetype = store->GetArchetype(entity) }.GetComponentTypes(allocator);
-        }
     }
 }

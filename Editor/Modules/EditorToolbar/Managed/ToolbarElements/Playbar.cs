@@ -34,7 +34,7 @@ namespace UnityEditor.Toolbars
             EditorApplication.pauseStateChanged += OnPauseStateChanged;
             ModeService.modeChanged += OnModeChanged;
 
-            //Immediately after a domain reload, Modes might be initialized after the toolbar so we wait a frame to check it
+            //Immediately after a code reload, Modes might be initialized after the toolbar so we wait a frame to check it
             EditorApplication.delayCall += () =>
             {
                 CheckAvailability();

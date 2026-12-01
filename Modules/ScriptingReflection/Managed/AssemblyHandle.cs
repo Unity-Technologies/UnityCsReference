@@ -43,6 +43,11 @@ namespace Unity.Scripting.Reflection
             return result;
         }
 
+        public Assembly GetManagedAssembly()
+        {
+            return GetSystemAssembly(m_Ptr);
+        }
+
         public bool References(AssemblyHandle reference)
         {
             return ReferencesAssembly(m_Ptr, reference.m_Ptr);

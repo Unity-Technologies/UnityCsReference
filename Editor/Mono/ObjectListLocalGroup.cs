@@ -1393,14 +1393,7 @@ namespace UnityEditor
                     var type = InternalEditorUtility.GetTypeWithoutLoadingObject(filterItem.entityId);
                     if (type != typeof(Texture2D))
                     {
-                        var icon = filterItem.icon;
-                        if (selected)
-                        {
-                            var activeIcon = EditorUtility.GetIconInActiveState(icon) as Texture2D;
-                            if (activeIcon)
-                                icon = activeIcon;
-                        }
-                        return icon;
+                        return filterItem.icon;
                     }
                 }
 
@@ -1682,14 +1675,6 @@ namespace UnityEditor
                     Rect iconRect = rect;
                     iconRect.width = k_IconWidth;
                     iconRect.x += vcPadding * 0.5f;
-
-                    if (selected && focus)
-                    {
-                        var activeIcon = EditorUtility.GetIconInActiveState(icon) as Texture2D;
-
-                        if (activeIcon)
-                            icon = activeIcon;
-                    }
 
                     if (icon != null)
                         GUI.DrawTexture(iconRect, icon, ScaleMode.ScaleToFit);

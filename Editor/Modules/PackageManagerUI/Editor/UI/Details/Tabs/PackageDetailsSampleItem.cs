@@ -24,7 +24,7 @@ namespace UnityEditor.PackageManager.UI.Internal
             m_ImportButton = new SampleToolBarSimpleButton(importSampleAction);
             m_LocateButton = new SampleToolBarSimpleButton(locateSampleAction);
             // We should refresh all buttons when the Import button is clicked in case no code was modified
-            // and domain reload is not triggered assuring a refresh of visibility and text either way.
+            // and code reload is not triggered assuring a refresh of visibility and text either way.
             importSampleAction.onActionTriggered += OnActionTriggered;
             RefreshActionButtonsAndStatus();
         }

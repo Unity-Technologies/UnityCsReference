@@ -85,10 +85,7 @@ namespace UnityEditor.Build.Analysis
                 m_SearchDebounce = schedule.Execute(() => SetSearchText(newText)).StartingIn(200);
             });
             m_ListView.columnSortingChanged += () =>
-            {
-                ApplySort();
-                m_ListView.RefreshItems();
-            };
+                SortSelectionUtility.SortKeepingSelection(m_ListView, m_FilteredIndices, ApplySort);
             m_ListView.selectionChanged += OnListSelectionChanged;
         }
 

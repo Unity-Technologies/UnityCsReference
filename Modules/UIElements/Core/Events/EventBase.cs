@@ -223,7 +223,7 @@ namespace UnityEngine.UIElements
 
         internal bool bubblesOrTricklesDown => (propagation & EventPropagation.BubblesOrTricklesDown) != 0;
 
-        [Bindings.VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [Bindings.VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal VisualElement elementTarget
         {
             get;

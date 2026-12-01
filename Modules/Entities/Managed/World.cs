@@ -394,7 +394,6 @@ namespace Unity.Entities
             set => m_Unmanaged.MaximumDeltaTime = value;
         }
 
-        private EntityQuery m_TimeSingletonQuery;
 
         /// <summary>
         /// Construct a new World instance
@@ -433,16 +432,10 @@ namespace Unity.Entities
         {
             s_NewWorldMarker.Begin();
 
-            SystemState.InitSystemIdCell();
-
-            m_Unmanaged.Create(this, flags, backingAllocatorHandle);
+            m_Unmanaged.Create(Name, flags, backingAllocatorHandle);
+            EntityManager.AttachManagedWorld(this);
 
             s_AllWorlds.Add(this);
-
-            m_TimeSingletonQuery = EntityManager.CreateEntityQuery(
-                ComponentType.ReadWrite<WorldTime>(),
-                ComponentType.ReadWrite<WorldTimeQueue>(),
-                ComponentType.ReadWrite<HideInHierarchy>());
 
             s_NewWorldMarker.End();
         }
@@ -483,7 +476,6 @@ namespace Unity.Entities
 
             m_Unmanaged.AllowGetSystem = false;
 
-            m_TimeSingletonQuery.Dispose();
             s_AllWorlds.Remove(this);
             foreach (var world in s_AllWorlds)
             {
@@ -553,7 +545,8 @@ namespace Unity.Entities
         {
             get
             {
-                if (m_TimeSingletonQuery.IsEmptyIgnoreFilter)
+                ref var timeSingletonQuery = ref m_Unmanaged.GetImpl().m_TimeSingletonQuery;
+                if (timeSingletonQuery.IsEmptyIgnoreFilter)
                 {
                     var timeTypes = stackalloc ComponentType[3];
                     timeTypes[0] = ComponentType.ReadWrite<WorldTime>();
@@ -563,7 +556,7 @@ namespace Unity.Entities
                     EntityManager.SetName(entity, "WorldTime");
                 }
 
-                return m_TimeSingletonQuery.GetSingletonEntity();
+                return timeSingletonQuery.GetSingletonEntity();
             }
         }
 
@@ -637,7 +630,7 @@ namespace Unity.Entities
             m_Systems.Add(system);
             var systemType = system.GetType();
 
-            system.m_StatePtr = m_Unmanaged.AllocateSystemStateForManagedSystem(this, system);
+            system.m_StatePtr = m_Unmanaged.AllocateSystemStateForManagedSystem(system);
 
             UnityEngine.Assertions.AssertCore.AreEqual(system,
                 (ComponentSystemBase)
@@ -1480,7 +1473,11 @@ namespace Unity.Entities
         /// <summary>
         /// Set this property to true to abort a world update after the next system update.
         /// </summary>
-        public bool QuitUpdate { get; set; }
+        public bool QuitUpdate
+        {
+            get => m_Unmanaged.QuitUpdate;
+            set => m_Unmanaged.QuitUpdate = value;
+        }
 
         /// <inheritdoc cref="WorldUnmanaged.UpdateAllocator"/>
         public ref RewindableAllocator UpdateAllocator => ref Unmanaged.UpdateAllocator;
@@ -1527,15 +1524,7 @@ namespace Unity.Entities
         /// Generally this is not necessary within the context of a UnityEngine application; instead, use
         /// <see cref="ScriptBehaviourUpdateOrder.AppendWorldToPlayerLoop"/> to insert these system groups into the
         /// UnityEngine player loop, where they'll be interleaved with existing UnityEngine updates.</remarks>
-        public void Update()
-        {
-            m_Unmanaged.GetImpl().m_WorldAllocatorHelper.Allocator.Update(); // frees were deferred, do them now
-            GetExistingSystemManaged<InitializationSystemGroup>()?.Update();
-            GetExistingSystemManaged<SimulationSystemGroup>()?.Update();
-            GetExistingSystemManaged<PresentationSystemGroup>()?.Update();
-
-            Assert.IsTrue(EntityManager.GetBuffer<WorldTimeQueue>(TimeSingleton).Length == 0, "PushTime without matching PopTime");
-        }
+        public void Update() => m_Unmanaged.Update();
 
         /// <summary>
         /// Read only collection that doesn't generate garbage when used in a foreach.
@@ -1644,7 +1633,7 @@ namespace Unity.Entities
         /// <returns>The new system instance's handle of system type <typeparamref name="T"/> in this World.</returns>
         public static SystemHandle CreateSystem<T>(this World self) where T : unmanaged, ISystem
         {
-            return self.Unmanaged.CreateUnmanagedSystem<T>(self, true);
+            return self.Unmanaged.CreateUnmanagedSystem<T>(true);
         }
 
         /// <summary>

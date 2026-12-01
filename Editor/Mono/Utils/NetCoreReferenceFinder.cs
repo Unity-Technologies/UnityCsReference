@@ -19,6 +19,8 @@ namespace UnityEditor.Utils
         // BuildTargetPlatformSpecific.cpp (kNET) and the BCLExtensions net10.0 targeting pack.
         const int k_ReferencePackMajorVersion = 10;
 
+        public static string TargetFramework => $"net{k_ReferencePackMajorVersion}.0";
+
         [NoAutoStaticsCleanup] // The bundled SDK doesn't change while the editor runs, so the path is safe to persist across code reload.
         static string s_PackDirectory;
 

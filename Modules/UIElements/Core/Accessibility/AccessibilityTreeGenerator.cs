@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Text;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine.Accessibility;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
@@ -33,6 +34,7 @@ namespace UnityEngine.UIElements
     /// adjustment, page scrolling, keyboard focus following the cursor — runs through handlers
     /// wired at node creation.
     /// </remarks>
+    [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
     internal static partial class AccessibilityTreeGenerator
     {
         // Names carrying this prefix are internal implementation ids (unity-content-viewport,
@@ -183,15 +185,18 @@ namespace UnityEngine.UIElements
         {
             isName = false;
 
-            if (element is IPrefixLabel prefixLabel && !string.IsNullOrEmpty(prefixLabel.label))
-                return prefixLabel.label;
+            AccessibilityRoleRegistry.TryGetAdapter(element, out var adapter);
+
+            var caption = adapter?.GetCaption(element);
+            if (!string.IsNullOrEmpty(caption))
+                return caption;
 
             if (element is TextElement textElement && !string.IsNullOrEmpty(textElement.text))
                 return textElement.text;
 
-            // A toggle's or radio button's optional side text is its text content, like a button's.
-            if (element is BaseBoolField boolField && !string.IsNullOrEmpty(boolField.text))
-                return boolField.text;
+            var sideText = adapter?.GetSideText(element);
+            if (!string.IsNullOrEmpty(sideText))
+                return sideText;
 
             // Template names ("<document>-container", instanced templates) and internal
             // implementation ids are element identifiers, not labels.
@@ -219,13 +224,15 @@ namespace UnityEngine.UIElements
         {
             for (var ancestor = element.hierarchy.parent; ancestor != null; ancestor = ancestor.hierarchy.parent)
             {
-                if (AccessibilityRoleRegistry.TryGetRole(ancestor, out _))
+                if (!AccessibilityRoleRegistry.TryGetAdapter(ancestor, out var adapter))
+                    continue;
+
+                if (adapter.TryGetRole(out _))
                     return false;
 
-                if (ancestor is AbstractBaseField field)
+                if (adapter.TryGetCompositeContent(ancestor, out var content))
                 {
-                    var content = field.contentContainer;
-                    if (content == field)
+                    if (content == ancestor)
                         return false;
 
                     return content == element || !content.Contains(element);
@@ -377,9 +384,8 @@ namespace UnityEngine.UIElements
         /// The registered controls that host represented user content instead of being pure
         /// accessibility leaves: their content children are generated under their node while
         /// their internal chrome stays unrepresented, structural changes in the content
-        /// regenerate under their node, and the frame walk descends through them. ScrollView is
-        /// the only such control today; the next one (a later phase's list views) only needs a
-        /// case here.
+        /// regenerate under their node, and the frame walk descends through them. Their adapter
+        /// answers <see cref="AccessibilityAdapter.TryGetContentHost"/>.
         /// </summary>
         internal static bool TryGetContentHost(VisualElement element, out VisualElement content)
         {
@@ -393,12 +399,8 @@ namespace UnityEngine.UIElements
         internal static bool TryGetContentHost(VisualElement element, out VisualElement content,
             out VisualElement viewport)
         {
-            if (element is ScrollView scrollView)
-            {
-                content = scrollView.contentContainer;
-                viewport = scrollView.contentViewport;
-                return true;
-            }
+            if (AccessibilityRoleRegistry.TryGetAdapter(element, out var adapter))
+                return adapter.TryGetContentHost(element, out content, out viewport);
 
             content = null;
             viewport = null;
@@ -412,10 +414,12 @@ namespace UnityEngine.UIElements
 
             // A field's caption element is already spoken as its parent's label (DeriveLabel
             // reads the caption first), never as a node of its own. Registered controls are
-            // leaves, so this only matters for unknown IPrefixLabel branches — a composite field
+            // leaves, so this only matters for unknown captioned branches — a composite field
             // would otherwise announce its caption twice, as the group label and again as a
             // static-text child.
-            if (element.hierarchy.parent is IPrefixLabel prefixLabel && prefixLabel.labelElement == element)
+            if (element.hierarchy.parent is { } parent &&
+                AccessibilityRoleRegistry.TryGetAdapter(parent, out var parentAdapter) &&
+                parentAdapter.GetCaptionElement(parent) == element)
                 return true;
 
             // A nested panel component (child UIDocument) that opted out of accessibility is never
@@ -525,150 +529,42 @@ namespace UnityEngine.UIElements
         // (Android) must already see the handlers by then.
         static void WireActions(VisualElement element, AccessibilityNode node)
         {
-            switch (element)
+            if (IsDropdownMenuItem(element))
             {
-                case Button button:
-                    node.invoked += () => InvokeButton(button);
-                    break;
-                case Toggle toggle:
-                    node.invoked += () => InvokeToggle(toggle);
-                    break;
-                case RadioButton radioButton:
-                    node.invoked += () => InvokeRadioButton(radioButton);
-                    break;
-                case var textInput when IsTextInputField(textInput):
-                    node.invoked += () => FocusTextInputField(textInput);
-                    break;
-                case BaseSlider<float> slider:
-                    node.incremented += () => AdjustSliderValue(slider, +1);
-                    node.decremented += () => AdjustSliderValue(slider, -1);
-                    break;
-                case BaseSlider<int> slider:
-                    node.incremented += () => AdjustSliderValue(slider, +1);
-                    node.decremented += () => AdjustSliderValue(slider, -1);
-                    break;
-                case ScrollView scrollView:
-                    node.scrolled += direction => ScrollTowards(scrollView, node, direction);
-                    break;
-                case var popupField when IsPopupField(popupField):
-                    node.invoked += () => InvokePopupField(popupField, node);
-                    break;
-                case var menuItem when IsDropdownMenuItem(menuItem):
-                    node.invoked += () => InvokeDropdownMenuItem(menuItem);
-                    break;
+                node.invoked += () => InvokeDropdownMenuItem(element);
+                return;
             }
+
+            if (AccessibilityRoleRegistry.TryGetAdapter(element, out var adapter))
+                adapter.WireActions(element, node);
         }
 
         // Shared guard for every inbound screen reader action: a detached or disabled control
         // takes none.
-        static bool CanReceiveAction(VisualElement element) =>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal static bool CanReceiveAction(VisualElement element) =>
             element.enabledInHierarchy && element.elementPanel != null;
-
-        static bool InvokeButton(Button button)
-        {
-            if (!CanReceiveAction(button))
-                return false;
-
-            // The keyboard-activation path: a submitted button simulates a click, briefly showing
-            // the active pseudo-state and firing clicked/clickedWithEventInfo.
-            using var evt = NavigationSubmitEvent.GetPooled();
-            evt.elementTarget = button;
-            button.clickable?.SimulateSingleClick(evt);
-            return true;
-        }
-
-        // Activation toggles the choices menu, the platform dropdown convention: opening goes
-        // through the same event the keyboard submit path uses, and collapsing closes the open
-        // menu the bridge tracked for this field (Expanded is the bridge-set open marker).
-        static bool InvokePopupField(VisualElement popupField, AccessibilityNode node)
-        {
-            if (!CanReceiveAction(popupField))
-                return false;
-
-            if ((node.state & AccessibilityState.Expanded) != 0)
-            {
-                if (!UITKAccessibilityBridge.TryGetOpenDropdownMenu(popupField, out var openMenu))
-                    return false;
-
-                openMenu.Hide(giveFocusBack: true);
-                return true;
-            }
-
-            using var evt = NavigationSubmitEvent.GetPooled();
-            evt.elementTarget = popupField;
-            popupField.SendEvent(evt);
-            return true;
-        }
 
         // A menu item's owning menu holds the activation (the rows carry no callbacks); the menu
         // marks its content container with itself as userData while open, which doubles as the
-        // liveness check. Activation mirrors the menu's own keyboard submit path
-        // (GenericDropdownMenu.Apply, KeyboardNavigationOperation.Submit): the item's registered
-        // actions run, then a single-selection menu closes.
+        // liveness check.
         static bool InvokeDropdownMenuItem(VisualElement itemElement)
         {
             if (!CanReceiveAction(itemElement))
                 return false;
 
-            GenericDropdownMenu menu = null;
+            return FindOwningDropdownMenu(itemElement)?.InvokeItem(itemElement) ?? false;
+        }
+
+        static IAccessibleDropdownMenu FindOwningDropdownMenu(VisualElement itemElement)
+        {
             for (var current = itemElement.hierarchy.parent; current != null; current = current.hierarchy.parent)
             {
-                if (current.userData is GenericDropdownMenu owner)
-                {
-                    menu = owner;
-                    break;
-                }
+                if (current.userData is IAccessibleDropdownMenu owner)
+                    return owner;
             }
 
-            if (menu == null)
-                return false;
-
-            var items = menu.items;
-            for (var i = 0; i < items.Count; ++i)
-            {
-                var item = items[i];
-                if (item.element != itemElement)
-                    continue;
-
-                if (!item.element.enabledSelf)
-                    return false;
-
-                item.action?.Invoke();
-                item.actionUserData?.Invoke(item.element.userData);
-
-                if (menu.isSingleSelectionDropdown)
-                {
-                    menu.Hide(giveFocusBack: true);
-                }
-
-                return true;
-            }
-
-            return false;
-        }
-
-        static bool InvokeToggle(Toggle toggle)
-        {
-            if (!CanReceiveAction(toggle))
-                return false;
-
-            toggle.value = !toggle.value;
-            return true;
-        }
-
-        // Selecting is one-way, mirroring RadioButton.ToggleValue: activating an already selected
-        // radio button keeps it selected (deselecting would leave its group with no choice), and
-        // the action still reports handled — Windows drives it through the UIA Toggle pattern,
-        // where a refusal plays an error sound.
-        static bool InvokeRadioButton(RadioButton radioButton)
-        {
-            if (!CanReceiveAction(radioButton))
-                return false;
-
-            if (!radioButton.value)
-                radioButton.value = true;
-
-            return true;
+            return null;
         }
 
         /// <summary>
@@ -686,7 +582,11 @@ namespace UnityEngine.UIElements
         [AutoStaticsCleanupOnCodeReload]
         static AccessibilityNode s_ScreenReaderFocusedNode;
 
-        internal static AccessibilityNode screenReaderFocusedNode => s_ScreenReaderFocusedNode;
+        internal static AccessibilityNode screenReaderFocusedNode
+        {
+            [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+            get => s_ScreenReaderFocusedNode;
+        }
 
         // The element behind the focused node. Nodes do not survive a rebuild — every one is
         // replaced — so anything that must outlive one (returning the cursor where it was)
@@ -783,138 +683,34 @@ namespace UnityEngine.UIElements
             element.Focus();
         }
 
-        // Each ancestor scroll view scrolls just enough to show the element, innermost first.
-        // Outer scroll views are asked to show the inner scroll view, not the element: the inner
-        // view's own geometry is unaffected by its content scrolling, so the outer amounts stay
-        // exact. Returns whether any offset actually moved; a fully deferred ScrollTo reads as
-        // unmoved, and that rare miss only costs the cursor-redraw nudge.
+        // Each ancestor content host scrolls just enough to show the element, innermost first.
+        // Outer hosts are asked to show the inner host, not the element: the inner host's own
+        // geometry is unaffected by its content scrolling, so the outer amounts stay exact.
+        // Returns whether any offset actually moved; a fully deferred scroll reads as unmoved, and
+        // that rare miss only costs the cursor-redraw nudge.
         static bool ScrollAncestorsToShow(VisualElement element)
         {
             var scrolled = false;
             var target = element;
             for (var ancestor = element.hierarchy.parent; ancestor != null; ancestor = ancestor.hierarchy.parent)
             {
-                if (ancestor is ScrollView scrollView && scrollView.contentContainer.Contains(target))
+                if (AccessibilityRoleRegistry.TryGetAdapter(ancestor, out var adapter) &&
+                    adapter.TryGetContentHost(ancestor, out var content, out _) &&
+                    content.Contains(target))
                 {
-                    var offsetBefore = scrollView.scrollOffset;
-                    scrollView.ScrollTo(target);
-                    scrolled |= scrollView.scrollOffset != offsetBefore;
-                    target = scrollView;
+                    scrolled |= adapter.ScrollToShow(ancestor, target);
+                    target = ancestor;
                 }
             }
 
             return scrolled;
         }
 
-        // Activation is the editing entry point: focusing starts editing and, on touch, opens
-        // the on-screen keyboard — which must only happen on explicit activation, never because
-        // the cursor landed. On desktop the cursor already focused the field and re-focusing is
-        // a no-op, so uniform wiring costs nothing and keeps the node's invokable capability
-        // consistent across platforms.
-        static bool FocusTextInputField(VisualElement field)
-        {
-            if (field.elementPanel == null || !field.canGrabFocus)
-                return false;
-
-            field.Focus();
-            return true;
-        }
-
         static string DeriveDropdownItemLabel(VisualElement itemElement) =>
-            itemElement.Q<Label>(className: GenericDropdownMenu.labelUssClassName)?.text;
+            FindOwningDropdownMenu(itemElement)?.GetItemLabel(itemElement);
 
-        // Screen readers send plain adjust actions carrying no amount of their own (a VoiceOver or
-        // TalkBack swipe, Narrator's touch actions); step by a tenth of the range — the common
-        // adjustable-control convention — so any slider is crossed in ten actions. The value
-        // setter clamps at the ends.
-        static void AdjustSliderValue(BaseSlider<float> slider, float direction)
-        {
-            if (!CanReceiveAction(slider))
-                return;
-
-            slider.value += direction * (slider.highValue - slider.lowValue) * 0.1f;
-        }
-
-        // Integer sliders step by at least one, so short ranges stay adjustable.
-        static void AdjustSliderValue(BaseSlider<int> slider, int direction)
-        {
-            if (!CanReceiveAction(slider))
-                return;
-
-            // An inverted range (highValue below lowValue, a supported slider state) must still
-            // step toward highValue on increment like the float sliders do, and flooring a
-            // negative step at 1 would flip its direction.
-            var range = slider.highValue - slider.lowValue;
-            var step = Mathf.Max(1, Mathf.Abs(Mathf.RoundToInt(range * 0.1f)));
-            slider.value += direction * (range < 0 ? -step : step);
-        }
-
-        // Scroll actions move one viewport page along the requested direction (the
-        // AccessibilityScrollDirection docs define each direction's visible-region movement);
-        // Forward/Backward map to the scroll view's primary axis.
-        static bool ScrollTowards(ScrollView scrollView, AccessibilityNode scrollViewNode,
-            AccessibilityScrollDirection direction)
-        {
-            if (!CanReceiveAction(scrollView))
-                return false;
-
-            if (direction is not (AccessibilityScrollDirection.Up or AccessibilityScrollDirection.Down or
-                AccessibilityScrollDirection.Left or AccessibilityScrollDirection.Right or
-                AccessibilityScrollDirection.Forward or AccessibilityScrollDirection.Backward))
-                return false;
-
-            var horizontal =
-                direction is AccessibilityScrollDirection.Left or AccessibilityScrollDirection.Right ||
-                (direction is AccessibilityScrollDirection.Forward or AccessibilityScrollDirection.Backward &&
-                    scrollView.mode == ScrollViewMode.Horizontal);
-            var towardStart = direction is AccessibilityScrollDirection.Up or
-                AccessibilityScrollDirection.Left or AccessibilityScrollDirection.Backward;
-
-            var viewport = scrollView.contentViewport.layout;
-            var page = (horizontal ? viewport.width : viewport.height) * (towardStart ? -1 : 1);
-            var target = scrollView.scrollOffset;
-            if (horizontal)
-                target.x += page;
-            else
-                target.y += page;
-
-            // The cursor's frame must be captured before scrolling: the refocus target is
-            // whatever content arrives at that same position (the iOS convention — the reading
-            // position advances by exactly the scrolled page, no matter which element held the
-            // cursor). A cursor on the scroll view node itself stays put: the scroll view has
-            // not moved.
-            Rect? cursorFrame = null;
-            var cursorNode = s_ScreenReaderFocusedNode;
-            if (cursorNode != null && cursorNode != scrollViewNode &&
-                cursorNode.frameGetter != null && IsNodeWithin(scrollViewNode, cursorNode))
-                cursorFrame = cursorNode.frameGetter();
-
-            // The setter clamps through the scrollers; report whether anything actually moved so
-            // the platform can hand the gesture back at the edges.
-            var previousOffset = scrollView.scrollOffset;
-            scrollView.scrollOffset = target;
-            if (scrollView.scrollOffset == previousOffset)
-                return false;
-
-            AccessibilityNode nodeToFocus = null;
-            if (cursorNode != scrollViewNode)
-            {
-                // The refocus target is whatever arrived at the cursor's pre-scroll position;
-                // falls back to the top of the revealed page (clamped last page, or no cursor in
-                // this content). Element frames already reflect the scroll — worldBound
-                // recomputes on read; only the nodes' cached frames wait for the flush.
-                if (cursorFrame.HasValue)
-                    nodeToFocus = FirstContentNodeOverlapping(scrollViewNode, cursorFrame.Value);
-
-                nodeToFocus ??= FirstContentNodeOverlapping(scrollViewNode,
-                    AccessibilityFrameProjection.GetScreenFrame(scrollView.contentViewport));
-            }
-
-            AnnouncePageScrolled(scrollView, nodeToFocus, horizontal);
-            return true;
-        }
-
-        static bool IsNodeWithin(AccessibilityNode root, AccessibilityNode node)
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal static bool IsNodeWithin(AccessibilityNode root, AccessibilityNode node)
         {
             for (var current = node.parent; current != null; current = current.parent)
             {
@@ -927,9 +723,10 @@ namespace UnityEngine.UIElements
 
         // First content node in reading order whose frame overlaps the rect; edge-touching does
         // not count (Rect.Overlaps is exclusive).
-        static AccessibilityNode FirstContentNodeOverlapping(AccessibilityNode scrollViewNode, Rect rect)
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal static AccessibilityNode FirstContentNodeOverlapping(AccessibilityNode hostNode, Rect rect)
         {
-            var children = scrollViewNode.children;
+            var children = hostNode.children;
             for (var i = 0; i < children.Count; i++)
             {
                 var child = children[i];
@@ -940,19 +737,6 @@ namespace UnityEngine.UIElements
             return null;
         }
 
-        // The scrolled contract asks for a page-scrolled notification after a successful
-        // scroll. Numerals and "%" keep the announcement language-neutral (the engine cannot
-        // localize prose like "Page 19 of 27"); Windows ignores the text and only uses the
-        // focus node, computed by the caller (see ScrollTowards).
-        static void AnnouncePageScrolled(ScrollView scrollView, AccessibilityNode nodeToFocus,
-            bool scrolledHorizontally)
-        {
-            var percentage = ScrollerPercentage(
-                scrolledHorizontally ? scrollView.horizontalScroller : scrollView.verticalScroller);
-
-            AssistiveSupport.notificationDispatcher.SendPageScrolledAnnouncement($"{percentage}%", nodeToFocus);
-        }
-
         internal static AccessibilityState DeriveState(VisualElement element)
         {
             var state = AccessibilityState.None;
@@ -960,10 +744,8 @@ namespace UnityEngine.UIElements
             if (!element.enabledInHierarchy)
                 state |= AccessibilityState.Disabled;
 
-            // There is no dedicated checked state; toggles and radio buttons report their checked
-            // state as Selected.
-            if (element is BaseBoolField { value: true })
-                state |= AccessibilityState.Selected;
+            if (AccessibilityRoleRegistry.TryGetAdapter(element, out var adapter))
+                state |= adapter.DeriveState(element);
 
             // A dropdown menu item's checked pseudo-state marks the menu's current choice.
             if ((element.pseudoStates & PseudoStates.Checked) != 0 && IsDropdownMenuItem(element))
@@ -981,84 +763,41 @@ namespace UnityEngine.UIElements
         }
 
         /// <summary>
-        /// Derives the element's accessible value string: a text field's text (masked for password
-        /// fields), a slider's current value, or a scroll view's scroll percentage where the
-        /// platform consumes it (see <see cref="platformUsesScrollViewValue"/>). Controls whose
-        /// value is already announced through their state (a toggle's checked state) or label carry
-        /// no value string.
+        /// Derives the element's accessible value string from its adapter (a text field's text, a
+        /// slider's current value, a scroll view's scroll percentage where the platform consumes
+        /// it). Controls whose value is already announced through their state or label carry no
+        /// value string.
         /// </summary>
         internal static string DeriveValue(VisualElement element)
         {
-            switch (element)
-            {
-                // Every text input field speaks its displayed text, whatever its value type —
-                // matched like the registry matches the family's role, so custom instantiations
-                // speak too.
-                case var field when IsTextInputField(field):
-                    return DeriveTextInputValue(field);
-
-                case BaseSlider<float> slider:
-                    // Invariant culture is a correctness requirement, not a style choice: the
-                    // Windows adapter parses the leading number to expose the UIA RangeValue
-                    // pattern, and a locale decimal comma would break it.
-                    return slider.value.ToString("0.##", CultureInfo.InvariantCulture);
-
-                case BaseSlider<int> slider:
-                    return slider.value.ToString(CultureInfo.InvariantCulture);
-
-                case ScrollView scrollView:
-                    return platformUsesScrollViewValue ? DeriveScrollPercentage(scrollView) : null;
-
-                default:
-                    // A dropdown field's value is the choice it currently displays, read off its
-                    // internal text element (the controls carry no accessibility members).
-                    return IsPopupField(element) ? DerivePopupFieldValue(element) : null;
-            }
+            return AccessibilityRoleRegistry.TryGetAdapter(element, out var adapter) ? adapter.DeriveValue(element) : null;
         }
 
-        // The value is read off the field's inner text element — the one non-generic surface the
-        // whole TextInputBaseField family shares. Its text is the real content even when the
-        // field masks it on screen (masking is applied at render time), so it is masked here too:
-        // the raw text of a password field never reaches the screen reader. An empty field speaks
-        // nothing — its rendered placeholder is a prompt, not a value.
-        static string DeriveTextInputValue(VisualElement field)
+        /// <summary>
+        /// True when the value string already reads the element's current value, compared without
+        /// allocating: the geometry flush asks this once per frame while anything translates a
+        /// scroll view, where re-formatting an unchanged value only to discard it would be pure
+        /// garbage.
+        /// </summary>
+        internal static bool ValueIsCurrent(string value, VisualElement element)
         {
-            var textElement = field.Q<TextElement>(
-                className: TextInputBaseField<int>.TextInputBase.innerTextElementUssClassName);
-            var text = textElement?.text;
-            if (string.IsNullOrEmpty(text))
-                return null;
-
-            var edition = textElement.edition;
-            return edition.isPassword ? new string(edition.maskChar, text.Length) : text;
+            return value != null && AccessibilityRoleRegistry.TryGetAdapter(element, out var adapter) &&
+                adapter.ValueIsCurrent(value, element);
         }
 
-        // The displayed choice lives on an internal text element (field -> input -> text, beside
-        // the arrow). The class-name constant is per-instantiation, but every instantiation wraps
-        // the identical string, so any closed type reads the shared value.
-        static string DerivePopupFieldValue(VisualElement popupField)
-        {
-            var text = popupField.Q<TextElement>(className: BasePopupField<int, int>.textUssClassName)?.text;
-            return string.IsNullOrEmpty(text) ? null : text;
-        }
-
-        // Whether the element is a TextInputBaseField of any value type — the family whose focus
-        // starts text editing (and opens the touch keyboard where supported). Membership is read
-        // off the registered role: the registry owns the base-chain/open-generic classification
-        // (cached per type), so activation, value and role resolve from one classifier and can
-        // never disagree.
+        // Whether the element is a text input field — the family whose focus starts text editing
+        // (and opens the touch keyboard where supported). Membership is read off the registered
+        // role, so activation, value and role resolve from one classifier and can never disagree.
         internal static bool IsTextInputField(VisualElement element) =>
             AccessibilityRoleRegistry.TryGetRole(element, out var role) && role == AccessibilityRole.TextField;
 
-        // Whether the element is a BasePopupField of any type arguments — the dropdown family.
-        // Same single-classifier rule as IsTextInputField.
-        static bool IsPopupField(VisualElement element) =>
-            AccessibilityRoleRegistry.TryGetRole(element, out var role) && role == AccessibilityRole.Dropdown;
-
-        // Whether the element is a row of an open GenericDropdownMenu. The rows have no type of
-        // their own; their class is their identity.
-        static bool IsDropdownMenuItem(VisualElement element) =>
-            element.ClassListContains(GenericDropdownMenu.itemUssClassNameUnique);
+        // Whether the element is a row of an open dropdown menu. The rows have no type of their
+        // own; their class is their identity.
+        static bool IsDropdownMenuItem(VisualElement element)
+        {
+            var itemClass = AccessibilityRoleRegistry.dropdownMenuItemClass;
+            return !itemClass.Equals(UniqueStyleString.Null) && element.ClassListContains(itemClass);
+        }
 
         /// <summary>
         /// Whether this platform's adapter consumes a scroll view node's value. Only the Windows
@@ -1068,6 +807,7 @@ namespace UnityEngine.UIElements
         /// Settable so tests can exercise both behaviors on any host.
         /// </summary>
         [AutoStaticsCleanupOnCodeReload] // Auto re-captures the initializer: the platform default is re-derived on reload.
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal static bool platformUsesScrollViewValue { get; set; } = ComputePlatformUsesScrollViewValue();
 
         static bool ComputePlatformUsesScrollViewValue()
@@ -1082,59 +822,8 @@ namespace UnityEngine.UIElements
             }
         }
 
-        // Integer percentages from 0 to 100, and when the scroll view scrolls both ways, both
-        // percentages with the vertical one first ("50%, 75%"). The "%" is safe for the one
-        // consumer that parses the string: the Windows adapter extracts the numbers with a
-        // regex and skips everything between them.
-        static string DeriveScrollPercentage(ScrollView scrollView)
-        {
-            switch (scrollView.mode)
-            {
-                case ScrollViewMode.Horizontal:
-                    return $"{ScrollerPercentage(scrollView.horizontalScroller)}%";
-                case ScrollViewMode.VerticalAndHorizontal:
-                    return $"{ScrollerPercentage(scrollView.verticalScroller)}%, {ScrollerPercentage(scrollView.horizontalScroller)}%";
-                default:
-                    return $"{ScrollerPercentage(scrollView.verticalScroller)}%";
-            }
-        }
-
-        // The scroller range is the scrollable distance; InverseLerp clamps and reads an empty
-        // range (content fits) as 0, "not scrolled".
-        static int ScrollerPercentage(Scroller scroller) =>
-            Mathf.RoundToInt(Mathf.InverseLerp(scroller.lowValue, scroller.highValue, scroller.value) * 100);
-
-        /// <summary>
-        /// True when the value string already reads the scroll view's current percentages,
-        /// compared without allocating: the geometry flush asks this once per frame while
-        /// anything translates a scroll view, where re-formatting an unchanged "50%, 75%"
-        /// only to discard it would be pure garbage.
-        /// </summary>
-        internal static bool ScrollPercentageIsCurrent(string value, VisualElement element)
-        {
-            if (value == null || element is not ScrollView scrollView)
-                return false;
-
-            var span = value.AsSpan();
-            switch (scrollView.mode)
-            {
-                case ScrollViewMode.Horizontal:
-                    return PercentageEquals(span, ScrollerPercentage(scrollView.horizontalScroller));
-
-                case ScrollViewMode.VerticalAndHorizontal:
-                {
-                    var separator = span.IndexOf(',');
-                    return separator >= 0 &&
-                        PercentageEquals(span[..separator], ScrollerPercentage(scrollView.verticalScroller)) &&
-                        PercentageEquals(span[(separator + 1)..].TrimStart(' '), ScrollerPercentage(scrollView.horizontalScroller));
-                }
-
-                default:
-                    return PercentageEquals(span, ScrollerPercentage(scrollView.verticalScroller));
-            }
-        }
-
-        static bool PercentageEquals(ReadOnlySpan<char> text, int percentage) =>
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal static bool PercentageEquals(ReadOnlySpan<char> text, int percentage) =>
             int.TryParse(text.TrimEnd('%'), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) &&
             parsed == percentage;
     }

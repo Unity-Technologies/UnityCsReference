@@ -267,6 +267,8 @@ namespace Unity.Entities
         ArchetypeListMap m_TypeLookup;
 
         internal CompanionDeferredCommands CompanionChangesTracker;
+        // GameObject entities whose archetype changed, for EndStructuralChanges to sync their GameObject's component list
+        internal UnsafeList<Entity> m_GameObjectComponentListChanges;
 
         internal int m_SharedComponentVersion;
         internal int m_SharedComponentGlobalVersion;
@@ -298,6 +300,7 @@ namespace Unity.Entities
         TypeIndex m_PrefabType;
         TypeIndex m_OmitLinkedEntityGroupFromPrefabInstanceType;
         TypeIndex m_CleanupEntityType;
+        TypeIndex m_IsSceneType;
         TypeIndex m_DisabledType;
         TypeIndex m_EntityType;
         TypeIndex m_SystemInstanceType;
@@ -456,6 +459,7 @@ namespace Unity.Entities
             entities->m_NextArchetypeVersion = 1;
             entities->CompanionChangesTracker = new CompanionDeferredCommands();
             entities->CompanionChangesTracker.Init();
+            entities->m_GameObjectComponentListChanges = new UnsafeList<Entity>(0, Allocator.Persistent);
             entities->m_SharedComponentVersion = 0;
             entities->m_SharedComponentGlobalVersion = 1;
             entities->m_UnmanagedSharedComponentCount = 0;
@@ -471,6 +475,7 @@ namespace Unity.Entities
             entities->m_PrefabType = TypeManager.GetTypeIndex<Prefab>();
             entities->m_OmitLinkedEntityGroupFromPrefabInstanceType = TypeManager.GetTypeIndex<OmitLinkedEntityGroupFromPrefabInstance>();
             entities->m_CleanupEntityType = TypeManager.GetTypeIndex<CleanupEntity>();
+            entities->m_IsSceneType = TypeManager.GetTypeIndex<SceneEntityBridge.IsScene>();
             entities->m_DisabledType = TypeManager.GetTypeIndex<Disabled>();
             entities->m_EntityType = TypeManager.GetTypeIndex<Entity>();
             entities->m_SystemInstanceType = TypeManager.GetTypeIndex<SystemInstance>();
@@ -533,6 +538,7 @@ namespace Unity.Entities
                 var archetype = m_Archetypes.Ptr[i];
 
                 var mayHoldGameObjectIds = archetype->HasGameObjectEntities;
+                var holdsSceneIds = archetype->HasSceneEntities;
 
                 for (int c = 0; c != archetype->Chunks.Count; c++)
                 {
@@ -542,7 +548,9 @@ namespace Unity.Entities
 
                     var entityCount = chunk.Count;
 
-                    if (mayHoldGameObjectIds)
+                    if (holdsSceneIds)
+                        s_entityStore.Data.DetachEntities((Entity*)chunk.Buffer, entityCount);
+                    else if (mayHoldGameObjectIds)
                         s_entityStore.Data.DeallocateOrDetachEntities((Entity*)chunk.Buffer, entityCount);
                     else
                         s_entityStore.Data.DeallocateEntities((Entity*)chunk.Buffer, entityCount);
@@ -569,6 +577,7 @@ namespace Unity.Entities
             m_TypeLookup.Dispose();
             m_ArchetypeChunkAllocator.Dispose();
             CompanionChangesTracker.Dispose();
+            m_GameObjectComponentListChanges.Dispose();
 
             foreach (var kv in m_UnmanagedSharedComponentsByType)
             {
@@ -818,6 +827,14 @@ namespace Unity.Entities
             }
 
             public static PerChunkData* ChunkData => StaticIdentifier.Ref.Data.m_PerChunkData;
+
+            internal static void* GetSharedStaticAddress() => UnsafeUtility.AddressOf(ref StaticIdentifier.Ref.Data);
+
+            internal static int GetPerChunkDataOffsetForStructMatchCheck()
+            {
+                var array = default(PerChunkArray);
+                return (int)((byte*)&array.m_PerChunkData - (byte*)&array);
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2349,10 +2366,9 @@ namespace Unity.Entities
             for (int typeI = 1; typeI < dstArchetype->TypesCount; typeI++)
             {
                 if (dstArchetype->Types[typeI].TypeIndex == isGameObjectTagType)
-                {
                     dstArchetype->Flags |= ArchetypeFlags.HasGameObjectEntities;
-                    break;
-                }
+                else if (dstArchetype->Types[typeI].TypeIndex == m_IsSceneType)
+                    dstArchetype->Flags |= ArchetypeFlags.HasSceneEntities;
             }
 
             fixed(EntityComponentStore* entityComponentStore = &this)
@@ -2369,7 +2385,12 @@ namespace Unity.Entities
 
         private bool ArchetypeCleanupComplete(Archetype* archetype)
         {
-            return archetype->TypesCount == 2 && archetype->Types[1].TypeIndex == m_CleanupEntityType;
+            if (archetype->TypesCount == 2)
+                return archetype->Types[1].TypeIndex == m_CleanupEntityType;
+            // A destroyed scene keeps IsScene in its residue
+            return archetype->TypesCount == 3
+                && (archetype->Types[1].TypeIndex == m_CleanupEntityType && archetype->Types[2].TypeIndex == m_IsSceneType
+                    || archetype->Types[1].TypeIndex == m_IsSceneType && archetype->Types[2].TypeIndex == m_CleanupEntityType);
         }
 
         private bool ArchetypeCleanupNeeded(Archetype* archetype)

@@ -10,12 +10,13 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using UnityEngine;
 
 
 namespace Unity.Animations
 {
     /// <summary>
-    /// Helper to create a <see cref="WeightMask"/> blob asset reference.
+    /// Helper to create a <see cref="WeightMask"/>.
     /// </summary>
     [GenerateTestsForBurstCompatibility, BurstCompile]
     public partial struct WeightMaskBuilder : IDisposable
@@ -39,16 +40,22 @@ namespace Unity.Animations
         bool m_IsCreated;
 
         /// <summary>
-        /// Default weight value to use when the weight mask asset does not contain a specific transform binding part of a rig definition.
+        /// The weight of the transform channels that have no explicit mask.
         /// </summary>
+        /// <remarks>
+        /// The value is clamped between 0 and 1. The default value is 0 when you use the constructor defaults.
+        /// </remarks>
         public float DefaultTransformWeight
         {
             get => m_DefaultTransformWeight;
             set => m_DefaultTransformWeight = math.saturate(value);
         }
         /// <summary>
-        /// Default weight value to use when the weight mask asset does not contain a specific generic binding part of rig definition.
+        /// The weight of the float, integer, and entity ID channels that have no explicit mask.
         /// </summary>
+        /// <remarks>
+        /// The value is clamped between 0 and 1. The default value is 1 when you use the constructor defaults.
+        /// </remarks>
         public float DefaultGenericWeight
         {
             get => m_DefaultGenericWeight;
@@ -63,9 +70,9 @@ namespace Unity.Animations
         /// <summary>
         /// WeightMaskBuilder constructor.
         /// </summary>
-        /// <param name="allocator">The memory allocator to use.</param>
-        /// <param name="defaultTransformWeight">Default transform weight value to use when the weight mask asset does not contain a specific binding part of a rig definition.</param>
-        /// <param name="defaultGenericWeight">Default generic weight value to use when the weight mask asset does not contain a specific binding part of rig definition.</param>
+        /// <param name="allocator">The allocator to use for the memory of the builder.</param>
+        /// <param name="defaultTransformWeight">The weight of the transform channels that have no explicit mask. The value is clamped between 0 and 1. The default value is 0.</param>
+        /// <param name="defaultGenericWeight">The weight of the float, integer, and entity ID channels that have no explicit mask. The value is clamped between 0 and 1. The default value is 1.</param>
         public WeightMaskBuilder(Allocator allocator, float defaultTransformWeight = 0f, float defaultGenericWeight = 1f)
         {
             m_Transforms = new NativeHashMap<StringHash, TransformWeight>(k_DefaultCapacity, allocator);
@@ -118,23 +125,26 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Sets the weight mask and propagation flag of a transform. A transform mask will apply the same
-        /// masking value to all associated translation, rotation and scale channels. When the propageWeight parameter is true,
-        /// it will also apply the same weight mask value to all children of this transform.
+        /// Sets the weight of a transform, and optionally of its children.
         /// </summary>
         /// <remarks>
-        /// The following example uses the `Unity.Animations`, `Unity.Collections`, `Unity.Entities`,
-        /// `Unity.IntegerTime`, `Unity.Mathematics`, and `UnityEngine` namespaces. It is a `MonoBehaviour` that
-        /// propagates the weight of the spine to the bones below it to mask the upper body or the lower body of a
-        /// character. It keeps the weight mask and its instance for the rig of the character, and plays one clip on
-        /// the masked bones over another clip.
+        /// The weight applies to the translation, rotation, and scale channels of the transform. If `propagateWeight` is
+        /// `true`, the weight also applies to all children of the transform.
+        ///
+        /// The following example is a `MonoBehaviour` that propagates the weight of the spine to the bones below it to
+        /// mask the upper body of a character. It keeps the weight mask and its sampler for the rig of the character,
+        /// and adds an additive clip on the masked bones over a base clip.
+        ///
+        /// The last code block is the Burst-compiled function that writes the pose to the transforms. The function
+        /// isn't part of the API, so copy it into your project.
         /// </remarks>
         /// <example nocheck="true">
-        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/BodyMaskExample.cs#MaskUpperOrLowerBody}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditiveLayerExample.cs#LayerAdditiveClip}]]></code>
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="id">Transform channel ID.</param>
-        /// <param name="weight">Value of the channel weight.</param>
-        /// <param name="propagateWeight">When true, all children of this transform will also have the same weight mask value.</param>
+        /// <param name="weight">The weight of the channel. Values are clamped between 0 and 1.</param>
+        /// <param name="propagateWeight">Whether the weight also applies to all children of the transform.</param>
         public void SetTransformMask(StringHash id, float weight, bool propagateWeight = false)
         {
             ValidateIsCreated();
@@ -145,7 +155,7 @@ namespace Unity.Animations
         /// Sets the weight mask of a translation channel.
         /// </summary>
         /// <param name="id">Translation channel ID.</param>
-        /// <param name="weight">Value of the channel weight.</param>
+        /// <param name="weight">The weight of the channel. Values are clamped between 0 and 1.</param>
         public void SetTranslationMask(StringHash id, float weight)
         {
             ValidateIsCreated();
@@ -155,8 +165,8 @@ namespace Unity.Animations
         /// <summary>
         /// Sets the weight mask of a rotation channel.
         /// </summary>
-        /// <param name="id">Translation channel ID.</param>
-        /// <param name="weight">Value of the channel weight.</param>
+        /// <param name="id">Rotation channel ID.</param>
+        /// <param name="weight">The weight of the channel. Values are clamped between 0 and 1.</param>
         public void SetRotationMask(StringHash id, float weight)
         {
             ValidateIsCreated();
@@ -166,8 +176,8 @@ namespace Unity.Animations
         /// <summary>
         /// Sets the weight mask of a scale channel.
         /// </summary>
-        /// <param name="id">Translation channel ID.</param>
-        /// <param name="weight">Value of the channel weight.</param>
+        /// <param name="id">Scale channel ID.</param>
+        /// <param name="weight">The weight of the channel. Values are clamped between 0 and 1.</param>
         public void SetScaleMask(StringHash id, float weight)
         {
             ValidateIsCreated();
@@ -178,7 +188,7 @@ namespace Unity.Animations
         /// Sets the weight mask of a float channel.
         /// </summary>
         /// <param name="id">Float channel ID.</param>
-        /// <param name="weight">Value of the channel weight.</param>
+        /// <param name="weight">The weight of the channel. Values are clamped between 0 and 1.</param>
         public void SetFloatMask(StringHash id, float weight)
         {
             ValidateIsCreated();
@@ -186,10 +196,10 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Sets the weight mask an int channel.
+        /// Sets the weight mask of an int channel.
         /// </summary>
         /// <param name="id">Int channel ID.</param>
-        /// <param name="weight">Value of the channel weight.</param>
+        /// <param name="weight">The weight of the channel. Values are clamped between 0 and 1.</param>
         public void SetIntMask(StringHash id, float weight)
         {
             ValidateIsCreated();
@@ -200,7 +210,7 @@ namespace Unity.Animations
         /// Sets the weight mask of an object channel.
         /// </summary>
         /// <param name="id">Object channel ID.</param>
-        /// <param name="weight">Value of the channel weight.</param>
+        /// <param name="weight">The weight of the channel. Values are clamped between 0 and 1.</param>
         public void SetEntityIdMask(StringHash id, float weight)
         {
             ValidateIsCreated();
@@ -208,21 +218,27 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Creates a WeightMask blob asset reference from the WeightMaskBuilder data.
+        /// Creates a WeightMask from the WeightMaskBuilder data.
         /// </summary>
-        /// <param name="allocator">The allocator to use.</param>
-        /// <returns>The BlobAssetReference of a WeightMask.</returns>
-        public BlobAssetReference<WeightMask> ToWeightMask(Allocator allocator)
+        /// <remarks>
+        /// The returned reference keeps the weight mask alive until you dispose it. Pass its
+        /// <see cref="BlobObjectReference{T}.Value"/> to the methods that take a weight mask.
+        /// </remarks>
+        /// <returns>The reference to the new WeightMask. You must dispose it.</returns>
+        public BlobObjectReference<WeightMask> ToWeightMask()
         {
             ValidateIsCreated();
 
             BlobAssetReference<WeightMask> weightMaskAsset = default;
-            CreateWeightMask(ref this, ref weightMaskAsset, (int)allocator);
-            return weightMaskAsset;
+            CreateWeightMask(ref this, ref weightMaskAsset);
+            var weightMask = weightMaskAsset.ToBlobObjectReference(WeightMask.BlobVersion);
+            weightMaskAsset.Dispose();
+            return weightMask;
         }
 
+        // The result is a temporary blob asset that ToWeightMask copies
         [BurstCompile]
-        static void CreateWeightMask(ref WeightMaskBuilder weightMaskBuilder, ref BlobAssetReference<WeightMask> result, int allocator)
+        static void CreateWeightMask(ref WeightMaskBuilder weightMaskBuilder, ref BlobAssetReference<WeightMask> result)
         {
             var blobBuilder = new BlobBuilder(Allocator.Temp);
             try
@@ -240,7 +256,7 @@ namespace Unity.Animations
                 mask.DefaultTransformChannelWeight = math.saturate(weightMaskBuilder.DefaultTransformWeight);
                 mask.DefaultGenericChannelWeight = math.saturate(weightMaskBuilder.DefaultGenericWeight);
 
-                result = blobBuilder.CreateBlobAssetReference<WeightMask>((Allocator)allocator);
+                result = blobBuilder.CreateBlobAssetReference<WeightMask>(Allocator.Temp);
             }
             finally
             {

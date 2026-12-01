@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEditor.Modules;
 using UnityEditor.Scripting;
@@ -92,6 +93,7 @@ namespace UnityEditor.Compilation
         PlayerWithoutTestAssemblies = 2,
     }
 
+    [Obsolete("AssemblyDefinitionReferenceType is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). There is no replacement.")]
     public enum AssemblyDefinitionReferenceType
     {
         Name = 0,
@@ -182,6 +184,45 @@ namespace UnityEditor.Compilation
         }
     }
 
+    public enum ProjectTarget
+    {
+        Editor = 0,
+        Player = 1,
+        PlayerWithTestAssemblies = 2,
+    }
+
+    public sealed class ProjectInfo
+    {
+        public string name { get; }
+        public string projectFilePath { get; }
+        public string outputPath { get; }
+        public bool isEditorOnly { get; }
+        public string[] defines { get; }
+        public string[] sourceFileRelativePaths { get; }
+        public string[] referencePaths { get; }
+        public string[] referencedProjects { get; }
+
+        internal ProjectInfo(
+            string name,
+            string projectFilePath,
+            string outputPath,
+            bool isEditorOnly,
+            string[] defines,
+            string[] sourceFileRelativePaths,
+            string[] referencePaths,
+            string[] referencedProjects)
+        {
+            this.name = name;
+            this.projectFilePath = projectFilePath;
+            this.outputPath = outputPath;
+            this.isEditorOnly = isEditorOnly;
+            this.defines = defines;
+            this.sourceFileRelativePaths = sourceFileRelativePaths;
+            this.referencePaths = referencePaths;
+            this.referencedProjects = referencedProjects;
+        }
+    }
+
     public class ResponseFileData
     {
         public string[] Defines;
@@ -191,6 +232,7 @@ namespace UnityEditor.Compilation
         public bool Unsafe;
     }
 
+    [Obsolete("AssemblyDefinitionPlatform is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). There is no replacement.")]
     public struct AssemblyDefinitionPlatform
     {
         public string Name { get; private set; }
@@ -237,7 +279,7 @@ namespace UnityEditor.Compilation
     public static partial class CompilationPipeline
     {
         [NoAutoStaticsCleanup] // lazy cache of static platform definitions, rebuilt on demand via null-check; no user types
-        static AssemblyDefinitionPlatform[] assemblyDefinitionPlatforms;
+        static CustomScriptAssemblyPlatform[] assemblyDefinitionPlatforms;
 
         [AutoStaticsCleanupOnCodeReload]
         public static event Action<object> compilationStarted;
@@ -377,6 +419,7 @@ namespace UnityEditor.Compilation
             }
         }
 
+        [Obsolete("GetSystemAssemblyDirectories is deprecated and will be removed in a future version. MSBuild projects resolve the .NET base class library from targeting packs: use the referencePaths of the projects returned by CompilationPipeline.GetProjects, which include the .NET reference assemblies each project compiles against.")]
         public static string[] GetSystemAssemblyDirectories(ApiCompatibilityLevel apiCompatibilityLevel)
         {
             return MonoLibraryHelpers.GetSystemReferenceDirectories(apiCompatibilityLevel);
@@ -387,14 +430,48 @@ namespace UnityEditor.Compilation
             return MicrosoftResponseFileParser.ParseResponseFileFromFile(relativePath, projectDirectory, systemReferenceDirectories);
         }
 
+        const string k_GetAssembliesObsoleteMessage = "GetAssemblies is deprecated and will be removed in a future release. Use CompilationPipeline.GetProjects instead.";
+
+        [Obsolete(k_GetAssembliesObsoleteMessage)]
         public static Assembly[] GetAssemblies()
         {
             return GetAssemblies(AssembliesType.Editor);
         }
 
+        [Obsolete(k_GetAssembliesObsoleteMessage)]
         public static Assembly[] GetAssemblies(AssembliesType assembliesType)
         {
+            if (MsBuildCompilationInterface.IsEnabled())
+                return MsBuildCompilationInterface.Instance.GetAssemblies(assembliesType);
             return GetAssemblies(EditorCompilationInterface.Instance, assembliesType);
+        }
+
+        public static ProjectInfo[] GetProjects(ProjectTarget projectTarget)
+        {
+            if (MsBuildCompilationInterface.IsEnabled())
+                return MsBuildCompilationInterface.Instance.GetProjects(projectTarget);
+
+            var assembliesType = projectTarget switch
+            {
+                ProjectTarget.Player => AssembliesType.PlayerWithoutTestAssemblies,
+                ProjectTarget.PlayerWithTestAssemblies => AssembliesType.Player,
+                _ => AssembliesType.Editor,
+            };
+            return Array.ConvertAll(GetAssemblies(EditorCompilationInterface.Instance, assembliesType), ToProjectInfo);
+        }
+
+        // The legacy pipeline has no project files.
+        static ProjectInfo ToProjectInfo(Assembly assembly)
+        {
+            return new ProjectInfo(
+                assembly.name,
+                null,
+                Path.GetFullPath(assembly.outputPath),
+                (assembly.flags & AssemblyFlags.EditorAssembly) != 0,
+                assembly.defines,
+                assembly.sourceFiles,
+                assembly.compiledAssemblyReferences,
+                Array.ConvertAll(assembly.assemblyReferences, a => a.name));
         }
 
         internal static Assembly[] GetAssemblies(EditorCompilation editorCompilation, AssembliesType assembliesType, string[] extraScriptingDefines = null)
@@ -423,20 +500,55 @@ namespace UnityEditor.Compilation
 
         public static string GetAssemblyNameFromScriptPath(string sourceFilePath)
         {
+            if (MsBuildCompilationInterface.IsEnabled())
+            {
+                try
+                {
+                    return MsBuildCompilationInterface.Instance.GetTargetAssembly(sourceFilePath).Name;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
             return GetAssemblyNameFromScriptPath(EditorCompilationInterface.Instance, sourceFilePath);
         }
 
+        [Obsolete("GetAssemblyDefinitionFilePathFromScriptPath is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). To find the project a script belongs to, use CompilationPipeline.GetAssemblyNameFromScriptPath and CompilationPipeline.GetProjects.")]
         public static string GetAssemblyDefinitionFilePathFromScriptPath(string sourceFilePath)
         {
+            return FindAssemblyDefinitionFilePathFromScriptPath(sourceFilePath);
+        }
+
+        internal static string FindAssemblyDefinitionFilePathFromScriptPath(string sourceFilePath)
+        {
+            if (MsBuildCompilationInterface.IsEnabled())
+            {
+                try
+                {
+                    // The matcher's FilePath is a full path; the inventory's is project-relative, as in the legacy pipeline.
+                    var msBuildCompilation = MsBuildCompilationInterface.Instance;
+                    var csa = msBuildCompilation.FindCustomScriptAssemblyFromScriptPath(sourceFilePath);
+                    return csa != null ? msBuildCompilation.TryGetAssemblyDefinitionFilePathFromReference(csa.Name) : null;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
             return GetAssemblyDefinitionFilePathFromScriptPath(EditorCompilationInterface.Instance, sourceFilePath);
         }
 
+        [Obsolete("GetAssemblyDefinitionFilePathFromAssemblyName is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). Use CompilationPipeline.GetProjects to look up a project by name.")]
         public static string GetAssemblyDefinitionFilePathFromAssemblyName(string assemblyName)
         {
-            // MSBU branch lives on the public wrapper (not the internal overload below) so
-            // tests that pass their own manually-populated EditorCompilation via the internal
-            // 2-arg overload keep hitting that instance instead of being redirected to
-            // MsBuildCompilation.Instance, which has different (real-runtime) inventory.
+            return FindAssemblyDefinitionFilePathFromAssemblyName(assemblyName);
+        }
+
+        [VisibleToOtherModules("UnityEditor.ProjectAuditorModule")]
+        internal static string FindAssemblyDefinitionFilePathFromAssemblyName(string assemblyName)
+        {
+            // Not in the EditorCompilation overload below, so tests that pass their own instance aren't redirected to MSBuild
             if (MsBuildCompilationInterface.IsEnabled())
             {
                 var name = AssetPath.GetAssemblyNameWithoutExtension(assemblyName);
@@ -445,30 +557,36 @@ namespace UnityEditor.Compilation
             return GetAssemblyDefinitionFilePathFromAssemblyName(EditorCompilationInterface.Instance, assemblyName);
         }
 
+        [Obsolete("GetAssemblyDefinitionFilePathFromAssemblyReference is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). There is no replacement.")]
         public static string GetAssemblyDefinitionFilePathFromAssemblyReference(string reference)
         {
-            // MSBU branch lives on the public wrapper (not the internal overload below) so
-            // tests that pass their own manually-populated EditorCompilation via the internal
-            // 2-arg overload keep hitting that instance instead of being redirected to
-            // MsBuildCompilation.Instance, which has different (real-runtime) inventory.
+            return FindAssemblyDefinitionFilePathFromAssemblyReference(reference);
+        }
+
+        internal static string FindAssemblyDefinitionFilePathFromAssemblyReference(string reference)
+        {
+            // Not in the EditorCompilation overload below, so tests that pass their own instance aren't redirected to MSBuild
             if (MsBuildCompilationInterface.IsEnabled())
                 return MsBuildCompilationInterface.Instance.TryGetAssemblyDefinitionFilePathFromReference(reference);
             return GetAssemblyDefinitionFilePathFromAssemblyReference(EditorCompilationInterface.Instance, reference);
         }
 
+        [Obsolete("GetAssemblyDefinitionReferenceType is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). There is no replacement.")]
         public static AssemblyDefinitionReferenceType GetAssemblyDefinitionReferenceType(string reference)
         {
             return GUIDReference.IsGUIDReference(reference) ? AssemblyDefinitionReferenceType.Guid : AssemblyDefinitionReferenceType.Name;
         }
 
+        [Obsolete("GUIDToAssemblyDefinitionReferenceGUID is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). There is no replacement.")]
         public static string GUIDToAssemblyDefinitionReferenceGUID(string guid)
         {
             return GUIDReference.GUIDToGUIDReference(guid);
         }
 
+        [Obsolete("AssemblyDefinitionReferenceGUIDToGUID is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). There is no replacement.")]
         public static string AssemblyDefinitionReferenceGUIDToGUID(string reference)
         {
-            if (GetAssemblyDefinitionReferenceType(reference) != AssemblyDefinitionReferenceType.Guid)
+            if (!GUIDReference.IsGUIDReference(reference))
                 throw new ArgumentException($"{reference} is not a GUID reference", "reference");
 
             return GUIDReference.GUIDReferenceToGUID(reference);
@@ -481,7 +599,12 @@ namespace UnityEditor.Compilation
             {
                 try
                 {
-                    var csa = MsBuildCompilationInterface.Instance.FindCustomScriptAssemblyFromScriptPath(sourceFilePath);
+                    var msBuildCompilation = MsBuildCompilationInterface.Instance;
+                    var project = msBuildCompilation.FindProjectBySourceFile(msBuildCompilation.GetEditorProjectDataTarget(), sourceFilePath);
+                    if (project != null)
+                        return msBuildCompilation.GetProjectRootNamespace(project) ?? projectRootNamespace;
+
+                    var csa = msBuildCompilation.FindCustomScriptAssemblyFromScriptPath(sourceFilePath);
                     return csa != null ? (csa.RootNamespace ?? projectRootNamespace) : projectRootNamespace;
                 }
                 catch (Exception)
@@ -493,13 +616,17 @@ namespace UnityEditor.Compilation
             return GetAssemblyRootNamespaceFromScriptPath(EditorCompilationInterface.Instance, projectRootNamespace, sourceFilePath);
         }
 
+        [Obsolete("GetAssemblyDefinitionPlatforms is deprecated and will be removed in a future version. Assembly definition files (.asmdef) are being replaced by MSBuild projects (.csproj). There is no replacement.")]
         public static AssemblyDefinitionPlatform[] GetAssemblyDefinitionPlatforms()
+        {
+            return Array.ConvertAll(FindAssemblyDefinitionPlatforms(), p => new AssemblyDefinitionPlatform(p.Name, p.DisplayName, p.BuildTarget, p.HasSubTarget, p.SubTarget));
+        }
+
+        internal static CustomScriptAssemblyPlatform[] FindAssemblyDefinitionPlatforms()
         {
             if (assemblyDefinitionPlatforms == null)
             {
-#pragma warning disable UAC2001 // Avoid Linq
-                assemblyDefinitionPlatforms = CustomScriptAssembly.Platforms.Select(p => new AssemblyDefinitionPlatform(p.Name, p.DisplayName, p.BuildTarget, p.HasSubTarget, p.SubTarget)).ToArray();
-#pragma warning restore UAC2001
+                assemblyDefinitionPlatforms = CustomScriptAssembly.Platforms.ToArray();
                 Array.Sort(assemblyDefinitionPlatforms, CompareAssemblyDefinitionPlatformByDisplayName);
             }
 
@@ -512,7 +639,11 @@ namespace UnityEditor.Compilation
             {
                 try
                 {
-                    return MsBuildCompilationInterface.Instance.GetDefinesFromAssemblyName(assemblyName, BuildDefinesScriptAssemblySettings());
+                    var msBuildCompilation = MsBuildCompilationInterface.Instance;
+                    var project = msBuildCompilation.FindProjectByName(msBuildCompilation.GetEditorProjectDataTarget(), assemblyName);
+                    if (project != null)
+                        return project.defines;
+                    return msBuildCompilation.GetDefinesFromAssemblyName(assemblyName, BuildDefinesScriptAssemblySettings());
                 }
                 catch (ArgumentException)
                 {
@@ -794,7 +925,7 @@ namespace UnityEditor.Compilation
             return false;
         }
 
-        static int CompareAssemblyDefinitionPlatformByDisplayName(AssemblyDefinitionPlatform p1, AssemblyDefinitionPlatform p2)
+        static int CompareAssemblyDefinitionPlatformByDisplayName(CustomScriptAssemblyPlatform p1, CustomScriptAssemblyPlatform p2)
         {
             return string.Compare(p1.DisplayName, p2.DisplayName, StringComparison.OrdinalIgnoreCase);
         }

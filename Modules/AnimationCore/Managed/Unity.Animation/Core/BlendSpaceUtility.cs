@@ -10,10 +10,20 @@ using Unity.Mathematics;
 namespace Unity.Animations
 {
     /// <summary>
-    /// Utility class that computes the weights of the animations in a one-dimensional blend space.
+    /// Provides methods that compute the weights of the animations in one-dimensional and two-dimensional blend spaces.
     /// </summary>
     /// <remarks>
-    /// A blend space mixes several animations according to an input value. Each animation is tied to a value on a
+    /// A blend space mixes several animations according to an input value. The class has one method for each kind of
+    /// blend space:
+    ///
+    ///- <see cref="ComputeBlendSpace1DWeights(float, NativeArray{float}, bool, float, float, NativeArray{float})"/>
+    ///  for animations that sit on a line.
+    ///- <see cref="ComputeBlendSpace2DSimpleDirectionalWeights(float2, NativeArray{float2}, NativeArray{float})"/>
+    ///  for animations that sit in different directions around an optional center point.
+    ///- <see cref="ComputeBlendSpace2DFreeformWeights(float2, in FreeformBlendSpace2DData, NativeArray{float})"/>
+    ///  for animations at arbitrary positions in a plane.
+    ///
+    /// In a one-dimensional blend space, each animation is tied to a value on a
     /// line, and `ComputeBlendSpace1DWeights` converts the input value into one weight per animation. When the input
     /// matches a value exactly, that animation gets a weight of 1. When the input falls between two values, those two
     /// animations share the weight in proportion to the distance, and every other animation gets a weight of 0. When
@@ -57,7 +67,8 @@ namespace Unity.Animations
         /// <param name="input">The position of the input in the blend space plane, in the same space as the positions
         /// in <paramref name="values"/>.</param>
         /// <param name="values">The position of each animation in the blend space.</param>
-        /// <param name="outWeights">The computed weight of each animation.</param>
+        /// <param name="outWeights">The array that receives the weight of each animation. Its length must equal the
+        /// length of <paramref name="values"/>.</param>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the lengths of
         /// <paramref name="values"/> and <paramref name="outWeights"/> aren't equal.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -138,7 +149,7 @@ namespace Unity.Animations
                 else
                 {
                     float2 value = data.m_ChildValues[i];
-                    float angle = MathUtility.angle(value, input);
+                    float angle = math.angle(value, input);
                     if (value.x * input.y - value.y * input.x < 0)
                         angle = -angle;
                     data.m_WorkspaceBlendVectors[i] = new float2(angle, magO - data.m_ChildMagnitude[i]);
@@ -427,6 +438,14 @@ namespace Unity.Animations
         /// <summary>
         /// Compute 1D blend space weights given an input, wrap information and animation stream values.
         /// </summary>
+        /// <remarks>
+        /// When <paramref name="wrap"/> is `true`, the method first wraps the input into the range from
+        /// <paramref name="min"/> to <paramref name="max"/>. An input outside the range that <paramref name="values"/>
+        /// covers then blends between the last and the first animation across the edge of the range. When <paramref name="wrap"/> is `false`, an input
+        /// beyond the first or last value gives that animation a weight of 1.
+        ///
+        /// If <paramref name="values"/> is empty, the method doesn't write to <paramref name="outWeights"/>.
+        /// </remarks>
         /// <param name="input">The input value to convert into weights, in the same space as
         /// <paramref name="values"/>.</param>
         /// <param name="values">The blend space value of each animation stream, in ascending order. The method doesn't
@@ -437,9 +456,11 @@ namespace Unity.Animations
         /// <paramref name="wrap"/> is `true`.</param>
         /// <param name="max">The upper bound of the wrap range. The method uses it only if
         /// <paramref name="wrap"/> is `true`.</param>
-        /// <param name="outWeights">The array that receives the weight of each animation stream.</param>
-        /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and the lengths of
-        /// <paramref name="values"/> and <paramref name="outWeights"/> aren't equal.</exception>
+        /// <param name="outWeights">The array that receives the weight of each animation stream. Its length must equal
+        /// the length of <paramref name="values"/>.</param>
+        /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled,
+        /// <paramref name="values"/> isn't empty, and the lengths of <paramref name="values"/> and
+        /// <paramref name="outWeights"/> aren't equal.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static unsafe void ComputeBlendSpace1DWeights(float input, NativeArray<float> values, bool wrap, float min, float max, NativeArray<float> outWeights) =>
             ComputeBlendSpace1DWeights(

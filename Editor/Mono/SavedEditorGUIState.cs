@@ -32,6 +32,7 @@ namespace UnityEditor
         internal bool wideMode;
         internal EditorGUIUtility.ComparisonViewMode comparisonViewMode;
         internal float leftMarginCoord;
+        internal bool axisSubLabelColorsEnabled;
         private bool captured;
 
         internal static SavedEditorGUIState Capture()
@@ -79,10 +80,12 @@ namespace UnityEditor
             state.showMixedValue = showMixedValue;
             state.foldoutHeaderGroupActive = s_FoldoutHeaderGroupActive;
             state.indentLevel = ms_IndentLevel;
+            state.axisSubLabelColorsEnabled = s_AxisSubLabelColorsEnabled;
 
             // Not part of ResetPerPassState: EndProperty in the interrupting pass would leave the
             // suspended multi-object property scope reading stale mixed-value state.
             showMixedValue = false;
+            s_AxisSubLabelColorsEnabled = false;
         }
 
         internal static void RestoreReentrantState(in SavedEditorGUIState state)
@@ -95,6 +98,7 @@ namespace UnityEditor
             showMixedValue = state.showMixedValue;
             s_FoldoutHeaderGroupActive = state.foldoutHeaderGroupActive;
             ms_IndentLevel = state.indentLevel;
+            s_AxisSubLabelColorsEnabled = state.axisSubLabelColorsEnabled;
         }
     }
 

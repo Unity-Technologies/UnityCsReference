@@ -12,15 +12,15 @@ using UnityEngine;
 namespace Unity.Animations
 {
     /// <summary>
-    /// Determines if the corresponding timer/clock state is currently playing or paused, stopped
+    /// Options for the play state of a timer: stopped, paused, or playing.
     /// </summary>
     /// <remarks>
     /// The distinction between Stopped and Paused is important regarding clip markup gathering :
-    /// - If the timer state transitions from Paused to Playing at time t, we don't want to gather
-    /// markups located exactly at time t, since they were gathered previously when the timer
-    /// was paused at time t.
-    /// - If the timer state transitions from Stopped to Playing at time t, we want to gather
-    /// markups located exactly at time t, since they were not gathered previously.
+    ///- If the timer state transitions from Paused to Playing at time t, we don't want to gather
+    ///  markups located exactly at time t, since they were gathered previously when the timer
+    ///  was paused at time t.
+    ///- If the timer state transitions from Stopped to Playing at time t, we want to gather
+    ///  markups located exactly at time t, since they were not gathered previously.
     /// </remarks>
     public enum TimeControlState
     {
@@ -79,13 +79,15 @@ namespace Unity.Animations
         public TimeControlState PlayState { get; internal set; }
 
         /// <summary>
-        /// The play state that the next frame. This means <see cref="PlayState"/> will be set to this value
-        /// the next frame.
+        /// The play state that the timer takes on the next update.
         /// </summary>
+        /// <remarks>
+        /// <see cref="PlayState"/> becomes this value on the next <see cref="TimerStateExtensions.Update(ref TimerState, DiscreteTime)"/>.
+        /// </remarks>
         public TimeControlState NextPlayState { get; internal set; }
 
         /// <summary>
-        /// Whether the timer advances on the next <see cref="TimerStateExtensions.Update"/>.
+        /// Whether the timer advances on the next <see cref="TimerStateExtensions.Update(ref TimerState, DiscreteTime)"/>.
         /// </summary>
         /// <remarks>
         /// <see cref="TimerStateExtensions.Play"/>, <see cref="TimerStateExtensions.Pause"/>, and
@@ -134,7 +136,7 @@ namespace Unity.Animations
         /// <remarks>
         /// The timer has a <see cref="TimeScale"/> of 1, and is rewound with
         /// <see cref="TimerStateExtensions.Rewind"/>, so the cycle offset applies when the wrap mode is
-        /// <see cref="UnityEngine.WrapMode.Loop"/>. The first <see cref="TimerStateExtensions.Update"/> advances it.
+        /// <see cref="UnityEngine.WrapMode.Loop"/>. The first <see cref="TimerStateExtensions.Update(ref TimerState, DiscreteTime)"/> advances it.
         /// To create the timer of a clip, use <see cref="Clip.ToTimerState(DiscreteTime)"/>.
         /// </remarks>
         /// <param name="range">The time range of the timer.</param>
@@ -324,10 +326,29 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Ticks the timer state with deltaTime.
+        /// Advances a timer by a time step and applies its wrap mode.
         /// </summary>
-        /// <param name="timerState">The timer state to update.</param>
-        /// <param name="deltaTime">The deltatime to add.</param>
+        /// <remarks>
+        /// The method first stores the current <see cref="TimerState.Time"/>, <see cref="TimerState.LoopCount"/>, and
+        /// <see cref="TimerState.PlayState"/> as the previous values. <see cref="TimerState.PlayState"/> then takes the
+        /// value of <see cref="TimerState.NextPlayState"/>.
+        ///
+        /// If the timer isn't playing, <see cref="TimerState.DeltaTime"/> is zero and the time doesn't change.
+        /// Otherwise, <see cref="TimerState.DeltaTime"/> is <paramref name="deltaTime"/> multiplied by
+        /// <see cref="TimerState.TimeScale"/>, and the method advances <see cref="TimerState.Time"/> according to
+        /// <see cref="TimerState.WrapMode"/>:
+        ///
+        ///- <see cref="UnityEngine.WrapMode.Loop"/> wraps the time around the range and updates the loop count.
+        ///- <see cref="UnityEngine.WrapMode.PingPong"/> reverses the direction at each end of the range and updates the
+        /// loop count.
+        ///- <see cref="UnityEngine.WrapMode.Once"/> moves the time to the opposite end of the range when it passes
+        /// the end, and stops the timer on the next update.
+        ///- <see cref="UnityEngine.WrapMode.ClampForever"/> clamps the time to the range.
+        ///- <see cref="UnityEngine.WrapMode.Default"/> advances the time without limit.
+        /// </remarks>
+        /// <param name="timerState">The timer to update. The method changes this timer.</param>
+        /// <param name="deltaTime">The time step to advance the timer by, before the method multiplies it by
+        /// <see cref="TimerState.TimeScale"/>.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Update(this ref TimerState timerState, DiscreteTime deltaTime)
         {
@@ -368,7 +389,7 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Start playing a <see cref="TimerState"/>, meaning it will be advanced during
+        /// Starts playing a <see cref="TimerState"/>, so that it advances during
         /// all following updates of the <see cref="TimerState"/>.
         /// </summary>
         /// <remarks>
@@ -383,9 +404,9 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Pause a <see cref="TimerState"/>, meaning it won't be advanced during
+        /// Pauses a <see cref="TimerState"/>, so that it doesn't advance during
         /// following updates of the <see cref="TimerState"/>. The behavior of a <see cref="TimerState"/>
-        /// when paused is the same than stopped, the only difference is how other systems interpret those
+        /// when paused is the same as stopped, the only difference is how other systems interpret those
         /// two states.
         /// </summary>
         /// <remarks>
@@ -400,9 +421,9 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Stop a <see cref="TimerState"/>, meaning it won't be advanced during
+        /// Stops a <see cref="TimerState"/>, so that it doesn't advance during
         /// following updates of the <see cref="TimerState"/>. The behavior of a <see cref="TimerState"/>
-        /// when stopped is the same than paused, the only difference is how other systems interpret those
+        /// when stopped is the same as paused, the only difference is how other systems interpret those
         /// two states.
         /// </summary>
         /// <remarks>

@@ -230,7 +230,7 @@ namespace UnityEngine.UIElements.StyleSheets
             FindMatches(context, matchedSelectors, parentSheetIndex);
         }
 
-        public static void FindMatches(StyleMatchingContext context, List<StyleSelectorMatch> matchedSelectors, int parentSheetIndex)
+        public static unsafe void FindMatches(StyleMatchingContext context, List<StyleSelectorMatch> matchedSelectors, int parentSheetIndex)
         {
             Debug.Assert(matchedSelectors.Count == 0);
             Debug.Assert(context.currentElement != null, "context.currentElement != null");
@@ -238,18 +238,19 @@ namespace UnityEngine.UIElements.StyleSheets
 
             ref TProfilerType profiler = ref StyleProfilerStorage<TProfilerType>.InstanceByRef;
             profiler.BeginMatchingElement(context.currentElement);
+            var element = context.currentElement;
+            var selectorDataPtr = element.selectorDataPtr;
             var toggleRoot = false;
-            var processedStyleSheets = HashSetPool<StyleSheet>.Get();
+            var rootCleared = false;
+            var processedStyleSheets = context.duplicateCount > 0 ? HashSetPool<StyleSheet>.Get() : null;
 
             try
             {
-                var element = context.currentElement;
-
                 for (var i = context.styleSheetCount - 1; i >= 0; --i)
                 {
                     var styleSheet = context.GetStyleSheetAt(i);
 
-                    if (!processedStyleSheets.Add(styleSheet))
+                    if (processedStyleSheets != null && !processedStyleSheets.Add(styleSheet))
                         continue;
 
                     styleSheet.RebuildIfNecessary();
@@ -258,14 +259,20 @@ namespace UnityEngine.UIElements.StyleSheets
 
                     profiler.BeginMatchingStyleSheet(styleSheet, accelerationCacheEntry);
 
-                    // If the sheet is added on the element consider it as :root
+                    // Own sheets match as :root; set directly since a Root-only change never needs a restyle.
                     if (i > parentSheetIndex)
                     {
-                        element.pseudoStates |= PseudoStates.Root;
-                        toggleRoot = true;
+                        if (!toggleRoot)
+                        {
+                            selectorDataPtr->pseudoStates |= PseudoStates.Root;
+                            toggleRoot = true;
+                        }
                     }
-                    else
-                        element.pseudoStates &= ~PseudoStates.Root;
+                    else if (!rootCleared)
+                    {
+                        selectorDataPtr->pseudoStates &= ~PseudoStates.Root;
+                        rootCleared = true;
+                    }
 
                     MatchSheetNative(in accelerationCacheEntry, matchedSelectors, context, i, toggleRoot,
                         StyleSelectorMatch.GetTierRank(styleSheet.priority));
@@ -273,12 +280,13 @@ namespace UnityEngine.UIElements.StyleSheets
                     profiler.EndMatchingStyleSheet(styleSheet);
                 }
 
-                if (toggleRoot)
-                    element.pseudoStates &= ~PseudoStates.Root;
+                if (toggleRoot && !rootCleared)
+                    selectorDataPtr->pseudoStates &= ~PseudoStates.Root;
             }
             finally
             {
-                HashSetPool<StyleSheet>.Release(processedStyleSheets);
+                if (processedStyleSheets != null)
+                    HashSetPool<StyleSheet>.Release(processedStyleSheets);
             }
         }
 

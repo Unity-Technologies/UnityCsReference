@@ -403,16 +403,24 @@ namespace Unity.Scripting.LifecycleManagement
                     // Snapshot: a cleanup may lazily register another cleanup, re-entering this lock
                     // and mutating the list. The newly-registered one runs on the next transition.
                     var snapshot = autoCleanups.ToArray();
-                    foreach (var autoCleanup in snapshot)
+                    int suspended = BindingsCheckHooks.Suspend();
+                    try
                     {
-                        try
+                        foreach (var autoCleanup in snapshot)
                         {
-                            autoCleanup.Cleanup();
+                            try
+                            {
+                                autoCleanup.Cleanup();
+                            }
+                            catch (Exception ex)
+                            {
+                                DebugLifecycle.ReportError($"AutoStaticsCleanup ERROR: while {scopeTransitionType} {lifecycleScopeType}, cleanup {autoCleanup} (type: {autoCleanup.GetType()}) failed with exception {ex}");
+                            }
                         }
-                        catch (Exception ex)
-                        {
-                            DebugLifecycle.ReportError($"AutoStaticsCleanup ERROR: while {scopeTransitionType} {lifecycleScopeType}, cleanup {autoCleanup} (type: {autoCleanup.GetType()}) failed with exception {ex}");
-                        }
+                    }
+                    finally
+                    {
+                        BindingsCheckHooks.Restore(suspended);
                     }
                 }
             }

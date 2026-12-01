@@ -13,6 +13,7 @@ namespace UnityEngine.UIElements
 {
     internal partial class StyleProperty
     {
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
         internal readonly struct Manipulator
         {
             private readonly ref struct ValueSpan
@@ -337,13 +338,29 @@ namespace UnityEngine.UIElements
                 m_Property.requireVariableResolve = true;
             }
 
+            public void GetVariableReferences(List<string> names)
+            {
+                using var _ = ListPool<int>.Get(out var indices);
+                StyleSheetUtility.GetValueOffsets(m_StyleSheet, m_Property.values, indices);
+                for (var i = 0; i < indices.Count; ++i)
+                {
+                    var next = i == indices.Count - 1 ? m_Property.values.Length : indices[i + 1];
+                    var isComma = next < m_Property.values.Length && m_Property.values[next - 1].valueType == StyleValueType.CommaSeparator;
+                    names.Add(TryReadVariable(new ValueSpan(indices[i], next - indices[i] - (isComma ? 1 : 0)), out var name) ? name : null);
+                }
+            }
+
             public bool TryGetVariableReference(int index, out string value)
             {
-                var span = GetValueSpan(index);
-                if (span.length >= 3 &&
-                    m_Property.values[span.start].valueType == StyleValueType.Function &&
-                    m_Property.values[span.start+1].valueType == StyleValueType.Float &&
-                    m_Property.values[span.start+2].valueType == StyleValueType.Variable)
+                return TryReadVariable(GetValueSpan(index), out value);
+            }
+
+            private bool TryReadVariable(ValueSpan span, out string value)
+            {
+                if (span.length < 3 ||
+                    m_Property.values[span.start].valueType != StyleValueType.Function ||
+                    m_Property.values[span.start+1].valueType != StyleValueType.Float ||
+                    m_Property.values[span.start+2].valueType != StyleValueType.Variable)
                 {
                     value = null;
                     return false;
@@ -1125,6 +1142,7 @@ namespace UnityEngine.UIElements
             }
         }
 
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
         internal Manipulator GetManipulator(StyleSheet styleSheet)
         {
             return new Manipulator(styleSheet, this);

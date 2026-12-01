@@ -27,6 +27,7 @@ namespace UnityEditor.TextCore.Text
             FontAsset.ResolveDynamicSourceFont += FontSubsetterManager.ResolveDynamicSourceFont;
             FontAsset.EditorApplicationIsUpdating += () => EditorApplication.isUpdating;
             FontAsset.EditorIsBuildingPlayer += () => BuildPipeline.isBuildingPlayer;
+            Undo.undoRedoEvent += (in UndoRedoInfo _) => FontAsset.ResetSessionDynamicDataRestoredByUndo();
         }
     }
 

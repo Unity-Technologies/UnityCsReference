@@ -192,7 +192,7 @@ namespace UnityEditor.Build.Profile
         }
 
         /// <summary>
-        /// Detaches the editor update loop and the domain-reload hook, and abandons any request in
+        /// Detaches the editor update loop and the code-reload hook, and abandons any request in
         /// flight.
         /// </summary>
         void UnsubscribeRequestCallbacks()
@@ -258,7 +258,7 @@ namespace UnityEditor.Build.Profile
             }
             catch (OperationCanceledException)
             {
-                // Timed out, or aborted by a domain reload. Either way the entry is untouched, so the
+                // Timed out, or aborted by a code reload. Either way the entry is untouched, so the
                 // next tick retries it until the deadline.
             }
             catch (NoOrganizationIdException exception)

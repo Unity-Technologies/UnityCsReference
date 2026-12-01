@@ -271,7 +271,7 @@ namespace UnityEditorInternal
 
         internal static void EditModeToolStateChanged(IToolModeOwner owner, SceneViewEditMode mode)
         {
-            // In cases of domain reloads the EditorTool can be deserialized prior to the target Inspector being
+            // In cases of code reloads the EditorTool can be deserialized prior to the target Inspector being
             // created. The EditMode tools do not expect an editModeStarted callback on reloads.
             if (owner == null && mode != SceneViewEditMode.None)
             {

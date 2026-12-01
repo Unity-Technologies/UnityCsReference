@@ -55,6 +55,20 @@ namespace UnityEditor
             public readonly GUIContent audioSourceContent =
                 L10n.TextContent("Audio Source", "AudioSource component that will receive this track's audio samples.", null, null);
             public readonly GUIContent aspectRatioLabel = L10n.TextContent("Aspect Ratio", null, null, null);
+            public readonly GUIContent tonemapModeContent =
+                L10n.TextContent("Tonemapping Mode",
+                    "Where HDR video is mapped to the brightness range of the display. Choose None for video inside the scene, " +
+                    "which the render pipeline tonemapper processes. Choose HDR to SDR for video in a UI overlay. SDR video is unaffected.", null, null);
+            public readonly GUIContent[] tonemapModeOptions =
+            {
+                L10n.TextContent("None", null, null, null),
+                L10n.TextContent("HDR to SDR", null, null, null),
+            };
+            public readonly int[] tonemapModeValues =
+            {
+                (int)VideoTonemapMode.None,
+                (int)VideoTonemapMode.HDRToSDR,
+            };
             public readonly GUIContent muteLabel = L10n.TextContent("Mute", null, null, null);
             public readonly GUIContent volumeLabel = L10n.TextContent("Volume", null, null, null);
             public readonly GUIContent controlledAudioTrackCountContent = EditorGUIUtility.TextContent(
@@ -142,6 +156,7 @@ namespace UnityEditor
         SerializedProperty m_TargetAudioSources;
         SerializedProperty m_DirectAudioVolumes;
         SerializedProperty m_DirectAudioMutes;
+        SerializedProperty m_TonemapMode;
 
         readonly AnimBool m_ShowRenderTexture = new AnimBool();
         readonly AnimBool m_ShowTargetCamera = new AnimBool();
@@ -193,6 +208,7 @@ namespace UnityEditor
             m_TargetAudioSources = serializedObject.FindProperty("m_TargetAudioSources");
             m_DirectAudioVolumes = serializedObject.FindProperty("m_DirectAudioVolumes");
             m_DirectAudioMutes = serializedObject.FindProperty("m_DirectAudioMutes");
+            m_TonemapMode = serializedObject.FindProperty("m_TonemapMode");
 
             m_ShowRenderTexture.value = m_RenderMode.intValue == (int)VideoRenderMode.RenderTexture;
             m_ShowTargetCamera.value =
@@ -252,9 +268,21 @@ namespace UnityEditor
                 VideoRenderMode currentRenderMode = (VideoRenderMode)m_RenderMode.intValue;
                 HandleTargetField(currentRenderMode);
             }
+            HandleTonemapping();
             HandleAudio();
 
             serializedObject.ApplyModifiedProperties();
+        }
+
+        void HandleTonemapping()
+        {
+            Rect rect = EditorGUILayout.GetControlRect();
+            GUIContent label = EditorGUI.BeginProperty(rect, s_Styles.tonemapModeContent, m_TonemapMode);
+            EditorGUI.BeginChangeCheck();
+            int mode = EditorGUI.IntPopup(rect, label, m_TonemapMode.intValue, s_Styles.tonemapModeOptions, s_Styles.tonemapModeValues);
+            if (EditorGUI.EndChangeCheck())
+                m_TonemapMode.intValue = mode;
+            EditorGUI.EndProperty();
         }
 
         private void HandleDataSourceField()
@@ -724,7 +752,7 @@ namespace UnityEditor
             // Won't show the widget for number of controlled tracks if we're
             // just using VideoClips (for which editing this property doesn't
             // make sense) or mixing VideoClips and URLs.
-            if (m_DataSourceIsClip.value || m_DataSource.hasMultipleDifferentValues)
+            if (m_DataSource.intValue == (int)VideoSource.VideoClip || m_DataSource.hasMultipleDifferentValues)
                 return false;
 
             VideoPlayer player = (VideoPlayer)target;

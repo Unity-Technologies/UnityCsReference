@@ -267,15 +267,20 @@ namespace UnityEngine.UIElements
                     int startSelectorIndex = selectorIdx;
 
                     // Flatten all selectors in this complex selector
-                    foreach (var selector in complexSelector.selectors)
+                    var subjectIndex = complexSelector.selectors.Length - 1;
+                    for (int compoundIdx = 0; compoundIdx <= subjectIndex; compoundIdx++)
                     {
+                        var selector = complexSelector.selectors[compoundIdx];
                         int startPartIndex = partIdx;
+                        var isSubject = compoundIdx == subjectIndex;
 
                         // Flatten all parts in this selector
                         foreach (var part in selector.parts)
                         {
                             allParts[partIdx] = FlattenPart(part);
                             SelectorIdRegistry.Register(part.type, part.cachedUniqueStyleStringId);
+                            if (!isSubject)
+                                SelectorIdRegistry.RegisterNonSubject(part.type, part.cachedUniqueStyleStringId);
                             partIdx++;
                         }
 

@@ -422,7 +422,7 @@ namespace UnityEngine
 
         extern public bool alphaIsTransparency { get; set; }
 
-        [VisibleToOtherModules("UnityEngine.UIElementsModule", "Unity.UIElements")]
+        [VisibleToOtherModules("UnityEngine.UIElementsModule", "Unity.UIElements", "UnityEngine.UIElementsControlsModule")]
         extern internal float pixelsPerPoint { get; set; }
     }
 

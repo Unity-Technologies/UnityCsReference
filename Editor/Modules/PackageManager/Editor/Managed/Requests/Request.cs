@@ -137,7 +137,7 @@ namespace UnityEditor.PackageManager.Requests
             if (!m_Serializing)
             {
                 // This can be called when the request is not longer referenced (garbage-collected)
-                // or during Domain Reload. In the latter case, don't destroy the native request.
+                // or during Code Reload. In the latter case, don't destroy the native request.
                 ReleaseCompletedOperation(Id);
             }
         }

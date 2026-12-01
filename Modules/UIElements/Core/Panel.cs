@@ -435,30 +435,6 @@ namespace UnityEngine.UIElements
     }
 
     /// <summary>
-    /// Provides extension methods for Panel utilities.
-    /// </summary>
-    public static class PanelExtensions
-    {
-        /// <summary>
-        /// Creates an instance of <see cref="AbstractGenericMenu"/> that is valid at Runtime or within the Editor.
-        /// </summary>
-        /// <remarks>
-        /// If the <paramref name="panel"/> is an `EditorPanel`, creates a `GenericOSMenu`.
-        /// If the <paramref name="panel"/> is a `RuntimePanel`, creates a `GenericDropdownMenu`.
-        /// </remarks>
-        /// <param name="panel">The panel that will create the menu.</param>
-        /// <returns>An instance of `AbstractGenericMenu`.</returns>
-        public static AbstractGenericMenu CreateMenu(this IPanel panel)
-        {
-            if (panel is BaseVisualElementPanel p)
-            {
-                return p.CreateMenu();
-            }
-            return null;
-        }
-    }
-
-    /// <summary>
     /// Implement this to receive callbacks for visual element changes.
     /// This interface is exclusively available in development builds and the Editor, as it serves as a debug feature that complements the profiling of an application.
     /// </summary>
@@ -480,7 +456,7 @@ namespace UnityEngine.UIElements
         public void OnVisualElementChange(VisualElement element, VersionChangeType changeType);
     }
 
-    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEditor.VectorGraphicsModule", "UnityEditor.GraphToolkitModule")]
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEditor.VectorGraphicsModule", "UnityEditor.GraphToolkitModule", "UnityEngine.UIElementsControlsModule")]
     abstract partial class BaseVisualElementPanel : IPanel, IGroupBox
     {
     	// TODO: Make sure we do not use new native layout before we fix android 32bit (arm v7) failing test.
@@ -521,6 +497,7 @@ namespace UnityEngine.UIElements
 
         private UIElementsBridge m_UIElementsBridge;
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal UIElementsBridge uiElementsBridge
         {
             get
@@ -776,7 +753,7 @@ namespace UnityEngine.UIElements
         internal abstract void SetUpdater(IVisualTreeUpdater updater, VisualTreeUpdatePhase phase);
 
         // Need virtual for tests
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule", "UnityEngine.UIElementsControlsModule")]
         internal virtual ICursorManager cursorManager { get; set; }
         public ContextualMenuManager contextualMenuManager { get; internal set; }
 
@@ -892,6 +869,7 @@ namespace UnityEngine.UIElements
 
         internal ElementUnderPointer m_TopElementUnderPointers = new ElementUnderPointer();
 
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
         internal VisualElement GetTopElementUnderPointer(int pointerId)
         {
             return m_TopElementUnderPointers.GetTopElementUnderPointer(pointerId);
@@ -1171,7 +1149,8 @@ namespace UnityEngine.UIElements
         [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
         internal Func<AbstractGenericMenu> CreateMenuFunctor;
 
-        internal AbstractGenericMenu CreateMenu() => CreateMenuFunctor.Invoke();
+        [VisibleToOtherModules("UnityEngine.UIElementsControlsModule")]
+        internal AbstractGenericMenu CreatePanelMenu() => CreateMenuFunctor?.Invoke();
 
         internal void OnIsEnteringTextChanged_internal(bool isEnteringtext)
         {

@@ -19,6 +19,15 @@ namespace Unity.Entities
         // entity from its chunk instead of releasing the id back to the store.
         public struct IsGameObject : IComponentData {}
 
+        // Brings the component list of each queued GameObject in line with its entity's data components, as
+        // GameObject.AddComponent and Destroy keep it for other components
+        internal static void SyncComponentLists(EntityComponentStore* store)
+        {
+            ref var changes = ref store->m_GameObjectComponentListChanges;
+            SyncGameObjects((EntityId*)changes.Ptr, changes.Length);
+            changes.Clear();
+        }
+
         // Every GameObject's entity has these, and Simulate, which CreateArchetype adds
         internal const int k_GameObjectEntityTypeCount = 3;
 

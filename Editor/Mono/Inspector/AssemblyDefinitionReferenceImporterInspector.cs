@@ -156,7 +156,7 @@ namespace UnityEditor
                 return;
 
             state.asset = asset;
-            state.useGUIDs = string.IsNullOrEmpty(data.reference) || CompilationPipeline.GetAssemblyDefinitionReferenceType(data.reference) == AssemblyDefinitionReferenceType.Guid;
+            state.useGUIDs = string.IsNullOrEmpty(data.reference) || GUIDReference.IsGUIDReference(data.reference);
             state.reference = new AssemblyDefinitionImporterInspector.AssemblyDefinitionReference { name = data.reference, serializedReference = data.reference };
             state.reference.Load(data.reference, state.useGUIDs);
         }
@@ -174,7 +174,7 @@ namespace UnityEditor
             CustomScriptAssemblyReferenceData data = new CustomScriptAssemblyReferenceData();
             if (state.asset != null)
             {
-                data.reference = state.useGUIDs ? CompilationPipeline.GUIDToAssemblyDefinitionReferenceGUID(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(state.reference.asset))) : state.reference.name;
+                data.reference = state.useGUIDs ? GUIDReference.GUIDToGUIDReference(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(state.reference.asset))) : state.reference.name;
             }
 
             var json = CustomScriptAssemblyReferenceData.ToJson(data);

@@ -59,7 +59,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
                 return;
             }
 
-            // The inner Scenario is non-serialized and is null after a domain reload until
+            // The inner Scenario is non-serialized and is null after a code reload until
             // CreateAndLoadScenario succeeds. Show a transient Info message; the window's
             // ConfigAssetChanged subscription will re-create this element once it is ready.
             if (m_Scenario.Scenario == null)

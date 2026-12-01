@@ -253,12 +253,12 @@ namespace Unity.Entities
             m_TransformUnion->SetWorldPositionAndRotation(position, rotation);
         }
 
-        internal void SetParent(EntityComponentStore* componentStore, TransformRef newParent, Entity parentEntity, Entity childEntity, bool preserveWorldTransform = true)
+        internal bool SetParent(EntityComponentStore* componentStore, TransformRef newParent, Entity parentEntity, Entity childEntity, bool preserveWorldTransform = true)
         {
             CheckWriteAccess();
             if (parentEntity != Entity.Null)
                 newParent.CheckWriteAccess();
-            m_TransformUnion->SetParent(componentStore, newParent.m_TransformUnion, parentEntity, childEntity, preserveWorldTransform);
+            return m_TransformUnion->SetParent(componentStore, newParent.m_TransformUnion, parentEntity, childEntity, preserveWorldTransform);
         }
 
 

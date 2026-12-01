@@ -6,7 +6,7 @@ using System.Diagnostics;
 
 namespace Unity.Multiplayer.PlayMode.Editor
 {
-    // This class, for now, does NOT survive domain reloads. (all we need to do in order to do that is use virtualProjectStatePerProcessLifetime and listen to the domain reload event and resubscribe)
+    // This class, for now, does NOT survive code reloads. (all we need to do in order to do that is use virtualProjectStatePerProcessLifetime and listen to the code reload event and resubscribe)
     // That is a larger refactor that can be done later. Right now we only care about the licence server exiting, which currently when this occurs, it happens almost immediately.
     static class ProcessInterrupt
     {

@@ -55,8 +55,7 @@ namespace Unity.ProjectAuditor.Editor.UI
         public void OnGUI()
         {
 
-            // Darkish grey box filling the window
-            EditorGUILayout.BeginVertical(GUI.skin.box, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            EditorGUILayout.BeginVertical(SharedStyles.ContentPane, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
             m_ScrollPosition = EditorGUILayout.BeginScrollView(m_ScrollPosition);
             var draw2D = ProjectAuditorWindow.Instance.Draw2D;
             if (m_LastViewportSize != Vector2.zero)
@@ -374,7 +373,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             var window = ProjectAuditorWindow.Instance;
 
             // m_Report can be null (e.g. after cancelling an analysis) or an empty placeholder
-            // created by deserialization (e.g. after a domain reload). Nothing to save/discard then.
+            // created by deserialization (e.g. after a code reload). Nothing to save/discard then.
             if (window.m_Report == null || window.m_AnalysisState != AnalysisState.Valid)
                 return true;
 

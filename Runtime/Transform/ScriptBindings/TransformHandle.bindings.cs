@@ -5,7 +5,12 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Unity.Entities;
+using Unity.Burst;
+using Unity.Mathematics;
+using Unity.Transforms;
 using UnityEngine.Bindings;
 using UnityEngine.Scripting;
 
@@ -53,8 +58,123 @@ namespace UnityEngine
             return id.GetHashCode();
         }
 
+        // Gets the TransformHierarchy pointer by reference. Returns false and null if it is not available.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool TryGetSyncedHierarchy(IntPtr transformData, bool write,
+            out Unity.Transforms.TransformHierarchy* hierarchy, out int index)
+        {
+            hierarchy = null;
+            index = 0;
+
+            // Native Transform's TransformAccess not available
+            if (transformData == IntPtr.Zero)
+                return false;
+
+            var access = (HierarchyTransformAccess*)transformData;
+            var accessHierarchy = (Unity.Transforms.TransformHierarchy*)access->Hierarchy;
+
+            // Run C# versions of the native hierarchy checks in Development mode. We can fall
+            // back to the native binding to handle error reporting if one of these fails.
+            // Elided in Burst/non-dev builds.
+            bool reject = false;
+            RejectInDebugBuild(accessHierarchy, ref reject);
+            if (reject)
+                return false;
+
+            // Complete any jobs running on this hierarchy
+            if (!TransformSync.IsSynced(accessHierarchy))
+                SyncHierarchy(accessHierarchy, write);
+
+            hierarchy = accessHierarchy;
+            index = access->Index;
+            return true;
+        }
+
+        // The checks the native bindings make only in debug builds: the generated bindings' main thread check, and
+        // RETURN_IF_NULL_TRANSFORM_ACCESS. Burst code can't read the debug-build flag, so it skips them.
+        [BurstDiscard]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void RejectInDebugBuild(Unity.Transforms.TransformHierarchy* hierarchy, ref bool reject)
+        {
+            if (IsDebugBuild)
+                reject = hierarchy == null ||
+                    System.Threading.Thread.CurrentThread.ManagedThreadId != Transform.s_MainThreadId;
+        }
+
+        // Out of line, so inlining callers don't pay for a P/Invoke frame on every call.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void SyncHierarchy(Unity.Transforms.TransformHierarchy* hierarchy, bool write)
+        {
+            TransformHierarchy.SyncHierarchy((IntPtr)hierarchy, write);
+        }
+
+        // Debug.isDebugBuild is the condition native compiles its non-finite input check (ABORT_INVALID_VECTOR3)
+        // under. Burst code can't read it, so it always checks.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool ShouldCheckFiniteInput()
+        {
+            bool check = true;
+            ReadCheckFiniteInput(ref check);
+            return check;
+        }
+
+        [BurstDiscard]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void ReadCheckFiniteInput(ref bool check)
+        {
+            check = IsDebugBuild;
+        }
+
+        // CoreCLR's JIT folds Debug.isDebugBuild, a static readonly; IL2CPP pays a class-init check for it on every
+        // read, so it reads the copy in Transform instead.
+        static bool IsDebugBuild
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => Debug.isDebugBuild;
+        }
+
+        // False for non-finite input in development builds, where we let the native binding report it.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsAcceptedInput(Vector3 v) =>
+            !ShouldCheckFiniteInput() || math.all(math.isfinite(new float3(v.x, v.y, v.z)));
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsAcceptedInput(Quaternion q) =>
+            !ShouldCheckFiniteInput() || math.all(math.isfinite(new float4(q.x, q.y, q.z, q.w)));
+
+        internal static void QueueTransformChange(Unity.Transforms.TransformHierarchy* hierarchy)
+        {
+            TransformHierarchy.QueueTransformChange((IntPtr)hierarchy);
+        }
+
+        // WrapperLookup's statics have no class-init check under IL2CPP, but Burst can't read them, so Burst code
+        // takes the EntityIdStore lookup instead.
+        [BurstDiscard]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void ResolveManaged(EntityId id, ref void* nativeObject, ref bool resolved)
+        {
+            nativeObject = EntityIdStore.WrapperLookup.GetNativeObject(id);
+            resolved = true;
+        }
+
+        // The published Object with this id, or null.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void* GetPublishedObject(EntityId id)
+        {
+            void* nativeObject = null;
+            bool resolved = false;
+            ResolveManaged(id, ref nativeObject, ref resolved);
+            if (!resolved)
+                nativeObject = EntityIdStore.GetNativeObject(id);
+            return nativeObject;
+        }
+
         private static void AssertHandleIsValid(TransformHandle handle)
         {
+            // If the object is registered as a published object, then it is live and we don't need to make a native
+            // check.
+            if (GetPublishedObject(handle.id) != null)
+                return;
+
             if (!Resources.EntityIdIsValid(handle.id))
             {
                 if (handle.id == EntityId.None)
@@ -120,12 +240,21 @@ namespace UnityEngine
             get
             {
                 AssertHandleIsValid(this);
+                if (TryGetSyncedHierarchy(pTransformData, false, out var hierarchy, out int index))
+                    return TransformInternal.GetLocalTRS(hierarchy, index).t;
                 Internal_GetLocalPosition(out var p);
                 return p;
             }
             set
             {
                 AssertHandleIsValid(this);
+                // IL2CPP takes the binding: queueing the change calls native anyway.
+                if (IsAcceptedInput(value) && TryGetSyncedHierarchy(pTransformData, true, out var hierarchy, out int index))
+                {
+                    if (TransformInternal.SetLocalT(hierarchy, index, value))
+                        QueueTransformChange(hierarchy);
+                    return;
+                }
                 Internal_SetLocalPosition(value);
             }
         }
@@ -139,12 +268,21 @@ namespace UnityEngine
             get
             {
                 AssertHandleIsValid(this);
+                if (TryGetSyncedHierarchy(pTransformData, false, out var hierarchy, out int index))
+                    return new quaternion(TransformInternal.GetLocalTRS(hierarchy, index).q);
                 Internal_GetLocalRotation(out var q);
                 return q;
             }
             set
             {
                 AssertHandleIsValid(this);
+                // IL2CPP takes the binding: queueing the change calls native anyway.
+                if (IsAcceptedInput(value) && TryGetSyncedHierarchy(pTransformData, true, out var hierarchy, out int index))
+                {
+                    if (TransformInternal.SetLocalR(hierarchy, index, value))
+                        QueueTransformChange(hierarchy);
+                    return;
+                }
                 Internal_SetLocalRotation(value);
             }
         }
@@ -158,12 +296,21 @@ namespace UnityEngine
             get
             {
                 AssertHandleIsValid(this);
+                if (TryGetSyncedHierarchy(pTransformData, false, out var hierarchy, out int index))
+                    return TransformInternal.GetLocalTRS(hierarchy, index).s;
                 Internal_GetLocalScale(out var s);
                 return s;
             }
             set
             {
                 AssertHandleIsValid(this);
+                // IL2CPP takes the binding: queueing the change calls native anyway.
+                if (IsAcceptedInput(value) && TryGetSyncedHierarchy(pTransformData, true, out var hierarchy, out int index))
+                {
+                    if (TransformInternal.SetLocalS(hierarchy, index, value))
+                        QueueTransformChange(hierarchy);
+                    return;
+                }
                 Internal_SetLocalScale(value);
             }
         }
@@ -215,11 +362,13 @@ namespace UnityEngine
 
         public bool IsValid()
         {
-            // AssertHandleIsValid() isn't needed here; the whole point of this method is to be a non-fatal validity test
-            return Internal_IsValid();
+            // Once the object is destroyed, pTransformData can point at freed memory (UUM-159834), so check that first.
+            // Pure-entity handles have no Object, and aren't supported from C# yet.
+            if (GetPublishedObject(id) == null)
+                return false;
+
+            return pTransformData != IntPtr.Zero && ((HierarchyTransformAccess*)pTransformData)->Hierarchy != IntPtr.Zero;
         }
-        [NativeMethod(Name = "IsValid")]
-        private extern bool Internal_IsValid();
 
         public TransformHandle root
         {
@@ -341,6 +490,14 @@ namespace UnityEngine
         public void SetLocalPositionAndRotation(Vector3 localPosition, Quaternion localRotation)
         {
             AssertHandleIsValid(this);
+            // IL2CPP takes the binding: queueing the change calls native anyway.
+            if (IsAcceptedInput(localPosition) && IsAcceptedInput(localRotation) &&
+                TryGetSyncedHierarchy(pTransformData, true, out var hierarchy, out int index))
+            {
+                if (TransformInternal.SetLocalTR(hierarchy, index, localPosition, localRotation))
+                    QueueTransformChange(hierarchy);
+                return;
+            }
             Internal_SetLocalPositionAndRotation(localPosition, localRotation);
         }
         [NativeMethod(Name = "SetLocalPositionAndRotation")]
@@ -357,6 +514,13 @@ namespace UnityEngine
         public void GetLocalPositionAndRotation(out Vector3 localPosition, out Quaternion localRotation)
         {
             AssertHandleIsValid(this);
+            if (TryGetSyncedHierarchy(pTransformData, false, out var hierarchy, out int index))
+            {
+                ref trsX trs = ref TransformInternal.GetLocalTRS(hierarchy, index);
+                localPosition = trs.t;
+                localRotation = new quaternion(trs.q);
+                return;
+            }
             Internal_GetLocalPositionAndRotation(out localPosition, out localRotation);
         }
         [NativeMethod(Name = "GetLocalPositionAndRotation")]

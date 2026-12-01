@@ -191,28 +191,13 @@ namespace UnityEditor.IMGUI.Controls
 
         internal Texture GetEffectiveIcon(TreeViewItem<TIdentifier>  item, bool selected, bool focused)
         {
-            var icon = GetIconForItem(item);
-
-            if (selected && focused)
-            {
-                var selIcon = GetIconForSelectedItem(item);
-
-                if (selIcon != null)
-                    return selIcon;
-            }
-
-            return icon;
+            return GetIconForItem(item);
         }
 
         protected virtual Texture GetIconForItem(TreeViewItem<TIdentifier>  item) => GetIconForItemInternal(item);
         protected virtual Texture GetIconForItemInternal(TreeViewItem<TIdentifier>  item)
         {
             return item.icon;
-        }
-
-        internal virtual Texture GetIconForSelectedItem(TreeViewItem<TIdentifier>  item)
-        {
-            return EditorUtility.GetIconInActiveState(GetIconForItem(item));
         }
 
         // ------------------
@@ -308,7 +293,7 @@ namespace UnityEditor.IMGUI.Controls
             m_DraggingInsertionMarkerRect.x = -1;
             m_DraggingAncestorMarkerRect.x = -1;
 
-            SyncFakeItem(); // After domain reload we ensure to reconstruct new Item state
+            SyncFakeItem(); // After code reload we ensure to reconstruct new Item state
 
             // Input for rename overlay (repainted in EndRowGUI to ensure rendered on top)
             if (Event.current.type != EventType.Repaint)
