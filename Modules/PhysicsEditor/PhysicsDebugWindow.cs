@@ -184,6 +184,14 @@ namespace UnityEditor
             public static readonly GUIContent infoJointVelocity     = EditorGUIUtility.TrTextContent("Velocity");
             public static readonly GUIContent infoJointForce        = EditorGUIUtility.TrTextContent("Force");
             public static readonly GUIContent infoJointAcceleration = EditorGUIUtility.TrTextContent("Acceleration");
+
+            public static readonly GUIContent[] infoTableLabels =
+            {
+                infoSpeed, infoVel, infoAngVel, infoInertiaTensor, infoInertiaTensorRotation, infoLocalCenterOfMass,
+                infoWorldCenterOfMass, infoSleepState, infoSleepThreshold, infoMaxLinVel, infoMaxAngVel,
+                infoSolverIterations, infoSolverVelIterations, infoBodyIndex, infoJointPosition, infoJointVelocity,
+                infoJointForce, infoJointAcceleration
+            };
             #endregion
 
             public static readonly GUIStyle tabBarStyle             = GUI.skin.button;

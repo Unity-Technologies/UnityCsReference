@@ -1693,7 +1693,7 @@ namespace UnityEditor.UIElements
                 return "none";
 
             // Check for uniform scale
-            if (Mathf.Approximately(value.x.value, value.y.value))
+            if (Mathf.Approximately(value.x.value, value.y.value) && Mathf.Approximately(value.z, 0))
             {
                 return value.x.ToString();
             }

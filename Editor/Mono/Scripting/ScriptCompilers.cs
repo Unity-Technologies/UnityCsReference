@@ -84,19 +84,6 @@ namespace UnityEditor.Scripting
                     Debug.LogError("Failed to kill csc server process: " + new Win32Exception(lastError).Message);
                 }
             }
-            else
-            {
-                using var process = System.Diagnostics.Process.Start(
-                    new System.Diagnostics.ProcessStartInfo(NetCoreProgram.DotNetMuxerPath.ToString())
-                    {
-                        Arguments = arguments,
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    });
-
-                // On this thread: the queued work item this replaces often did not run before the process exited.
-                process?.WaitForExit(3000);
-            }
         }
     }
 }

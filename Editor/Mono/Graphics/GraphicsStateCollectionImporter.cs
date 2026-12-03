@@ -2,6 +2,9 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using System.IO;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEditor.AssetImporters;
 using UnityEngine.Rendering;
@@ -9,16 +12,37 @@ using UnityEngine.Experimental.Rendering;
 
 namespace UnityEditor.Experimental.Rendering
 {
-    [ScriptedImporter(version: 1, ext: "graphicsstate")]
+    [ScriptedImporter(version: 2, ext: "graphicsstate")]
     [ExcludeFromPreset]
     class GraphicsStateCollectionImporter : ScriptedImporter
     {
+        static readonly Regex k_ShaderAssetGuid = new Regex(@"""shaderAssetGUID""\s*:\s*""([0-9a-fA-F]{32})""", RegexOptions.Compiled);
+
         public RuntimePlatform runtimePlatform;
         public GraphicsDeviceType graphicsDeviceType;
         public int version;
         public string qualityLevelName;
         public int shaderVariantCount;
         public int graphicsStateCount;
+
+        // Each variant resolves its shader by GUID
+        static string[] GatherDependenciesFromSourceFile(string path)
+        {
+            var dependencies = new HashSet<string>();
+            // A package asset path is virtual; the file of a registry package lives in Library/PackageCache
+            foreach (Match match in k_ShaderAssetGuid.Matches(File.ReadAllText(FileUtil.PathToAbsolutePath(path))))
+            {
+                var shaderPath = AssetDatabase.GUIDToAssetPath(match.Groups[1].Value);
+                // Built-in shaders live in resource files, not assets
+                if (shaderPath.StartsWith("Assets/", System.StringComparison.Ordinal) ||
+                    shaderPath.StartsWith("Packages/", System.StringComparison.Ordinal))
+                    dependencies.Add(shaderPath);
+            }
+
+            var result = new string[dependencies.Count];
+            dependencies.CopyTo(result);
+            return result;
+        }
 
         public override void OnImportAsset(AssetImportContext ctx)
         {

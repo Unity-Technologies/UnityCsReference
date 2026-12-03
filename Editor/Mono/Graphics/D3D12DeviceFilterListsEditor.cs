@@ -431,21 +431,26 @@ namespace UnityEditor
             m_GfxJobsReorderableFilterList = new ReorderableFilterList(
                 serializedObject, "m_GraphicsJobsFilterList", DrawGfxJobsFilterListElement, AddGfxJobsFilterListElement, ReorderGfxJobsFilterList, GetGfxJobsElementHeight, gfxJobsElementHeight);
 
-            for (int i = 0; i < m_AllowReorderableFilterList.reorderableList.count; i++)
-            {
-                m_AllowDeviceIdFoldouts.Add(false);
-                m_AllowCapabilityMetricsFoldouts.Add(false);
-            }
-            for (int i = 0; i < m_DenyReorderableFilterList.reorderableList.count; i++)
-            {
-                m_DenyDeviceIdFoldouts.Add(false);
-                m_DenyCapabilityMetricsFoldouts.Add(false);
-            }
-            for (int i = 0; i < m_GfxJobsReorderableFilterList.reorderableList.count; i++)
-            {
-                m_GfxJobsDeviceIdFoldouts.Add(false);
-                m_GfxJobsCapabilityMetricsFoldouts.Add(false);
-            }
+            SyncFoldoutCounts();
+        }
+
+        private static void ResizeFoldouts(List<bool> foldouts, int count)
+        {
+            if (foldouts.Count > count)
+                foldouts.RemoveRange(count, foldouts.Count - count);
+            while (foldouts.Count < count)
+                foldouts.Add(false);
+        }
+
+        // The filter arrays can change outside this editor (another Inspector window, Undo), so the per-element foldout state must follow them.
+        private void SyncFoldoutCounts()
+        {
+            ResizeFoldouts(m_AllowDeviceIdFoldouts, m_AllowReorderableFilterList.reorderableList.count);
+            ResizeFoldouts(m_AllowCapabilityMetricsFoldouts, m_AllowReorderableFilterList.reorderableList.count);
+            ResizeFoldouts(m_DenyDeviceIdFoldouts, m_DenyReorderableFilterList.reorderableList.count);
+            ResizeFoldouts(m_DenyCapabilityMetricsFoldouts, m_DenyReorderableFilterList.reorderableList.count);
+            ResizeFoldouts(m_GfxJobsDeviceIdFoldouts, m_GfxJobsReorderableFilterList.reorderableList.count);
+            ResizeFoldouts(m_GfxJobsCapabilityMetricsFoldouts, m_GfxJobsReorderableFilterList.reorderableList.count);
         }
 
         struct ErrorInfo
@@ -510,6 +515,8 @@ namespace UnityEditor
 
             if (targetObj == null)
                 throw new InvalidCastException("Unable to case object to D3D12DeviceFilterLists!");
+
+            SyncFoldoutCounts();
 
             using (var changed = new ChangeCheckScope())
             {

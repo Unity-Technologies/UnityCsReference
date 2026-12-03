@@ -2,6 +2,7 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using System;
 using UnityEngine;
 using UnityEngine.Bindings;
 
@@ -42,6 +43,8 @@ namespace UnityEditor
         }
 
         public extern bool maximized {[FreeFunction(k_ScriptingPrefix + "IsWindowMaximized", HasExplicitThis = true)] get; }
+
+        public extern bool minimized {[FreeFunction(k_ScriptingPrefix + "IsWindowMinimized", HasExplicitThis = true)] get; }
 
         public void SetAlpha(float alpha)
         {
@@ -86,6 +89,9 @@ namespace UnityEditor
 
         [FreeFunction(k_ScriptingPrefix + "GetOrderedWindowList")]
         internal static extern void GetOrderedWindowList();
+
+        [FreeFunction(k_ScriptingPrefix + "GetWindowEntityIds")]
+        internal static extern int GetWindowEntityIds(Span<EntityId> ids);
 
         [FreeFunction(k_ScriptingPrefix + "FitRectToMouseScreen")]
         internal static extern Rect FitRectToMouseScreen(Rect rect, bool forceCompletelyVisible, ContainerWindow windowForBorderCalculation);
