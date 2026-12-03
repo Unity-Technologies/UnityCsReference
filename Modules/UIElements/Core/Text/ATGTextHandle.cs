@@ -98,16 +98,19 @@ namespace UnityEngine.UIElements
             if (!wasCached)
                 uvsAreGenerated = false;
 
-            // If there are links, we need to generate the text again and cache it
+            // Links need an event handler and a permanently cached TGI for hit-testing
             if (m_TextElement.enableRichText)
             {
                 SyncLinksFromNative();
 
-                if (m_Links is { Length: > 0 } && !IsCachedPermanentATG)
+                if (m_Links is { Length: > 0 })
                 {
-                    m_TextElement.uitkTextHandle.CacheTextGenerationInfo();
                     m_ATGTextEventHandler ??= new ATGTextEventHandler(m_TextElement);
-                    textInfo = textLib.GenerateText(nativeSettings, textGenerationInfo, ref wasCached);
+                    if (!IsCachedPermanentATG)
+                    {
+                        m_TextElement.uitkTextHandle.CacheTextGenerationInfo();
+                        textInfo = textLib.GenerateText(nativeSettings, textGenerationInfo, ref wasCached);
+                    }
                 }
             }
             else

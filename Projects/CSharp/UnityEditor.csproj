@@ -5189,6 +5189,9 @@
     <Compile Include="..\..\Modules\BuildProfileEditor\ActiveBuildProfilerListener.cs">
       <Link>Modules\BuildProfileEditor\ActiveBuildProfilerListener.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\BuildProfileEditor\AddScenesWindow.cs">
+      <Link>Modules\BuildProfileEditor\AddScenesWindow.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\BuildProfileEditor\AssemblyInfo.cs">
       <Link>Modules\BuildProfileEditor\AssemblyInfo.cs</Link>
     </Compile>
@@ -17188,7 +17191,7 @@
     </PropertyGroup>
   </Target>
   <ItemGroup>
-    <Analyzer Include="/tmp/uitoolkit_gen_ivis2vpb/Unity.UIToolkit.SourceGenerator.dll" />
+    <Analyzer Include="/tmp/uitoolkit_gen_n8r_jcxk/Unity.UIToolkit.SourceGenerator.dll" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />

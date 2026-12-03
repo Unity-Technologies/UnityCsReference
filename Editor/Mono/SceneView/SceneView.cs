@@ -2132,7 +2132,7 @@ namespace UnityEditor
         [MenuItem("GameObject/Move To View %&f", true)]
         static bool ValidateMoveToView()
         {
-            return lastActiveSceneView != null && (Selection.transforms.Length != 0);
+            return lastActiveSceneView != null && (Selection.activeTransform != null);
         }
 
         [MenuItem("GameObject/Align With View %#f", secondaryPriority = 4)]
@@ -4144,6 +4144,9 @@ namespace UnityEditor
 
         public void MoveToView()
         {
+            if (Selection.activeTransform == null)
+                return;
+
             FixNegativeSize();
             Vector3 dif = pivot - Tools.handlePosition;
             if (m_2DMode) dif.z = 0f;

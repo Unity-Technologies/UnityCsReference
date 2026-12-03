@@ -1475,6 +1475,11 @@ namespace Unity.Hierarchy
             UnbindViewItem?.Invoke(this, item);
         }
 
+        internal void ClearRenameCandidate()
+        {
+            m_LastMouseUpSelectionIndex = -1;
+        }
+
         void CancelScheduledRename()
         {
             if (m_ScheduledItem?.isActive == true)
@@ -1482,6 +1487,21 @@ namespace Unity.Hierarchy
                 m_ScheduledItem.Pause();
                 m_ScheduledItem = null;
             }
+        }
+
+        /// <summary>
+        /// Cancels any pending or ongoing rename.
+        /// </summary>
+        internal void CancelRename()
+        {
+            CancelScheduledRename();
+
+            if (!m_IsRenamingItem)
+                return;
+
+            var itemName = m_RenamingItem.Q<HierarchyViewItemName>();
+            itemName?.CancelRename();
+            SetRenamingItem(null);
         }
 
         internal void InvokePopulateContextMenu(ContextualMenuPopulateEvent evt)

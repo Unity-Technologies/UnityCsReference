@@ -28,9 +28,13 @@ namespace UnityEditor.Build.Profile.Elements
                 m_SceneList = new BuildProfileSceneList(profile);
 
                 var root = this.Q<VisualElement>("scene-list-foldout-root");
+                var addSceneListButton = this.Q<Button>("scene-list-foldout-add-button");
                 var addOpenSceneListButton = this.Q<Button>("scene-list-foldout-add-open-button");
 
                 root.Add(m_SceneList.GetSceneListGUI());
+
+                addSceneListButton.text = TrText.addScenes;
+                addSceneListButton.clicked += () => m_SceneList.AddScenes(addSceneListButton);
 
                 addOpenSceneListButton.text = TrText.addOpenScenes;
                 addOpenSceneListButton.clicked += () => m_SceneList.AddOpenScenes();

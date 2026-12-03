@@ -147,7 +147,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
 
             // Terrain
             var terrain = context.GameObject.GetComponent<Terrain>();
-            if (terrain != null)
+            if (terrain != null && terrain.terrainData != null)
             {
                 foreach (var prototype in terrain.terrainData.detailPrototypes)
                 {
@@ -155,6 +155,9 @@ namespace Unity.ProjectAuditor.Editor.Modules
                     {
                         if (prototype.usePrototypeMesh)
                         {
+                            if (prototype.prototype == null)
+                                continue;
+
                             var terrainMeshFilter = prototype.prototype.GetComponent<MeshFilter>();
                             var terrainMesh = (terrainMeshFilter != null) ? terrainMeshFilter.sharedMesh : null;
                             if (AnalyzeMeshRequiringReadWrite(terrainMesh, context, out var terrainMeshIssue))

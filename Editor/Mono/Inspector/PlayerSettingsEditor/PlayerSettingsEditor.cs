@@ -168,7 +168,7 @@ namespace UnityEditor
             public static readonly GUIContent runInBackground = EditorGUIUtility.TrTextContent("Run In Background*");
             public static readonly GUIContent callOnDisableOnAssetBundleUnload = EditorGUIUtility.TrTextContent("Call OnDisable On AssetBundle Unload", "Call OnDisable on MonoBehaviours and ScriptableObjects when unloading AssetBundles");
             public static readonly GUIContent defaultIsNativeResolution = EditorGUIUtility.TrTextContent("Default Is Native Resolution");
-            public static readonly GUIContent defaultScreenOrientation = EditorGUIUtility.TrTextContent("Default Orientation*");
+            public static readonly GUIContent defaultScreenOrientation = EditorGUIUtility.TrTextContent("Default Orientation*", "The orientation the application starts in.\n\nAndroid: On devices with large screens, such as tablets and unfolded foldables, Android can ignore a fixed orientation and letterbox the application instead of rotating the screen. Use Auto Rotation to support these devices.");
             public static readonly GUIContent allowedAutoRotateToPortrait = EditorGUIUtility.TrTextContent("Portrait");
             public static readonly GUIContent allowedAutoRotateToPortraitUpsideDown = EditorGUIUtility.TrTextContent("Portrait Upside Down");
             public static readonly GUIContent allowedAutoRotateToLandscapeRight = EditorGUIUtility.TrTextContent("Landscape Right");

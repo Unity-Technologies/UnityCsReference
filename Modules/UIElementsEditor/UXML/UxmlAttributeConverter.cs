@@ -1785,9 +1785,10 @@ namespace UnityEditor.UIElements
         public override string ToString(TextShadow value)
         {
             // Following the syntax of: "<length>{2,3} && <color>?"
-            return value.offset.x == value.offset.y
-                ? $"{value.offset.x}px {value.blurRadius}px {k_ColorConverter.ToString(value.color)}"
-                : $"{value.offset.x}px {value.offset.y}px {value.blurRadius}px {k_ColorConverter.ToString(value.color)}";
+            var lengths = value.offset.x == value.offset.y
+                ? FormattableString.Invariant($"{value.offset.x}px {value.blurRadius}px")
+                : FormattableString.Invariant($"{value.offset.x}px {value.offset.y}px {value.blurRadius}px");
+            return lengths + " " + k_ColorConverter.ToString(value.color);
         }
     }
 
@@ -1991,7 +1992,8 @@ namespace UnityEditor.UIElements
                         y = Length.ParseString(parts[1]);
                     break;
                 case 3: //X Y Z value
-                    float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture.NumberFormat, out z);
+                    if (!float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture.NumberFormat, out z))
+                        z = Length.ParseString(parts[2]).value;
                     goto case 2; //Parse the first 2 parameters
             }
             return new Translate(x, y, z);

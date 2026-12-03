@@ -41,6 +41,10 @@ namespace UnityEditor.Build.Profile
         public static readonly string activatePlatform = L10n.Tr("Switch Platform");
         public static readonly string sceneList = L10n.Tr("Scene List");
         public static readonly string addOpenScenes = L10n.Tr("Add Open Scenes");
+        public static readonly string addScenes = L10n.Tr("Add Scenes...");
+        public static readonly string scenes = L10n.Tr("Scenes");
+        public static readonly string noScenesToAdd = L10n.Tr("Every scene in this project is already in the scene list.");
+        public static readonly string noScenesMatchSearch = L10n.Tr("No scenes match your search.");
         public static readonly string sceneListOverride = L10n.Tr("Override Global Scene List");
         public static readonly string openSceneList = L10n.Tr("Open Scene List");
         public static readonly string platformSelectionDropdown = L10n.Tr("Build Platform");
@@ -55,8 +59,10 @@ namespace UnityEditor.Build.Profile
         public static readonly string apply = L10n.Tr("Apply");
         public static readonly string revert = L10n.Tr("Revert");
         public static readonly string cancelButtonText = L10n.Tr("Cancel");
+        public static readonly string close = L10n.Tr("Close");
         public static readonly string continueButtonText = L10n.Tr("Continue");
         public static readonly string addSettings = L10n.Tr("Add Settings");
+        public static readonly string add = L10n.Tr("Add");
         public static readonly string reset = L10n.Tr("Reset");
         public static readonly string remove = L10n.Tr("Remove");
         public static readonly string resetSettings = L10n.Tr("Reset Settings");
