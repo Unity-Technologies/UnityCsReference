@@ -170,6 +170,8 @@ namespace UnityEditor.UIElements
 
             PreserveUnitType m_PreserveDimensionUnit;
 
+            public bool keepIdentifiersUnescaped { get; set; }
+
             public PreserveUnitType preserveDimensionUnit
             {
                 get => m_PreserveDimensionUnit;
@@ -264,6 +266,37 @@ namespace UnityEditor.UIElements
             public void Append(string str)
             {
                 m_Builder.Append(str);
+            }
+
+            public void AppendIdentifier(string identifier)
+            {
+                if (m_Options.keepIdentifiersUnescaped)
+                {
+                    m_Builder.Append(identifier);
+                    return;
+                }
+
+                // Following the standard: https://drafts.csswg.org/cssom/#serialize-an-identifier
+                for (var i = 0; i < identifier.Length; ++i)
+                {
+                    var c = identifier[i];
+                    var isDigit = c >= '0' && c <= '9';
+                    // NUL is not allowed in an identifier; CSS replaces it with U+FFFD.
+                    if (c == '\0')
+                        m_Builder.Append('\uFFFD');
+                    // Control characters and a leading digit (also after a leading '-') must be hex-escaped.
+                    else if (c < 0x20 || c == 0x7F || (isDigit && (i == 0 || (i == 1 && identifier[0] == '-'))))
+                        m_Builder.Append('\\').Append(((int)c).ToString("x", CultureInfo.InvariantCulture)).Append(' ');
+                    // A lone '-' is not a valid identifier unless escaped.
+                    else if (c == '-' && identifier.Length == 1)
+                        m_Builder.Append("\\-");
+                    // Characters valid in an identifier pass through unchanged.
+                    else if (c >= 0x80 || isDigit || c == '-' || c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+                        m_Builder.Append(c);
+                    // Any other character is escaped with a backslash.
+                    else
+                        m_Builder.Append('\\').Append(c);
+                }
             }
 
             public void AppendLine()
@@ -693,7 +726,7 @@ namespace UnityEditor.UIElements
         protected void WriteSelectorClassName(ref ExportContext ctx, string value)
         {
             using (new HighlightingScope(ref ctx, k_SelectorClassColor))
-                ctx.Append(value);
+                ctx.AppendIdentifier(value);
         }
 
         protected void WriteSelectorPseudoClass(ref ExportContext ctx, string value)
@@ -707,7 +740,7 @@ namespace UnityEditor.UIElements
             using (new HighlightingScope(ref ctx, k_SelectorIdColor))
             {
                 ctx.Append('#');
-                ctx.Append(value);
+                ctx.AppendIdentifier(value);
             }
         }
 

@@ -221,6 +221,8 @@ namespace UnityEngine.TextCore.Text
                     m_SourceFontFile = null;
                 else if (m_AtlasPopulationMode == AtlasPopulationMode.Dynamic)
                     m_SourceFontFile = ResolveDynamicSourceFont?.Invoke(this) ?? m_SourceFontFile_EditorRef;
+
+                OnAtlasTexturePersistenceChanged?.Invoke(this);
             }
         }
         [SerializeField]
@@ -377,6 +379,8 @@ namespace UnityEngine.TextCore.Text
             {
                 UpgradeDynamicDataPersistenceIfNeeded();
                 m_DynamicDataPersistence = value;
+
+                OnAtlasTexturePersistenceChanged?.Invoke(this);
             }
         }
 
@@ -395,6 +399,22 @@ namespace UnityEngine.TextCore.Text
                 ? DynamicDataPersistence.Persistent
                 : DynamicDataPersistence.SessionOnly;
             m_Version = k_Version;
+        }
+
+        // A Session Only atlas is always written empty, so glyphs written alongside it have no pixels.
+        void DropGlyphsWrittenWithoutAtlas()
+        {
+            if (!hasSessionOnlyDynamicData || m_GlyphTable == null || m_GlyphTable.Count == 0)
+                return;
+
+            if (m_AtlasTextures == null || m_AtlasTextures.Length == 0 || m_AtlasTextures[0] == null || m_AtlasTextures[0].width > 1)
+                return;
+
+            ClearCharacterAndGlyphTables();
+            ClearFontFeaturesTables();
+            Array.Resize(ref m_AtlasTextures, 1);
+            m_AtlasTextureIndex = 0;
+            m_AtlasTexture = m_AtlasTextures[0];
         }
 
         internal static bool IsVersionAtLeast(string version, string minimum)
@@ -728,13 +748,7 @@ namespace UnityEngine.TextCore.Text
                 return null;
             }
 
-            var fontAsset = CreateFontAssetInstance(null, atlasPadding, renderMode, atlasWidth, atlasHeight, atlasPopulationMode, enableMultiAtlasSupport, faceHandle);
-
-            // Set font file path
-            if (fontAsset)
-                fontAsset.m_SourceFontFilePath = fontFilePath;
-
-            return fontAsset;
+            return CreateFontAssetInstance(null, atlasPadding, renderMode, atlasWidth, atlasHeight, atlasPopulationMode, enableMultiAtlasSupport, faceHandle, fontFilePath);
         }
 
         /// <summary>
@@ -780,13 +794,15 @@ namespace UnityEngine.TextCore.Text
             return CreateFontAssetInstance(font, atlasPadding, renderMode, atlasWidth, atlasHeight, atlasPopulationMode, enableMultiAtlasSupport, faceHandle);
         }
 
-        static FontAsset CreateFontAssetInstance(Font font, int atlasPadding, GlyphRenderMode renderMode, int atlasWidth, int atlasHeight, AtlasPopulationMode atlasPopulationMode, bool enableMultiAtlasSupport, FontFaceHandle faceHandle)
+        static FontAsset CreateFontAssetInstance(Font font, int atlasPadding, GlyphRenderMode renderMode, int atlasWidth, int atlasHeight, AtlasPopulationMode atlasPopulationMode, bool enableMultiAtlasSupport, FontFaceHandle faceHandle, string sourceFontFilePath = null)
         {
             // Create new font asset
             FontAsset fontAsset = CreateInstance<FontAsset>();
 
             fontAsset.m_Version = k_Version;
             fontAsset.faceInfo = FontEngine.GetFaceInfo(faceHandle);
+
+            fontAsset.m_SourceFontFilePath = sourceFontFilePath;
 
             if (renderMode == GlyphRenderMode.DEFAULT)
             {
@@ -916,6 +932,32 @@ namespace UnityEngine.TextCore.Text
 
         // Set by TextCorePreBuildProcessor on every session-only asset under Assets/, cleared by TextCorePostBuildProcessor.
         internal bool m_ClearedForBuild;
+
+        internal static void ClearAllFallbackCharacterTables()
+        {
+            for (var i = 0; i < s_CallbackInstances.Count; i++)
+                if (s_CallbackInstances[i].TryGetTarget(out var target) && target != null)
+                    target.ClearFallbackCharacterTable();
+        }
+
+        [AutoStaticsCleanupOnCodeReload]
+        static readonly List<FontAsset> s_RestoredByUndo = new();
+
+        // Undo can restore glyphs and pages that a save removed. DestroyImmediate is blocked here, so the reset waits for undoRedoEvent.
+        void OnApplyUndoRedoINTERNAL()
+        {
+            if (hasSessionOnlyDynamicData && !s_RestoredByUndo.Contains(this))
+                s_RestoredByUndo.Add(this);
+        }
+
+        internal static void ResetSessionDynamicDataRestoredByUndo()
+        {
+            for (var i = 0; i < s_RestoredByUndo.Count; i++)
+                if (s_RestoredByUndo[i] != null)
+                    s_RestoredByUndo[i].ResetSessionDynamicData();
+
+            s_RestoredByUndo.Clear();
+        }
 
         internal static void OnBuildCompletedForAll()
         {
@@ -1056,6 +1098,7 @@ namespace UnityEngine.TextCore.Text
                 //Debug.Log("Reading Font Asset Definition for " + this.name + ".");
 
                 UpgradeDynamicDataPersistenceIfNeeded();
+                DropGlyphsWrittenWithoutAtlas();
 
                 // Initialize lookup tables for characters and glyphs.
                 InitializeDictionaryLookupTables();
@@ -1213,6 +1256,9 @@ namespace UnityEngine.TextCore.Text
 
         internal void ClearFallbackCharacterTable()
         {
+            if (m_CharacterLookupDictionary == null)
+                return;
+
             var keysToRemove = new List<uint>();
 
             foreach (var characterLookup in m_CharacterLookupDictionary)
@@ -1817,6 +1863,11 @@ namespace UnityEngine.TextCore.Text
             if ((m_GlyphTable == null || m_GlyphTable.Count == 0) && (m_AtlasTextures == null || m_AtlasTextures.Length <= 1))
                 return;
 
+            ResetSessionDynamicData();
+        }
+
+        internal void ResetSessionDynamicData()
+        {
             ClearCharacterAndGlyphTables();
             ClearFontFeaturesTables();
 
@@ -1834,6 +1885,7 @@ namespace UnityEngine.TextCore.Text
             }
 
             ReadFontAssetDefinition();
+            ClearAllFallbackCharacterTables();
 
             TextEventManager.ON_FONT_PROPERTY_CHANGED(true, this);
         }

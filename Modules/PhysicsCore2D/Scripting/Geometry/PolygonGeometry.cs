@@ -601,6 +601,9 @@ namespace Unity.U2D.Physics
             /// <returns>The read-only span representing the vertices in the geometry.</returns>
             public readonly ReadOnlySpan<Vector2> AsReadOnlySpan() => vertices.AsReadOnlySpan(m_Count);
 
+            /// <undoc/>
+            public override readonly string ToString() => $"count={m_Count}, vertices={vertices.ToString(m_Count)}";
+
             #region Internal
 
             [SerializeField][Range(3, PhysicsConstants.MaxPolygonVertices)] internal int m_Count;
@@ -610,6 +613,9 @@ namespace Unity.U2D.Physics
 
         /// <undoc/>
         public static implicit operator PhysicsShape.ShapeProxy(PolygonGeometry geometry) => geometry.CreateShapeProxy();
+
+        /// <undoc/>
+        public override readonly string ToString() => $"count={m_Count}, vertices={vertices.ToString(m_Count)}, centroid={m_Centroid}, radius={m_Radius}";
 
         #region Internal
 

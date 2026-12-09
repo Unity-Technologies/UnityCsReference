@@ -221,6 +221,9 @@ namespace Unity.U2D.Physics
         /// </remarks>
         public float drawDepth { readonly get => m_DrawDepth; set => m_DrawDepth = value; }
 
+        /// <undoc/>
+        public override readonly string ToString() => $"type={m_BodyType}";
+
         #region Internal
 
         [SerializeField] PhysicsBody.BodyType m_BodyType;

@@ -349,6 +349,16 @@ namespace Unity.ProjectAuditor.Editor
         }
 
         /// <summary>
+        /// Checks whether this issue is in code created by a source generator.
+        /// </summary>
+        /// <returns>True if the issue is in generated source. Otherwise, returns false.</returns>
+        internal bool IsGeneratedSource()
+        {
+            int index = (int)CodeProperty.GeneratedSource;
+            return (Category == IssueCategory.Code) && (properties?.Length > index) && (properties[index] == bool.TrueString);
+        }
+
+        /// <summary>
         /// Checks whether this issue is valid.
         /// </summary>
         /// <returns>True if the issue has a valid description string. Otherwise, returns false.</returns>

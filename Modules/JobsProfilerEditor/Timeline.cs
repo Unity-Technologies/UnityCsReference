@@ -43,10 +43,17 @@ internal struct FrameIndex
     internal float time;
     /// Total time for the frame
     internal float frameTime;
+    /// First time of any event in the frame relative to the frame start
+    internal float visibleStart;
+    /// Last time of any event in the frame relative to the frame start
+    internal float visibleEnd;
     /// Value to multiply the color with to do fading
     internal float fade;
     /// Index to the frame in the frame cache
     internal int frameCacheIndex;
+    internal int activeFrameCacheIndex;
+    internal float selectedStart;
+    internal float selectedEnd;
 }
 
 /// <summary>
@@ -56,6 +63,11 @@ internal struct FrameDataIndex
 {
     internal FrameData data;
     internal FrameIndex index;
+    internal NativeHashMap<long, EventRef> continuations;
+    internal NativeHashMap<long, EventRef> selectionContinuations;
+    internal NativeHashMap<long, float> headEndTimes;
+    internal NativeHashSet<ulong> windowHandles;
+    internal NativeList<EventRef> sources;
 }
 
 internal enum TransitionMode
@@ -152,6 +164,7 @@ internal struct JobFlow
     internal int eventIndex;
     /// True if we were blocking while waiting on the job
     internal JobFlowState state;
+    internal bool hasRunEvent;
     internal Color32 getColor(bool colorBlind)
     {
         Color32 color = JobsProfilerColors.GetFallbackColor(colorBlind);
@@ -243,6 +256,8 @@ struct MouseState
     internal int isAltKeyDown;
     /// If left mouse button is down
     internal int isLeftDown;
+    /// If the current left button press can still make a selection
+    internal int canSelect;
     /// If right mouse button is down
     internal int isRightDown;
 }
@@ -490,6 +505,21 @@ struct GenerateMeshJob : IJob
     internal NativeList<JobFlow> m_jobFlows;
 
     [ReadOnly]
+    internal NativeHashMap<long, EventRef> m_continuations;
+
+    [ReadOnly]
+    internal NativeHashMap<long, EventRef> m_selectionContinuations;
+
+    [ReadOnly]
+    internal NativeHashSet<ulong> m_windowHandles;
+
+    [ReadOnly]
+    internal NativeHashMap<long, float> m_headEndTimes;
+
+    [ReadOnly]
+    internal NativeList<EventRef> m_sources;
+
+    [ReadOnly]
     internal float m_threadOffset;
 
     [ReadOnly]
@@ -530,26 +560,83 @@ struct GenerateMeshJob : IJob
         MergeBar,
     }
 
+    const float k_OutsideSelectedFade = 0.8f;
+
+    EventRef GetSource(int eventIndex)
+    {
+        if (m_sources.Length > 0 && eventIndex >= 0)
+            return m_sources[eventIndex];
+
+        return new EventRef { frameCacheIndex = m_frameIndex.frameCacheIndex, eventIndex = eventIndex };
+    }
+
+    bool IsSelectedEvent(in JobSelection selection, int eventIndex)
+    {
+        var source = GetSource(eventIndex);
+        var selected = new EventRef { frameCacheIndex = selection.frameIndex, eventIndex = selection.eventIndex };
+
+        if (m_selectionContinuations.IsCreated && m_selectionContinuations.TryGetValue(selected.key, out var head))
+            selected = head;
+
+        return selected.Equals(source);
+    }
+
+    float2 GetSelectedRangePixels()
+    {
+        float scaleX = m_settings.mat.c0.x;
+        float transX = m_settings.mat.c3.x;
+        return new float2((m_frameIndex.selectedStart * scaleX) + transX, (m_frameIndex.selectedEnd * scaleX) + transX);
+    }
+
+    void DrawFadedQuad(float2 c0, float2 c1, Color32 color)
+    {
+        float2 selected = GetSelectedRangePixels();
+        float insideStart = math.max(c0.x, selected.x);
+        float insideEnd = math.min(c1.x, selected.y);
+        Color32 outsideColor = Color32.Lerp(color, m_backgroundColor, k_OutsideSelectedFade);
+
+        if (insideStart >= insideEnd)
+        {
+            m_renderer.DrawQuadColor(c0, c1, outsideColor);
+            return;
+        }
+
+        if (insideStart > c0.x)
+            m_renderer.DrawQuadColor(c0, new float2(insideStart, c1.y), outsideColor);
+
+        m_renderer.DrawQuadColor(new float2(insideStart, c0.y), new float2(insideEnd, c1.y), color);
+
+        if (insideEnd < c1.x)
+            m_renderer.DrawQuadColor(new float2(insideEnd, c0.y), c1, outsideColor);
+    }
+
+    internal static bool OverlapsWindow(Rect window, float2 pos, float2 corner)
+    {
+        float2 min = math.min(pos, corner);
+        float2 max = math.max(pos, corner);
+        return min.x <= window.xMax && max.x >= window.xMin && min.y <= window.yMax && max.y >= window.yMin;
+    }
+
     void DrawQuad(float2 c0, float2 c1, Color32 color, int eventIndex, bool isColorReplaced)
     {
         var jobSelection = m_jobSelection[0];
 
         if (jobSelection.state == JobSelection.State.Selected && !isColorReplaced)
         {
-            if (jobSelection.eventIndex == eventIndex && jobSelection.frameIndex == m_frameIndex.frameCacheIndex)
+            if (IsSelectedEvent(jobSelection, eventIndex))
                 color = Color32.Lerp(color, m_selectionBlendColor, 0.2f);
             else
                 color = Color32.Lerp(color, m_deselectionBlendColor, 0.4f);
         }
 
-        // Fade non-selected frames toward background color (not black)
-        color = Color32.Lerp(color, m_backgroundColor, m_frameIndex.fade);
-
         // this ensures that we always have at least 2 pixel wide quads to reduce flickering
         if ((c1.x - c0.x) < 2.0f)
             c1.x = c0.x + 2.0f;
 
-        m_renderer.DrawQuadColor(c0, c1, color);
+        if (GetSource(eventIndex).frameCacheIndex == m_frameIndex.activeFrameCacheIndex)
+            m_renderer.DrawQuadColor(c0, c1, color);
+        else
+            DrawFadedQuad(c0, c1, color);
     }
 
     internal void DrawArrow(float2 pos, Color32 color, float size, PrimitiveRenderer.ArrowDirection direction, int eventIndex)
@@ -558,14 +645,16 @@ struct GenerateMeshJob : IJob
 
         if (jobSelection.state == JobSelection.State.Selected)
         {
-            if (jobSelection.eventIndex == eventIndex && jobSelection.frameIndex == m_frameIndex.frameCacheIndex)
+            if (IsSelectedEvent(jobSelection, eventIndex))
                 color = Color32.Lerp(color, m_selectionBlendColor, 0.2f);
             else
                 color = Color32.Lerp(color, m_deselectionBlendColor, 0.4f);
         }
 
-        // Fade non-selected frames toward background color (not black)
-        color = Color32.Lerp(color, m_backgroundColor, m_frameIndex.fade);
+        float2 selected = GetSelectedRangePixels();
+
+        if (pos.x < selected.x || pos.x > selected.y)
+            color = Color32.Lerp(color, m_backgroundColor, k_OutsideSelectedFade);
 
         m_renderer.DrawArrowWithSize(pos, color, size, direction);
     }
@@ -598,7 +687,7 @@ struct GenerateMeshJob : IJob
             currentMaxDepth = math.lerp(1.0f, maxDepth, threadPos.animationProgress);
 
             // Check for folded preview mode
-            isFoldedPreview = threadPos.visibility == ThreadVisibility.Preview;
+            isFoldedPreview = threadPos.visibility == ThreadVisibility.Preview && threadPos.previewHeight < 1.0f;
             if (isFoldedPreview)
             {
                 currentMaxDepth = 1.0f; // Only render level 0 events in preview
@@ -617,8 +706,18 @@ struct GenerateMeshJob : IJob
                 continue;
             }
 
+            long eventKey = ((long)m_frameIndex.frameCacheIndex << 32) | (uint)eventIndex;
+
+            if (m_continuations.ContainsKey(eventKey) || m_headEndTimes.ContainsKey(eventKey))
+            {
+                eventIndex++;
+                continue;
+            }
+
+            float eventTime = profEvent.time;
+
             float2 posLocal = new float2(profEvent.startTime + m_frameIndex.time, threadOffset + profEvent.level);
-            float2 sizeLocal = new float2(profEvent.time, m_settings.invYBarSize);
+            float2 sizeLocal = new float2(eventTime, m_settings.invYBarSize);
 
             // Clip bar height if partially visible (event is being clipped)
             float visibleHeight = math.min(1.0f, currentMaxDepth - profEvent.level);
@@ -633,10 +732,8 @@ struct GenerateMeshJob : IJob
 
             float2 size = corner - pos;
 
-            Rect barRect = new Rect(pos.x, pos.y, size.x, size.y);
-
             // Make sure the bar is within the window otherwise we skip render it
-            if (!m_settings.windowRect.Overlaps(barRect))
+            if (!OverlapsWindow(m_settings.windowRect, pos, corner))
             {
                 eventIndex++;
                 continue;
@@ -705,6 +802,7 @@ struct GenerateMeshJob : IJob
                 {
                     // Check if we have selected a job and aren't panning and we don't have a drag selection active
                     if (m_mouseState.isLeftDown == 1 &&
+                        m_mouseState.canSelect == 1 &&
                         m_mouseState.isAltKeyDown == 0 &&
                         jobSelection.dragState != JobSelection.State.Drag)
                     {
@@ -712,8 +810,9 @@ struct GenerateMeshJob : IJob
 
                         m_eventHandleLookup.TryGetValue(eventIndex, out jobHandle);
                         jobSelection.state = JobSelection.State.Selected;
-                        jobSelection.frameIndex = m_frameIndex.frameCacheIndex;
-                        jobSelection.eventIndex = eventIndex;
+                        var selectedSource = GetSource(eventIndex);
+                        jobSelection.frameIndex = selectedSource.frameCacheIndex;
+                        jobSelection.eventIndex = selectedSource.eventIndex;
                         jobSelection.jobHandle = new InternalJobHandle(jobHandle);
                         jobSelection.updatedSelection = true;
                         jobSelection.updatedFocus = true;
@@ -865,7 +964,7 @@ struct GenerateMeshJob : IJob
         // The reason is because we want to draw them in a different way compared to other event
         // to make it a bit clearer to the user. We build a bitfield here as a majority of cases
         // a regular event will not be a start job event.
-        NativeBitArray scheduleJobEvents = new NativeBitArray(m_events.Length, Allocator.Temp);
+        NativeBitArray scheduleJobEvents = new NativeBitArray(math.max(m_events.Length, 1), Allocator.Temp);
 
         m_renderer.Begin();
 
@@ -873,7 +972,7 @@ struct GenerateMeshJob : IJob
         {
             JobFlow flow = m_jobFlows[i];
 
-            if (flow.state != JobFlowState.BeginSchedule)
+            if (flow.state != JobFlowState.BeginSchedule || !(flow.hasRunEvent || (m_windowHandles.IsCreated && m_windowHandles.Contains(flow.handle.ToUlong()))))
                 continue;
 
             scheduleJobEvents.Set(flow.eventIndex, true);
@@ -1125,6 +1224,7 @@ class TimelineBarView : VisualElement, IDisposable
     internal JobSelection m_jobSelection;
     internal NativeHashMap<ulong, ThreadPosition> m_threadOffsets;
     internal bool m_isAnimating; // True when any thread is animating
+    internal const float kMaxAnimationDeltaTime = 1.0f / 30.0f;
     internal const int kMinVisibleDepth = 1; // Minimum height is 1 row (top-level events always visible)
     internal NativeHashMap<ulong, int> m_collectedVisibleDepths; // Merged visible depths from all frame jobs
     internal float m_totalThreadHeight; // Total height in bar units (calculated by CalculateThreadOffsets)
@@ -1172,6 +1272,7 @@ class TimelineBarView : VisualElement, IDisposable
     private double m_lastTimeSinceStartup = EditorApplication.timeSinceStartup;
     private const int PreAllocateTextElementCount = 1024;
     private const int kPrimitiveRendererCount = SelectedFrameRange.k_SelectionRange * 2 + 1;
+    private const int kStriderRendererIndex = kPrimitiveRendererCount;
     private const float kShowTimelineHeight = 200.0f;
     internal const int kTickRulerDistMin = 3;
     internal const int kTickRulerDistFull = 80; // distance between ruler tick marks where they gain full strength
@@ -1183,6 +1284,7 @@ class TimelineBarView : VisualElement, IDisposable
         m_threads = new ThreadLabels();
         m_threads.SetThreadFoldCallback(OnThreadFoldToggled);
         m_threads.SetGroupFoldCallback(OnGroupFoldToggled);
+        m_threads.SetGroupExpandAllCallback(OnGroupExpandAllRequested);
         m_tickHandler = new TickHandler();
         m_zoomArea = new ZoomableArea();
         m_frameCache = frameCache;
@@ -1190,9 +1292,9 @@ class TimelineBarView : VisualElement, IDisposable
 
         m_jobSelectionJobs = new List<NativeArray<JobSelection>>();
         m_activeMeshGenerators = new NativeList<GenerateMeshContext>(1, AllocatorManager.Persistent);
-        m_primitiveRenderers = new NativeArray<PrimitiveRenderer>(kPrimitiveRendererCount, Allocator.Persistent);
+        m_primitiveRenderers = new NativeArray<PrimitiveRenderer>(kPrimitiveRendererCount + 1, Allocator.Persistent);
 
-        for (int i = 0; i < kPrimitiveRendererCount; ++i)
+        for (int i = 0; i < kPrimitiveRendererCount + 1; ++i)
             m_primitiveRenderers[i] = new PrimitiveRenderer(1024);
 
         // Set up the default order for the thread groups
@@ -1200,8 +1302,8 @@ class TimelineBarView : VisualElement, IDisposable
         m_threadGroupOrder = new NativeArray<ThreadGroupInfo>(new ThreadGroupInfo[]
         {
             new ThreadGroupInfo { name = "Main Thread", isFolded = false },
+            new ThreadGroupInfo { name = "Render Thread", isFolded = false },
             new ThreadGroupInfo { name = "Job", isFolded = true },
-            new ThreadGroupInfo { name = "Render Thread", isFolded = true },
             new ThreadGroupInfo { name = "Profiler", isFolded = true },
             new ThreadGroupInfo { name = "Scripting Threads", isFolded = true },
             new ThreadGroupInfo { name = "Background Job", isFolded = true },
@@ -1260,7 +1362,7 @@ class TimelineBarView : VisualElement, IDisposable
         m_settings.mat = Unity.Mathematics.float4x4.identity;
         m_settings.windowRect.width = 100.0f;
         m_settings.windowRect.height = 100.0f;
-        m_settings.barSize = JobsProfilerSettings.BarHeight;
+        m_settings.barSize = m_barSize;
         m_settings.invYBarSize = 1.0f - (1.0f / m_settings.barSize);
 
         m_tickHandler.SetTickModulos(Settings.TickModulos);
@@ -1428,6 +1530,9 @@ class TimelineBarView : VisualElement, IDisposable
 
         WaitPreviousFrameJobs();
 
+        m_stitched?.Dispose();
+        m_stitched = null;
+
         m_dependencyInfo.startComplete.Dispose();
         m_dependencyInfo.dependencyJobs.Dispose();
         m_dependencyInfo.dependantJobs.Dispose();
@@ -1491,7 +1596,8 @@ class TimelineBarView : VisualElement, IDisposable
     {
         // calculate deltaTime
         double currentTimeSinceStartup = EditorApplication.timeSinceStartup;
-        float deltaTime = (float)(currentTimeSinceStartup - m_lastTimeSinceStartup);
+        float elapsedTime = (float)(currentTimeSinceStartup - m_lastTimeSinceStartup);
+        float deltaTime = math.min(elapsedTime, kMaxAnimationDeltaTime);
         m_lastTimeSinceStartup = currentTimeSinceStartup;
 
         WaitPreviousFrameJobs();
@@ -1544,7 +1650,7 @@ class TimelineBarView : VisualElement, IDisposable
             // Use the total height calculated by CalculateThreadOffsets
             float totalThreadHeightPixels = m_totalThreadHeight * m_barSize;
 
-            m_threads.Update(m_threadOffsets, frame, m_threadGroupOrder, m_settings.mat);
+            m_threads.Update(m_threadOffsets, frame, m_threadGroupOrder, m_settings.mat, m_barSize);
             m_verticalScroller.highValue = totalThreadHeightPixels;
             m_verticalScroller.Adjust(0.25f);
             m_zoomArea.hBaseRangeMax = frame.info[0].frameTime;
@@ -1624,7 +1730,7 @@ class TimelineBarView : VisualElement, IDisposable
             m_jobInfoPanel.ClearLists();
         }
 
-        if (m_posTransition.Update(deltaTime))
+        if (m_posTransition.Update(elapsedTime))
         {
             var pos = m_posTransition.Pos;
             if (m_posTransition.Fixed)
@@ -1858,19 +1964,15 @@ class TimelineBarView : VisualElement, IDisposable
         if (totalFrameCount <= 0)
             return new NativeList<FrameDataIndex>();
 
-        float timeStart = 0.0f;
+        float selectedEnd = 0.0f;
+        double originStart = 0.0;
+        bool hasOrigin = false;
 
-        for (int i = start; i < end; ++i)
+        if (m_frameCache.GetFrame(m_selectedFrameRange.active, out var activeFrame))
         {
-            FrameData frame;
-
-            if (i == m_selectedFrameRange.active)
-                break;
-
-            if (!m_frameCache.GetFrame(i, out frame))
-                continue;
-
-            timeStart -= frame.info[0].frameTime;
+            originStart = activeFrame.info[0].startTime;
+            hasOrigin = true;
+            selectedEnd = activeFrame.info[0].frameTime;
         }
 
         var frames = new NativeList<FrameDataIndex>(totalFrameCount, Allocator.Temp);
@@ -1885,15 +1987,26 @@ class TimelineBarView : VisualElement, IDisposable
 
             float frameTime = frame.info[0].frameTime;
 
+            if (!hasOrigin)
+            {
+                originStart = frame.info[0].startTime;
+                hasOrigin = true;
+            }
+
             // Opacity value for rendering the not selected frames more faded toward background
             float fade = (frameIndex == m_selectedFrameRange.active) ? 0.0f : 0.8f;
 
             var fi = new FrameIndex
             {
-                time = timeStart,
+                time = (float)(frame.info[0].startTime - originStart),
                 fade = fade,
                 frameCacheIndex = frameIndex,
+                activeFrameCacheIndex = m_selectedFrameRange.active,
                 frameTime = frameTime,
+                visibleStart = frame.info[0].minEventTime,
+                visibleEnd = frame.info[0].maxEventTime,
+                selectedStart = 0.0f,
+                selectedEnd = selectedEnd,
             };
 
             frames.Add(new FrameDataIndex
@@ -1901,11 +2014,55 @@ class TimelineBarView : VisualElement, IDisposable
                 index = fi,
                 data = frame,
             });
-
-            timeStart += frameTime;
         }
 
+        UpdateStitched(frames);
+
         return frames;
+    }
+
+    StitchedEvents m_stitched;
+    float m_stitchedWindowTime;
+    int m_stitchedKey;
+    readonly List<StitchedEvents> m_retiredStitched = new List<StitchedEvents>();
+
+    unsafe void UpdateStitched(NativeList<FrameDataIndex> frames)
+    {
+        var key = new HashCode();
+        var frameData = new List<FrameData>(frames.Length);
+
+        for (int i = 0; i < frames.Length; ++i)
+        {
+            var data = frames[i].data;
+            frameData.Add(data);
+            key.Add(frames[i].index.frameCacheIndex);
+            key.Add(data.events.Length);
+            key.Add((long)data.events.GetUnsafeReadOnlyPtr());
+        }
+
+        int stitchedKey = key.ToHashCode();
+
+        if (m_stitched == null || stitchedKey != m_stitchedKey)
+        {
+            if (m_stitched != null)
+                m_retiredStitched.Add(m_stitched);
+
+            m_stitched = StitchedEvents.Schedule(frameData, default);
+            m_stitchedKey = stitchedKey;
+        }
+
+        m_stitchedWindowTime = frames.Length > 0 ? frames[0].index.time : 0.0f;
+
+        for (int i = 0; i < frames.Length; ++i)
+        {
+            var frame = frames[i];
+            frame.continuations = m_stitched.continuations;
+            frame.selectionContinuations = m_stitched.continuations;
+            frame.windowHandles = m_stitched.windowHandles;
+            frame.headEndTimes = m_stitched.headEndTimes;
+            frame.sources = m_stitched.noSources;
+            frames[i] = frame;
+        }
     }
 
     struct ThreadGroupFrameIndex
@@ -1952,7 +2109,7 @@ class TimelineBarView : VisualElement, IDisposable
     (bool isFolded, float animationProgress) GetThreadFoldState(ulong threadId, FixedString128Bytes groupName, in NativeHashMap<ulong, ThreadPosition> preservedStates)
     {
         // Default: fold all threads except Main Thread
-        bool isMainThread = groupName.ToString() == "Main Thread";
+        bool isMainThread = groupName == "Main Thread" || groupName == "Render Thread";
         bool isFolded = !isMainThread;
         float animationProgress = isMainThread ? 1.0f : 0.0f;
 
@@ -2037,6 +2194,66 @@ class TimelineBarView : VisualElement, IDisposable
         }
     }
 
+    void OnGroupExpandAllRequested(FixedString128Bytes groupName, bool expand)
+    {
+        WaitPreviousFrameJobs();
+
+        var frames = GetActiveFrameRange();
+
+        if (!frames.IsCreated)
+            return;
+
+        for (int i = 0; i < frames.Length; ++i)
+        {
+            var data = frames[i].data;
+
+            foreach (var group in data.threadGroups)
+            {
+                if (group.name != groupName)
+                    continue;
+
+                for (int t = group.arrayIndex; t < group.arrayEnd; ++t)
+                {
+                    ThreadInfo threadInfo = data.threads[t];
+
+                    if (!m_threadOffsets.TryGetValue(threadInfo.threadId, out ThreadPosition threadPos) ||
+                        threadPos.visibility == ThreadVisibility.Preview)
+                    {
+                        threadPos = new ThreadPosition
+                        {
+                            visibility = ThreadVisibility.Visible,
+                            depth = threadInfo.maxDepth,
+                            visibleDepth = threadInfo.maxDepth,
+                            animationProgress = 0.0f,
+                        };
+                    }
+
+                    threadPos.isFolded = !expand;
+                    m_threadOffsets[threadInfo.threadId] = threadPos;
+                }
+            }
+        }
+
+        if (expand)
+            OnGroupFoldRequested(groupName, false);
+
+        m_isAnimating = true;
+    }
+
+    void OnGroupFoldRequested(FixedString128Bytes groupName, bool folded)
+    {
+        for (int i = 0; i < m_threadGroupOrder.Length; i++)
+        {
+            if (m_threadGroupOrder[i].name.Equals(groupName))
+            {
+                var group = m_threadGroupOrder[i];
+                group.isFolded = folded;
+                m_threadGroupOrder[i] = group;
+                break;
+            }
+        }
+    }
+
     void OnThreadFoldToggled(ulong threadId)
     {
         // Toggle fold state and start animation
@@ -2070,6 +2287,28 @@ class TimelineBarView : VisualElement, IDisposable
         }
     }
 
+    void GetOrCreateThreadGroups(in NativeList<FrameDataIndex> frames)
+    {
+        var order = new List<ThreadGroupInfo>(m_threadGroupOrder.ToArray());
+
+        for (int i = 0; i < frames.Length; ++i)
+        {
+            foreach (var group in frames[i].data.threadGroups)
+            {
+                if (group.name.IsEmpty || order.Exists(g => g.name.Equals(group.name)))
+                    continue;
+
+                order.Add(new ThreadGroupInfo { name = group.name, isFolded = true });
+            }
+        }
+
+        if (order.Count == m_threadGroupOrder.Length)
+            return;
+
+        m_threadGroupOrder.Dispose();
+        m_threadGroupOrder = new NativeArray<ThreadGroupInfo>(order.ToArray(), Allocator.Persistent);
+    }
+
     // TODO: Move to job
     /// <summary>
     /// This constructs the thread offsets for each frame. This code is a bit complex because it has to deal
@@ -2079,6 +2318,8 @@ class TimelineBarView : VisualElement, IDisposable
     /// </summary>
     float CalculateThreadOffsets(in NativeList<FrameDataIndex> frames)
     {
+        GetOrCreateThreadGroups(frames);
+
         // Preserve fold states and animation progress before clearing
         var preservedStates = new NativeHashMap<ulong, ThreadPosition>(m_threadOffsets.Count, Allocator.Temp);
         foreach (var kvp in m_threadOffsets)
@@ -2394,7 +2635,7 @@ class TimelineBarView : VisualElement, IDisposable
         mwd.SetAllVertices(vertexArray);
         mwd.SetAllIndices(indexArray);
     }
-    void RenderDependencies(MeshGenerationContext mgc, int frameIndex, float timeOffset)
+    void RenderDependencies(MeshGenerationContext mgc, int frameIndex, NativeList<FrameDataIndex> frames)
     {
         FrameData data;
 
@@ -2411,48 +2652,40 @@ class TimelineBarView : VisualElement, IDisposable
 
         var renderer = new PrimitiveRenderer(data.events.Length);
 
-        // Find if the Jobs group is folded
-        bool isJobsGroupFolded = false;
-        for (int i = 0; i < m_threadGroupOrder.Length; i++)
+        var views = new NativeArray<FlowFrameView>(frames.Length, Allocator.TempJob);
+        int threadBase = 0;
+
+        for (int i = 0; i < frames.Length; ++i)
         {
-            if (m_threadGroupOrder[i].name == "Job")
-            {
-                isJobsGroupFolded = m_threadGroupOrder[i].isFolded;
-                break;
-            }
+            views[i] = FlowFrameView.Create(frames[i], threadBase);
+            threadBase += frames[i].data.threads.Length;
         }
 
         var job = new GenerateDepenedicesMeshJob
         {
             m_renderer = renderer,
-            m_frameIndex = frameIndex,
             m_settings = m_settings,
             m_threadOffsets = m_threadOffsets,
-            m_threads = data.threads,
-            m_events = data.events,
+            m_views = views,
+            m_continuations = frames[0].continuations,
+            m_headEndTimes = frames[0].headEndTimes,
             m_selectedEvent = jobSelection,
-            m_dependencyTable = data.dependencyTable,
-            m_scheduledJobs = data.scheduledJobs,
-            m_jobEventList = data.jobEventIndexList,
-            m_handleIndexLookup = data.handleIndexLookup,
-            m_eventHandleLookup = data.eventHandleLookup,
-            m_handleToScheduleIndex = data.handleToScheduleIndex,
             m_dependencyJobs = m_dependencyInfo.dependencyJobs,
             m_depedantJobs = m_dependencyInfo.dependantJobs,
-            m_timeOffset = timeOffset,
             m_startCompleteInfo = m_dependencyInfo.startComplete,
-            m_jobFlows = data.jobFlows,
-            m_isJobsGroupFolded = isJobsGroupFolded,
         };
-        job.Schedule().Complete();
+        job.Schedule(m_stitched != null ? m_stitched.handle : default).Complete();
 
         SetVertices(mgc, renderer);
 
         renderer.Dispose();
+        views.Dispose();
     }
 
-    GenerateMeshContext ScheduleMeshJob(int index, in FrameData data, FrameIndex frameIndex)
+    GenerateMeshContext ScheduleMeshJob(int index, in FrameDataIndex frame, JobHandle dependency)
     {
+        var data = frame.data;
+        var frameIndex = frame.index;
         var renderer = m_primitiveRenderers[index];
         //renderer.UpdateSize(data.events.Length);
         //m_primitiveRenderers[index] = renderer;
@@ -2475,6 +2708,11 @@ class TimelineBarView : VisualElement, IDisposable
             m_idFilters = m_filter.FilterIds,
             m_useFilter = m_filter.UseFilter,
             m_jobFlows = data.jobFlows,
+            m_continuations = frame.continuations,
+            m_selectionContinuations = frame.selectionContinuations,
+            m_windowHandles = frame.windowHandles,
+            m_headEndTimes = frame.headEndTimes,
+            m_sources = frame.sources,
             m_backgroundColor = BackgroundColor,
             m_selectionBlendColor = JobsProfilerSettings.SelectionBlendColor,
             m_deselectionBlendColor = JobsProfilerSettings.DeselectionBlendColor,
@@ -2484,7 +2722,7 @@ class TimelineBarView : VisualElement, IDisposable
         return new GenerateMeshContext
         {
             renderer = renderer,
-            jobHandle = job.Schedule(),
+            jobHandle = job.Schedule(dependency),
             visibleDepthOutput = visibleDepthOutput,
         };
     }
@@ -2506,8 +2744,8 @@ class TimelineBarView : VisualElement, IDisposable
 
     FrameVisibility CalcFrameVisibility(FrameIndex frame, Rect rect)
     {
-        float start = frame.time;
-        float end = start + frame.frameTime;
+        float start = frame.time + frame.visibleStart;
+        float end = frame.time + frame.visibleEnd;
 
         float startPixel = m_zoomArea.TimeToPixel(start, rect);
         float endPixel = m_zoomArea.TimeToPixel(end, rect);
@@ -2544,7 +2782,7 @@ class TimelineBarView : VisualElement, IDisposable
 
         NativeArray<JobHandle> textHandles = new NativeArray<JobHandle>(frames.Length, Allocator.Temp);
 
-        for (int i = m_jobSelectionJobs.Count; i < frames.Length; ++i)
+        for (int i = m_jobSelectionJobs.Count; i < kPrimitiveRendererCount + 1; ++i)
             m_jobSelectionJobs.Add(new NativeArray<JobSelection>(1, Allocator.Persistent));
 
         for (int i = 0; i < m_jobSelectionJobs.Count; ++i)
@@ -2560,7 +2798,7 @@ class TimelineBarView : VisualElement, IDisposable
         float screenStartY = m_zoomArea.temp_y;
         float screenEndY = screenStartY + resolvedStyle.height;
 
-        JobHandle textHandle = new JobHandle();
+        JobHandle textHandle = m_stitched.handle;
 
         m_textRenderer.PreUpdate();
 
@@ -2587,11 +2825,34 @@ class TimelineBarView : VisualElement, IDisposable
                 m_jobSelection,
                 textHandle);
 
-            var meshContext = ScheduleMeshJob(i, frameDataIndex.data, frameDataIndex.index);
+            var meshContext = ScheduleMeshJob(i, frameDataIndex, m_stitched.handle);
             m_activeMeshGenerators.Add(meshContext);
         }
 
+        var striderFrame = new FrameDataIndex
+        {
+            data = m_stitched.striderData,
+            index = new FrameIndex
+            {
+                time = m_stitchedWindowTime,
+                fade = 1.0f,
+                frameCacheIndex = -1,
+                activeFrameCacheIndex = m_selectedFrameRange.active,
+                selectedStart = frames[0].index.selectedStart,
+                selectedEnd = frames[0].index.selectedEnd,
+            },
+            continuations = m_stitched.noContinuations,
+            selectionContinuations = m_stitched.continuations,
+            windowHandles = m_stitched.windowHandles,
+            headEndTimes = m_stitched.noHeadEndTimes,
+            sources = m_stitched.striderSources,
+        };
+
+        textHandle = m_textRenderer.ScheduleJob(0, m_settings, m_threadOffsets, m_filter.FilterIds, striderFrame, m_jobSelection, textHandle);
+        m_activeMeshGenerators.Add(ScheduleMeshJob(kStriderRendererIndex, striderFrame, m_stitched.handle));
+
         m_textRenderer.PostUpdate(textHandle, infos, m_frameCache, BackgroundColor, JobsProfilerSettings.BarTextColor);
+
 
         frames.Dispose();
         infos.Dispose();
@@ -2608,6 +2869,13 @@ class TimelineBarView : VisualElement, IDisposable
             CollectVisibleDepths();
             m_activeMeshGenerators.Clear();
         }
+
+        m_stitched?.handle.Complete();
+
+        foreach (var retired in m_retiredStitched)
+            retired.Dispose();
+
+        m_retiredStitched.Clear();
     }
 
     /// <summary>
@@ -2664,6 +2932,9 @@ class TimelineBarView : VisualElement, IDisposable
             var temp = js[0];
             t = temp;
 
+            if (temp.updatedSelection)
+                m_mouseData.canSelect = 0;
+
             if (temp.updatedSelection || temp.updatedFocus)
                 break;
         }
@@ -2681,7 +2952,7 @@ class TimelineBarView : VisualElement, IDisposable
             {
                 if (frameInfo.index.frameCacheIndex == t.frameIndex)
                 {
-                    RenderDependencies(mgc, frameInfo.index.frameCacheIndex, frameInfo.index.time);
+                    RenderDependencies(mgc, frameInfo.index.frameCacheIndex, frames);
                     break;
                 }
             }
@@ -2689,7 +2960,7 @@ class TimelineBarView : VisualElement, IDisposable
 
         // If mouse was down to do a selection, but we didn't find any we clicked out side
         // and need to change the selection state back to Regular from JobSelected
-        if (m_mouseData.isLeftDown == 1 && m_mouseData.isAltKeyDown == 0 && !t.updatedSelection)
+        if (m_mouseData.isLeftDown == 1 && m_mouseData.isAltKeyDown == 0 && m_mouseData.canSelect == 1 && !t.updatedSelection)
         {
             switch (t.dragState)
             {
@@ -2895,6 +3166,20 @@ class TimelineBarView : VisualElement, IDisposable
         if (frameIndex < 0 || (!fullFrame && eventId < 0))
             return;
 
+        float stitchedEnd = -1.0f;
+
+        if (!fullFrame && m_stitched != null)
+        {
+            if (m_stitched.TryGetHead(frameIndex, eventId, out EventRef head))
+            {
+                frameIndex = head.frameCacheIndex;
+                eventId = head.eventIndex;
+            }
+
+            if (m_stitched.headEndTimes.TryGetValue(new EventRef { frameCacheIndex = frameIndex, eventIndex = eventId }.key, out float endTime))
+                stitchedEnd = endTime;
+        }
+
         if (!m_frameCache.GetFrame(frameIndex, out frameData))
             return;
 
@@ -2940,7 +3225,7 @@ class TimelineBarView : VisualElement, IDisposable
 
             // adjust for marker start time
             startTime += temp.startTime;
-            duration = temp.time;
+            duration = stitchedEnd >= 0.0f ? stitchedEnd - temp.startTime : temp.time;
             ProfilingEvent profEvent = frameData.events[eventId];
             m_threadOffsets.TryGetValue(frameData.threads[profEvent.threadIndex].threadId, out threadPos);
         }
@@ -3007,6 +3292,7 @@ class TimelineBarView : VisualElement, IDisposable
         m_mouseData.pos.x = evt.localPosition.x;
         m_mouseData.pos.y = evt.localPosition.y;
         m_mouseData.isLeftDown = evt.button == 0 ? 1 : 0;
+        m_mouseData.canSelect = evt.button == 0 ? 1 : 0;
         m_mouseData.isRightDown = evt.button == 1 ? 1 : 0;
         m_mouseData.isAltKeyDown = evt.altKey == true ? 1 : 0;
 

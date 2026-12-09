@@ -291,6 +291,13 @@ namespace UnityEngine.TextCore.Text
             return buffer != IntPtr.Zero && length > 0 ? new string((char*)buffer, 0, length) : string.Empty;
         }
 
+        public static int GetParsedTextLength(IntPtr ptr)
+        {
+            int length = 0;
+            GetParsedTextBuffer(ptr, ref length);
+            return length;
+        }
+
         // Used for testing purposes
         public static extern NativeTextInfo GetTextInfo(IntPtr ptr);
 
@@ -300,6 +307,8 @@ namespace UnityEngine.TextCore.Text
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         public static extern float GetLineAscender(IntPtr ptr, int lineNumber);
 
+        public static extern int GetLineStartIndex(IntPtr ptr, int lineNumber);
+
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         public static extern float GetLineBaselineY(IntPtr ptr, int lineNumber);
 
@@ -308,6 +317,23 @@ namespace UnityEngine.TextCore.Text
 
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         public static extern float GetLineWidth(IntPtr ptr, int lineNumber);
+
+        [NativeMethod(IsThreadSafe = true)]
+        static extern IntPtr GetWordsBuffer(IntPtr ptr, ref int count);
+
+        // Returns the word count; grows `words` when needed.
+        public static unsafe int GetWords(IntPtr ptr, ref RangeInt[] words)
+        {
+            int count = 0;
+            var buffer = GetWordsBuffer(ptr, ref count);
+            if (buffer == IntPtr.Zero || count <= 0)
+                return 0;
+
+            if (words == null || words.Length < count)
+                words = new RangeInt[Mathf.NextPowerOfTwo(count)];
+            new ReadOnlySpan<RangeInt>((void*)buffer, count).CopyTo(words);
+            return count;
+        }
     }
 
     [NativeHeader("Modules/TextCoreTextEngine/Native/OSFontFallback.h")]
@@ -330,9 +356,9 @@ namespace UnityEngine.TextCore.Text
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         internal static extern void ClearPendingFallbacks();
 
-        [FreeFunction("OSFontFallback::ReleaseNativeFallback")]
+        [FreeFunction("OSFontFallback::AdoptNativeFallback")]
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
-        internal static extern void ReleaseNativeFallback(IntPtr nativePtr);
+        internal static extern void AdoptNativeFallback(IntPtr nativePtr, EntityId owner);
 
         [FreeFunction("OSFontFallback::TryGetFontReferenceForUnicode")]
         internal static extern bool TryGetFontReferenceForUnicode(long unicode, out FontReference fontRef);

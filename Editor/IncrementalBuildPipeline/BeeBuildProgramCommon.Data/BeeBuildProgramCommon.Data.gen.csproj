@@ -30,6 +30,6 @@
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <ItemGroup>
-    <Analyzer Include="/tmp/uitoolkit_gen_6ob3c5aw/Unity.UIToolkit.SourceGenerator.dll" />
+    <Analyzer Include="$(UIToolkitSourceGeneratorPath)" Condition="'$(UIToolkitSourceGeneratorPath)' != ''" />
   </ItemGroup>
 </Project>

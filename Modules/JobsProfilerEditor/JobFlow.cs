@@ -35,27 +35,79 @@ using UnityEngine.Events;
 namespace UnityEditor.JobsProfiling;
 
 
+
+internal struct ScheduleRef
+{
+    internal int frame;
+    internal int scheduleIndex;
+}
+
+internal unsafe struct FlowFrameView
+{
+    internal int frame;
+    internal float timeOffset;
+    internal int threadBase;
+    internal ProfilingEvent* events;
+    internal ThreadInfo* threads;
+    internal int threadCount;
+    internal ScheduledJobInfo* scheduledJobs;
+    internal int scheduledJobCount;
+    internal InternalJobHandle* dependencyTable;
+    internal JobHandleEventIndex* jobEvents;
+    internal int jobEventCount;
+    internal JobFlow* jobFlows;
+    internal int jobFlowCount;
+
+    internal static FlowFrameView Create(in FrameDataIndex frame, int threadBase)
+    {
+        var data = frame.data;
+
+        return new FlowFrameView
+        {
+            frame = frame.index.frameCacheIndex,
+            timeOffset = frame.index.time,
+            threadBase = threadBase,
+            events = (ProfilingEvent*)data.events.GetUnsafeReadOnlyPtr(),
+            threads = (ThreadInfo*)data.threads.GetUnsafeReadOnlyPtr(),
+            threadCount = data.threads.Length,
+            scheduledJobs = (ScheduledJobInfo*)data.scheduledJobs.GetUnsafeReadOnlyPtr(),
+            scheduledJobCount = data.scheduledJobs.Length,
+            dependencyTable = (InternalJobHandle*)data.dependencyTable.GetUnsafeReadOnlyPtr(),
+            jobEvents = (JobHandleEventIndex*)data.jobEventIndexList.GetUnsafeReadOnlyPtr(),
+            jobEventCount = data.jobEventIndexList.Length,
+            jobFlows = (JobFlow*)data.jobFlows.GetUnsafeReadOnlyPtr(),
+            jobFlowCount = data.jobFlows.Length,
+        };
+    }
+}
+
 /// <summary>
 /// Lookup tables built on-demand for fast dependency traversal.
 /// </summary>
 struct DependencyLookupTables : IDisposable
 {
-    /// <summary>Maps job handle to event indices (supports parallel jobs with multiple events per handle)</summary>
-    internal NativeParallelMultiHashMap<ulong, int> handleToEventIndices;
+    /// <summary>Maps job handle to events (supports parallel jobs with multiple events per handle)</summary>
+    internal NativeParallelMultiHashMap<ulong, EventRef> handleToEvents;
     /// <summary>Maps job handle to handles that depend on it (reverse dependency lookup)</summary>
     internal NativeParallelMultiHashMap<ulong, ulong> handleToDependentHandles;
+    internal NativeHashMap<ulong, ScheduleRef> handleToSchedule;
+    internal NativeHashMap<long, ulong> eventToHandle;
 
     public void Dispose()
     {
-        if (handleToEventIndices.IsCreated)
-            handleToEventIndices.Dispose();
+        if (handleToEvents.IsCreated)
+            handleToEvents.Dispose();
         if (handleToDependentHandles.IsCreated)
             handleToDependentHandles.Dispose();
+        if (handleToSchedule.IsCreated)
+            handleToSchedule.Dispose();
+        if (eventToHandle.IsCreated)
+            eventToHandle.Dispose();
     }
 }
 
 [BurstCompile()]
-struct GenerateDepenedicesMeshJob : IJob
+unsafe struct GenerateDepenedicesMeshJob : IJob
 {
     const float k_LineWidth = 2.0f;
     const float k_ArrowWidth = 5.0f;
@@ -70,50 +122,19 @@ struct GenerateDepenedicesMeshJob : IJob
     [ReadOnly]
     internal NativeHashMap<ulong, ThreadPosition> m_threadOffsets;
 
-    /// Threads beloning the the groups above
+    /// The frames in the window. Events are referenced by frame and index in that frame
     [ReadOnly]
-    internal NativeArray<ThreadInfo> m_threads;
+    internal NativeArray<FlowFrameView> m_views;
 
     [ReadOnly]
-    internal NativeList<ProfilingEvent> m_events;
+    internal NativeHashMap<long, EventRef> m_continuations;
 
     [ReadOnly]
-    internal NativeHashMap<ulong, int> m_handleIndexLookup;
-
-    [ReadOnly]
-    internal NativeHashMap<int, ulong> m_eventHandleLookup;
-
-    [ReadOnly]
-    internal NativeList<InternalJobHandle> m_dependencyTable;
-
-    /// List of jobs being scheduled
-    [ReadOnly]
-    internal NativeList<ScheduledJobInfo> m_scheduledJobs;
-
-    /// List of all the jobhandles/event indices in the frame
-    [ReadOnly]
-    internal NativeList<JobHandleEventIndex> m_jobEventList;
-
-    [ReadOnly]
-    internal NativeList<JobFlow> m_jobFlows;
-
-    // Optimized lookup table for schedule index
-    [ReadOnly]
-    internal NativeHashMap<ulong, int> m_handleToScheduleIndex;
-
-    [ReadOnly]
-    internal float m_timeOffset;
-
-    [ReadOnly]
-    internal int m_frameIndex;
+    internal NativeHashMap<long, float> m_headEndTimes;
 
     // This data is updated with the seleceted event in a frame
     [ReadOnly]
     internal JobSelection m_selectedEvent;
-
-    /// Whether the Jobs group is folded (used to determine preview mode for dependency lines)
-    [ReadOnly]
-    internal bool m_isJobsGroupFolded;
 
     internal NativeList<DependJobInfo> m_dependencyJobs;
     internal NativeList<DependJobInfo> m_depedantJobs;
@@ -125,6 +146,7 @@ struct GenerateDepenedicesMeshJob : IJob
     {
         internal float2 x0y0;
         internal float2 x1y1;
+        internal bool isPreview;
     }
 
     internal PrimitiveRenderer m_renderer;
@@ -152,17 +174,55 @@ struct GenerateDepenedicesMeshJob : IJob
         Middle,
     }
 
+    int FindSlot(int frame)
+    {
+        for (int i = 0; i < m_views.Length; ++i)
+        {
+            if (m_views[i].frame == frame)
+                return i;
+        }
+
+        return -1;
+    }
+
+    ProfilingEvent GetEvent(EventRef eventRef)
+    {
+        return m_views[FindSlot(eventRef.frameCacheIndex)].events[eventRef.eventIndex];
+    }
+
     /// <summary>
     /// Calculates the Rect for an event
     /// </summary>
-    Rect GetRectForEvent(in NativeArray<float> threadOffsets, int eventIndex)
+    Rect GetRectForEvent(in NativeArray<float> threadOffsets, EventRef eventRef)
     {
-        ProfilingEvent profEvent = m_events[eventIndex];
+        FlowFrameView view = m_views[FindSlot(eventRef.frameCacheIndex)];
+        ProfilingEvent profEvent = view.events[eventRef.eventIndex];
 
-        float threadOffset = threadOffsets[profEvent.threadIndex];
+        float threadOffset = threadOffsets[view.threadBase + profEvent.threadIndex];
+        float previewHeight = 1.0f;
+        float level = profEvent.level;
+        bool isPreview = false;
+        if (m_threadOffsets.TryGetValue(view.threads[profEvent.threadIndex].threadId, out ThreadPosition threadPos))
+        {
+            float visibleDepth = math.lerp(1.0f, threadPos.depth, threadPos.animationProgress);
+            level = math.clamp(level, 0.0f, math.max(visibleDepth - 1.0f, 0.0f));
 
-        float3 posLocal = new float3(profEvent.startTime + m_timeOffset, threadOffset + profEvent.level, 0.0f);
-        float3 sizeLocal = new float3(profEvent.time, m_settings.invYBarSize, 0.0f);
+            isPreview = threadPos.visibility == ThreadVisibility.Preview;
+            if (isPreview)
+            {
+                previewHeight = math.min(threadPos.previewHeight, 1.0f);
+                if (previewHeight < 1.0f)
+                    level = 0.0f;
+            }
+        }
+
+        float time = profEvent.time;
+
+        if (m_headEndTimes.TryGetValue(eventRef.key, out float endTime))
+            time = endTime - profEvent.startTime;
+
+        float3 posLocal = new float3(profEvent.startTime + view.timeOffset, threadOffset + level, 0.0f);
+        float3 sizeLocal = new float3(time, m_settings.invYBarSize * previewHeight, 0.0f);
         float3 cornerLocal = posLocal + sizeLocal;
 
         float3 pos = transform(m_settings.mat, posLocal);
@@ -172,19 +232,10 @@ struct GenerateDepenedicesMeshJob : IJob
         {
             x0y0 = new float2(pos.x, pos.y),
             x1y1 = new float2(corner.x, corner.y),
+            isPreview = isPreview,
         };
     }
 
-
-    /// <summary>
-    /// Find the index of the schedeling information for a job. O(1) hashmap lookup.
-    /// </summary>
-    int FindJobScheduleIndex(ulong jobHandle)
-    {
-        if (m_handleToScheduleIndex.TryGetValue(jobHandle, out int index))
-            return index;
-        return -1;
-    }
 
     /// <summary>
     /// Gathers events that has jobHandle as dependency. Uses pre-built reverse dependency lookup.
@@ -197,7 +248,7 @@ struct GenerateDepenedicesMeshJob : IJob
     ///  If 1 is sent in 2 and 3 will be collected
     ///
     /// </summary>
-    void GetEventsWithHandleAsDependency(NativeList<int> output, ulong jobHandle, in DependencyLookupTables tables)
+    void GetEventsWithHandleAsDependency(NativeList<EventRef> output, ulong jobHandle, in DependencyLookupTables tables)
     {
         output.Clear();
 
@@ -213,54 +264,41 @@ struct GenerateDepenedicesMeshJob : IJob
         }
     }
 
-    InternalJobHandle GetHandleFromEventIndex(int index)
+    NativeList<EventRef> GatherDependencyJobsFromHandle(ulong jobHandle, in DependencyLookupTables tables)
     {
-        if (index == -1)
-            return new InternalJobHandle();
+        if (!tables.handleToSchedule.TryGetValue(jobHandle, out ScheduleRef schedule))
+            return new NativeList<EventRef>(0, Allocator.Temp);
 
-        // Use pre-built hashmap for O(1) lookup
-        if (m_eventHandleLookup.TryGetValue(index, out ulong handle))
-            return new InternalJobHandle(handle);
-
-        return new InternalJobHandle();
-    }
-
-    NativeList<int> GatherDepedencyJobsFromHandle(ulong jobHandle, in DependencyLookupTables tables)
-    {
-        int scheduleIndex = FindJobScheduleIndex(jobHandle);
-
-        if (scheduleIndex == -1)
-            return new NativeList<int>(0, Allocator.Temp);
-
-        return GatherDepedencyJobs(scheduleIndex, tables);
+        return GatherDependencyJobs(schedule, tables);
     }
 
     /// <summary>
-    /// Collect all the jobs that has a dependency on the job with the given index.
+    /// Collect all the jobs that has a dependency on the job with the given schedule.
     /// Uses pre-built multi-hashmap for O(d*k) lookup where d is dependency count
     /// and k is events per handle.
     /// </summary>
-    NativeList<int> GatherDepedencyJobs(int jobInfoIndex, in DependencyLookupTables tables)
+    NativeList<EventRef> GatherDependencyJobs(ScheduleRef schedule, in DependencyLookupTables tables)
     {
-        ScheduledJobInfo info = m_scheduledJobs[jobInfoIndex];
+        FlowFrameView view = m_views[FindSlot(schedule.frame)];
+        ScheduledJobInfo info = view.scheduledJobs[schedule.scheduleIndex];
 
         int dependencyCount = info.dependencyCount;
         int dependencyTableOffset = info.dependencyTableIndex;
 
-        var events = new NativeList<int>(m_jobEventList.Length, Allocator.Temp);
+        var events = new NativeList<EventRef>(16, Allocator.Temp);
 
         for (int i = 0; i < dependencyCount; i++)
         {
-            ulong handle = m_dependencyTable[dependencyTableOffset + i].ToUlong();
+            ulong handle = view.dependencyTable[dependencyTableOffset + i].ToUlong();
 
             // Use pre-built hashmap for O(k) lookup instead of O(n)
-            if (tables.handleToEventIndices.TryGetFirstValue(handle, out int eventIndex, out var iterator))
+            if (tables.handleToEvents.TryGetFirstValue(handle, out EventRef eventRef, out var iterator))
             {
                 do
                 {
-                    events.Add(eventIndex);
+                    events.Add(eventRef);
                 }
-                while (tables.handleToEventIndices.TryGetNextValue(out eventIndex, ref iterator));
+                while (tables.handleToEvents.TryGetNextValue(out eventRef, ref iterator));
             }
         }
 
@@ -288,19 +326,24 @@ struct GenerateDepenedicesMeshJob : IJob
     /// <summary>
     /// Draw connections to the jobs that depends on the selected job (left side)
     /// </summary>
-    void DrawDependencyJobs(in NativeArray<float> threadOffsets, NativeList<int> events, int eventIndex, bool isPreviewMode)
+    void DrawDependencyJobs(in NativeArray<float> threadOffsets, NativeList<EventRef> events, EventRef eventRef)
     {
         if (!events.IsEmpty && m_settings.showDependsOn)
-            DrawLineBetweenEvents(JobsProfilerColors.GetDependencyColor(m_settings.colorBlindMode), EventSide.Default, LineLocation.Bottom, threadOffsets, eventIndex, events, isPreviewMode);
+            DrawLineBetweenEvents(JobsProfilerColors.GetDependencyColor(m_settings.colorBlindMode), EventSide.Default, LineLocation.Bottom, threadOffsets, eventRef, events);
     }
 
     /// <summary>
     /// Draw connections to the jobs that depends on the selected job (right side in the timeline)
     /// </summary>
-    void DrawDependantJobs(in NativeArray<float> threadOffsets, NativeList<int> events, int eventIndex, bool isPreviewMode)
+    void DrawDependantJobs(in NativeArray<float> threadOffsets, NativeList<EventRef> events, EventRef eventRef)
     {
         if (!events.IsEmpty && m_settings.showDependantOn)
-            DrawLineBetweenEvents(JobsProfilerColors.GetDependencyColor(m_settings.colorBlindMode), EventSide.Default, LineLocation.Bottom, threadOffsets, eventIndex, events, isPreviewMode);
+            DrawLineBetweenEvents(JobsProfilerColors.GetDependencyColor(m_settings.colorBlindMode), EventSide.Default, LineLocation.Bottom, threadOffsets, eventRef, events);
+    }
+
+    static float GetBottomOffset(in Rect rect)
+    {
+        return rect.isPreview ? 0.0f : rect.x1y1.y - rect.x0y0.y;
     }
 
     void DrawLineBetweenEvents(
@@ -308,9 +351,8 @@ struct GenerateDepenedicesMeshJob : IJob
         EventSide eventSide,
         LineLocation lineLocation,
         in NativeArray<float> threadOffsets,
-        int startEvent,
-        NativeList<int> targetEvents,
-        bool isPreviewMode)
+        EventRef startEvent,
+        NativeList<EventRef> targetEvents)
     {
         Rect source = GetRectForEvent(threadOffsets, startEvent);
 
@@ -319,6 +361,8 @@ struct GenerateDepenedicesMeshJob : IJob
 
         float eventsMaxY = float.MinValue;
         float eventsMinY = float.MaxValue;
+        float lineMaxY = float.MinValue;
+        float lineMinY = float.MaxValue;
 
         NativeArray<Rect> rects = new NativeArray<Rect>(targetEvents.Length, Allocator.Temp);
 
@@ -326,7 +370,7 @@ struct GenerateDepenedicesMeshJob : IJob
         // In normal mode, use source bar height to draw at bottom
         float offset = 0.0f;
         if (lineLocation == LineLocation.Bottom)
-            offset = isPreviewMode ? 0.0f : (source.x1y1.y - source.x0y0.y);
+            offset = GetBottomOffset(source);
 
         // Get the rects for the events and also keep track of the max x and min x value of these
         for (int i = 0; i < targetEvents.Length; ++i)
@@ -337,6 +381,10 @@ struct GenerateDepenedicesMeshJob : IJob
             eventsMinY = Math.Min(eventsMinY, rect.x0y0.y);
 
             eventsMaxY = Math.Max(eventsMaxY, rect.x0y0.y);
+
+            float lineY = rect.x0y0.y + (lineLocation == LineLocation.Bottom ? GetBottomOffset(rect) : 0.0f);
+            lineMinY = Math.Min(lineMinY, lineY);
+            lineMaxY = Math.Max(lineMaxY, lineY);
             eventsMaxX = Math.Max(eventsMaxX, rect.x0y0.x);
 
             rects[i] = rect;
@@ -369,14 +417,14 @@ struct GenerateDepenedicesMeshJob : IJob
 
         if (sourceY > eventsMinY && sourceY <= eventsMaxY)
         {
-            float2 startLine = new float2(sourceX, eventsMinY + offset);
-            float2 endLine = new float2(sourceX, eventsMaxY + offset);
+            float2 startLine = new float2(sourceX, lineMinY);
+            float2 endLine = new float2(sourceX, lineMaxY);
             m_renderer.DrawVerticalLine(startLine, endLine, k_LineWidth, color);
         }
         else if (sourceY < eventsMaxY)
         {
             float2 startLine = new float2(sourceX, sourceY + offset);
-            float2 endLine = new float2(sourceX, eventsMaxY + offset);
+            float2 endLine = new float2(sourceX, lineMaxY);
             m_renderer.DrawVerticalLine(startLine, endLine, k_LineWidth, color);
             if (eventIsOnLeftSide)
                 m_renderer.DrawArrow(startLine, color, PrimitiveRenderer.ArrowDirection.Down);
@@ -387,14 +435,14 @@ struct GenerateDepenedicesMeshJob : IJob
         else if (sourceY == eventsMinY && sourceY == eventsMaxY)
         {
             float2 startLine = new float2(sourceX, sourceY + offset);
-            float2 endLine = new float2(sourceX, eventsMinY + offset);
+            float2 endLine = new float2(sourceX, lineMinY);
             m_renderer.DrawVerticalLine(startLine, endLine, k_LineWidth, color);
             m_renderer.DrawArrow(startLine, color, PrimitiveRenderer.ArrowDirection.Right);
         }
         else
         {
             float2 startLine = new float2(sourceX, sourceY + offset);
-            float2 endLine = new float2(sourceX, eventsMinY + offset);
+            float2 endLine = new float2(sourceX, lineMinY);
             m_renderer.DrawVerticalLine(startLine, endLine, k_LineWidth, color);
             if (eventIsOnLeftSide)
                 m_renderer.DrawArrow(startLine, color, PrimitiveRenderer.ArrowDirection.Down);
@@ -415,7 +463,7 @@ struct GenerateDepenedicesMeshJob : IJob
             {
                 Rect rect = rects[i];
 
-                float y = rect.x0y0.y + offset;
+                float y = rect.x0y0.y + (lineLocation == LineLocation.Bottom ? GetBottomOffset(rect) : 0.0f);
 
                 float2 startPos = new float2(sourceX, y);
                 float2 endPos = new float2(rect.x0y0.x, y);
@@ -437,7 +485,7 @@ struct GenerateDepenedicesMeshJob : IJob
             {
                 Rect rect = rects[i];
 
-                float y = rect.x0y0.y + offset;
+                float y = rect.x0y0.y + (lineLocation == LineLocation.Bottom ? GetBottomOffset(rect) : 0.0f);
 
                 float2 endPos = new float2(sourceX, y);
                 float2 startPos = new float2(rect.x1y1.x, y);
@@ -450,18 +498,18 @@ struct GenerateDepenedicesMeshJob : IJob
         rects.Dispose();
     }
 
-    void BuildOutputDependencies(NativeList<DependJobInfo> output, in NativeList<int> events)
+
+    void BuildOutputDependencies(NativeList<DependJobInfo> output, in NativeList<EventRef> events)
     {
         output.Clear();
 
         for (int i = 0; i < events.Length; ++i)
         {
-            int eventIndex = events[i];
             var info = new DependJobInfo
             {
                 jobHandle = new InternalJobHandle(0),
-                frameIndex = m_frameIndex,
-                eventIndex = eventIndex,
+                frameIndex = events[i].frameCacheIndex,
+                eventIndex = events[i].eventIndex,
             };
 
             output.Add(info);
@@ -472,23 +520,27 @@ struct GenerateDepenedicesMeshJob : IJob
     /// Get a list of all events with a specific JobHandle. Uses pre-built multi-hashmap
     /// for O(k) lookup where k is the number of events (handles parallel jobs).
     /// </summary>
-    void GetEventsWithJobHandle(NativeList<int> output, InternalJobHandle handle, in DependencyLookupTables tables)
+    void GetEventsWithJobHandle(NativeList<EventRef> output, InternalJobHandle handle, in DependencyLookupTables tables)
     {
         ulong jobId = handle.ToUlong();
 
-        if (tables.handleToEventIndices.TryGetFirstValue(jobId, out int eventIndex, out var iterator))
+        if (tables.handleToEvents.TryGetFirstValue(jobId, out EventRef eventRef, out var iterator))
         {
             do
             {
-                output.AddNoResize(eventIndex);
+                output.Add(eventRef);
             }
-            while (tables.handleToEventIndices.TryGetNextValue(out eventIndex, ref iterator));
+            while (tables.handleToEvents.TryGetNextValue(out eventRef, ref iterator));
         }
     }
 
-    void DrawEventsByInfo(JobFlow info, in NativeArray<float> tempOffsets, int index, ref StartCompleteInfo startCompleteInfo, ref int waitedOnIndex, in DependencyLookupTables tables, bool isPreviewMode)
+    void DrawEventsByInfo(JobFlow info, int frame, in NativeArray<float> tempOffsets, int index, ref StartCompleteInfo startCompleteInfo, ref int waitedOnIndex, in DependencyLookupTables tables)
     {
-        NativeList<int> events = new NativeList<int>(m_jobEventList.Length, Allocator.Temp);
+        NativeList<EventRef> events = new NativeList<EventRef>(16, Allocator.Temp);
+        var flowEvent = new EventRef { frameCacheIndex = frame, eventIndex = info.eventIndex };
+
+        if (m_continuations.TryGetValue(flowEvent.key, out EventRef flowHead))
+            flowEvent = flowHead;
 
         GetEventsWithJobHandle(events, info.handle, tables);
 
@@ -499,11 +551,11 @@ struct GenerateDepenedicesMeshJob : IJob
             case JobFlowState.WaitedOn:
             {
                 if (m_settings.showCompletedByWait)
-                    DrawLineBetweenEvents(color, EventSide.Right, LineLocation.Bottom, tempOffsets, info.eventIndex, events, isPreviewMode);
+                    DrawLineBetweenEvents(color, EventSide.Right, LineLocation.Bottom, tempOffsets, flowEvent, events);
 
-                startCompleteInfo.completeFrame = m_frameIndex;
-                startCompleteInfo.completeEventIndex = info.eventIndex;
-                startCompleteInfo.completeEventParentIndex = m_events[info.eventIndex].parentIndex;
+                startCompleteInfo.completeFrame = flowEvent.frameCacheIndex;
+                startCompleteInfo.completeEventIndex = flowEvent.eventIndex;
+                startCompleteInfo.completeEventParentIndex = GetEvent(flowEvent).parentIndex;
 
                 waitedOnIndex = index;
                 break;
@@ -512,11 +564,14 @@ struct GenerateDepenedicesMeshJob : IJob
             case JobFlowState.BeginSchedule:
             {
                 if (m_settings.showScheduledBy)
-                    DrawLineBetweenEvents(color, EventSide.Left, LineLocation.Top, tempOffsets, info.eventIndex, events, isPreviewMode);
+                    DrawLineBetweenEvents(color, EventSide.Left, LineLocation.Top, tempOffsets, flowEvent, events);
 
-                startCompleteInfo.startFrame = m_frameIndex;
-                startCompleteInfo.startEventIndex = info.eventIndex;
-                startCompleteInfo.startEventParentIndex = m_events[info.eventIndex].parentIndex;
+                if (startCompleteInfo.startFrame == -1)
+                {
+                    startCompleteInfo.startFrame = flowEvent.frameCacheIndex;
+                    startCompleteInfo.startEventIndex = flowEvent.eventIndex;
+                    startCompleteInfo.startEventParentIndex = GetEvent(flowEvent).parentIndex;
+                }
 
                 break;
             }
@@ -527,11 +582,11 @@ struct GenerateDepenedicesMeshJob : IJob
                 if (waitedOnIndex != index - 1)
                 {
                     if (m_settings.showCompletedByNoWait)
-                        DrawLineBetweenEvents(color, EventSide.Left, LineLocation.Bottom, tempOffsets, info.eventIndex, events, isPreviewMode);
+                        DrawLineBetweenEvents(color, EventSide.Left, LineLocation.Bottom, tempOffsets, flowEvent, events);
 
-                    startCompleteInfo.completeFrame = m_frameIndex;
-                    startCompleteInfo.completeEventIndex = info.eventIndex;
-                    startCompleteInfo.completeEventParentIndex = m_events[info.eventIndex].parentIndex;
+                    startCompleteInfo.completeFrame = flowEvent.frameCacheIndex;
+                    startCompleteInfo.completeEventIndex = flowEvent.eventIndex;
+                    startCompleteInfo.completeEventParentIndex = GetEvent(flowEvent).parentIndex;
                 }
 
                 break;
@@ -539,7 +594,7 @@ struct GenerateDepenedicesMeshJob : IJob
 
             default:
             {
-                DrawLineBetweenEvents(color, EventSide.Left, LineLocation.Bottom, tempOffsets, info.eventIndex, events, isPreviewMode);
+                DrawLineBetweenEvents(color, EventSide.Left, LineLocation.Bottom, tempOffsets, flowEvent, events);
                 break;
             }
         }
@@ -557,51 +612,51 @@ struct GenerateDepenedicesMeshJob : IJob
         };
     }
 
-    void RenderDependantJobsRecursive(NativeHashSet<int> visitedEvents, in NativeArray<float> tempOffsets, NativeList<int> dependantEvents, ulong jobHandle, int selectedEvent, int level, in DependencyLookupTables tables, bool isPreviewMode)
+    void RenderDependantJobsRecursive(NativeHashSet<long> visitedEvents, in NativeArray<float> tempOffsets, NativeList<EventRef> dependantEvents, ulong jobHandle, EventRef selectedEvent, int level, in DependencyLookupTables tables)
     {
-        DrawDependantJobs(tempOffsets, dependantEvents, selectedEvent, isPreviewMode);
+        DrawDependantJobs(tempOffsets, dependantEvents, selectedEvent);
 
         for (int i = 0; i < dependantEvents.Length; ++i)
         {
             ulong outHandle;
-            int currentEvent = dependantEvents[i];
+            EventRef currentEvent = dependantEvents[i];
 
             // As we can have several events with the same jobId (for parallell jobs) we keep track of the events we have visited already
-            if (!visitedEvents.Contains(currentEvent))
+            if (!visitedEvents.Contains(currentEvent.key))
             {
-                if (m_eventHandleLookup.TryGetValue(currentEvent, out outHandle))
+                if (tables.eventToHandle.TryGetValue(currentEvent.key, out outHandle))
                 {
-                    NativeList<int> events = new NativeList<int>(m_jobEventList.Length, Allocator.Temp);
+                    NativeList<EventRef> events = new NativeList<EventRef>(16, Allocator.Temp);
                     GetEventsWithHandleAsDependency(events, outHandle, tables);
-                    RenderDependantJobsRecursive(visitedEvents, tempOffsets, events, outHandle, currentEvent, level + 1, tables, isPreviewMode);
+                    RenderDependantJobsRecursive(visitedEvents, tempOffsets, events, outHandle, currentEvent, level + 1, tables);
                     events.Dispose();
                 }
 
-                visitedEvents.Add(currentEvent);
+                visitedEvents.Add(currentEvent.key);
             }
         }
     }
 
-    void RenderDependencyJobsRecursive(NativeHashSet<int> visitedEvents, in NativeArray<float> tempOffsets, NativeList<int> dependantEvents, ulong jobHandle, int selectedEvent, int level, in DependencyLookupTables tables, bool isPreviewMode)
+    void RenderDependencyJobsRecursive(NativeHashSet<long> visitedEvents, in NativeArray<float> tempOffsets, NativeList<EventRef> dependantEvents, ulong jobHandle, EventRef selectedEvent, int level, in DependencyLookupTables tables)
     {
-        DrawDependencyJobs(tempOffsets, dependantEvents, selectedEvent, isPreviewMode);
+        DrawDependencyJobs(tempOffsets, dependantEvents, selectedEvent);
 
         for (int i = 0; i < dependantEvents.Length; ++i)
         {
             ulong outHandle;
-            int currentEvent = dependantEvents[i];
+            EventRef currentEvent = dependantEvents[i];
 
             // As we can have several events with the same jobId (for parallell jobs) we keep track of the events we have visited already
-            if (!visitedEvents.Contains(currentEvent))
+            if (!visitedEvents.Contains(currentEvent.key))
             {
-                if (m_eventHandleLookup.TryGetValue(currentEvent, out outHandle))
+                if (tables.eventToHandle.TryGetValue(currentEvent.key, out outHandle))
                 {
-                    NativeList<int> events = GatherDepedencyJobsFromHandle(outHandle, tables);
-                    RenderDependencyJobsRecursive(visitedEvents, tempOffsets, events, outHandle, currentEvent, level + 1, tables, isPreviewMode);
+                    NativeList<EventRef> events = GatherDependencyJobsFromHandle(outHandle, tables);
+                    RenderDependencyJobsRecursive(visitedEvents, tempOffsets, events, outHandle, currentEvent, level + 1, tables);
                     events.Dispose();
                 }
 
-                visitedEvents.Add(currentEvent);
+                visitedEvents.Add(currentEvent.key);
             }
         }
     }
@@ -610,29 +665,52 @@ struct GenerateDepenedicesMeshJob : IJob
     {
         var tables = new DependencyLookupTables();
 
-        // Build handle -> event indices lookup (for parallel jobs with multiple events)
-        tables.handleToEventIndices = new NativeParallelMultiHashMap<ulong, int>(m_jobEventList.Length, Allocator.Temp);
-        foreach (var jobEvent in m_jobEventList)
+        int jobEventCount = 0;
+        int scheduledJobCount = 0;
+        int totalDeps = 0;
+
+        for (int slot = 0; slot < m_views.Length; ++slot)
         {
-            tables.handleToEventIndices.Add(jobEvent.handle.ToUlong(), jobEvent.eventIndex);
+            FlowFrameView view = m_views[slot];
+            jobEventCount += view.jobEventCount;
+            scheduledJobCount += view.scheduledJobCount;
+
+            for (int i = 0; i < view.scheduledJobCount; i++)
+                totalDeps += view.scheduledJobs[i].dependencyCount;
         }
 
-        // Build reverse dependency lookup: handle -> handles that depend on it
-        int totalDeps = 0;
-        for (int i = 0; i < m_scheduledJobs.Length; i++)
-            totalDeps += m_scheduledJobs[i].dependencyCount;
-
+        tables.handleToEvents = new NativeParallelMultiHashMap<ulong, EventRef>(math.max(jobEventCount, 1), Allocator.Temp);
+        tables.eventToHandle = new NativeHashMap<long, ulong>(math.max(jobEventCount, 1), Allocator.Temp);
+        tables.handleToSchedule = new NativeHashMap<ulong, ScheduleRef>(math.max(scheduledJobCount, 1), Allocator.Temp);
         tables.handleToDependentHandles = new NativeParallelMultiHashMap<ulong, ulong>(math.max(totalDeps, 1), Allocator.Temp);
-        for (int i = 0; i < m_scheduledJobs.Length; i++)
+
+        for (int slot = 0; slot < m_views.Length; ++slot)
         {
-            ScheduledJobInfo job = m_scheduledJobs[i];
-            ulong jobHandle = job.handle.ToUlong();
-            int depCount = job.dependencyCount;
-            int depOffset = job.dependencyTableIndex;
-            for (int d = 0; d < depCount; d++)
+            FlowFrameView view = m_views[slot];
+
+            for (int i = 0; i < view.jobEventCount; ++i)
             {
-                ulong depHandle = m_dependencyTable[depOffset + d].ToUlong();
-                tables.handleToDependentHandles.Add(depHandle, jobHandle);
+                var eventRef = new EventRef { frameCacheIndex = view.frame, eventIndex = view.jobEvents[i].eventIndex };
+
+                if (m_continuations.ContainsKey(eventRef.key))
+                    continue;
+
+                ulong handle = view.jobEvents[i].handle.ToUlong();
+                tables.handleToEvents.Add(handle, eventRef);
+                tables.eventToHandle.TryAdd(eventRef.key, handle);
+            }
+
+            for (int i = 0; i < view.scheduledJobCount; i++)
+            {
+                ScheduledJobInfo job = view.scheduledJobs[i];
+                ulong jobHandle = job.handle.ToUlong();
+                tables.handleToSchedule.TryAdd(jobHandle, new ScheduleRef { frame = view.frame, scheduleIndex = i });
+
+                for (int d = 0; d < job.dependencyCount; d++)
+                {
+                    ulong depHandle = view.dependencyTable[job.dependencyTableIndex + d].ToUlong();
+                    tables.handleToDependentHandles.Add(depHandle, jobHandle);
+                }
             }
         }
 
@@ -647,23 +725,30 @@ struct GenerateDepenedicesMeshJob : IJob
         // Build lookup tables once at start for O(1) lookups during rendering
         var lookupTables = BuildLookupTables();
 
-        NativeArray<float> tempOffsets = new NativeArray<float>(m_threads.Length, Allocator.Temp);
-        bool isPreviewMode = m_isJobsGroupFolded;
+        int threadCount = 0;
 
-        int waitedOnIndex = -1;
+        for (int i = 0; i < m_views.Length; ++i)
+            threadCount += m_views[i].threadCount;
 
-        for (int i = 0; i < m_threads.Length; ++i)
+        NativeArray<float> tempOffsets = new NativeArray<float>(threadCount, Allocator.Temp);
+
+        for (int slot = 0; slot < m_views.Length; ++slot)
         {
-            ThreadPosition threadPos;
+            FlowFrameView view = m_views[slot];
 
-            if (m_threadOffsets.TryGetValue(m_threads[i].threadId, out threadPos))
+            for (int i = 0; i < view.threadCount; ++i)
             {
-                tempOffsets[i] = (float)threadPos.offset;
-            }
-            else
-            {
-                // Large number outside of the screen
-                tempOffsets[i] = 1024;
+                ThreadPosition threadPos;
+
+                if (m_threadOffsets.TryGetValue(view.threads[i].threadId, out threadPos))
+                {
+                    tempOffsets[view.threadBase + i] = (float)threadPos.offset;
+                }
+                else
+                {
+                    // Large number outside of the screen
+                    tempOffsets[view.threadBase + i] = 1024;
+                }
             }
         }
 
@@ -671,22 +756,38 @@ struct GenerateDepenedicesMeshJob : IJob
 
         StartCompleteInfo startCompleteInfo = StartCompleteInfo.CreateInvalid();
 
+        var selectedEvent = new EventRef { frameCacheIndex = m_selectedEvent.frameIndex, eventIndex = m_selectedEvent.eventIndex };
+
+        if (m_continuations.TryGetValue(selectedEvent.key, out EventRef head))
+            selectedEvent = head;
+
+        int selectedSlot = FindSlot(selectedEvent.frameCacheIndex);
+
+        if (selectedSlot == -1)
+        {
+            m_startCompleteInfo[0] = startCompleteInfo;
+            lookupTables.Dispose();
+            return;
+        }
+
+        int waitedOnIndex = -1;
+
         // If we don't have a jobHandle selected it may be that we have a proper flow event still. This can happen if we have
         // selected an event where have started a job (like on the main thread) but it doesn't actually have a jobHandle
         if (jobHandle == 0)
         {
-            int selectedEventIndex = m_selectedEvent.eventIndex;
+            FlowFrameView selectedView = m_views[selectedSlot];
 
             // If we didn't have a jobHandle it may be that we have selected an event where we are waiting for something to
             // start / complete wait so we loop over and check if we find any event in the list
-            for (int index = 0, count = m_jobFlows.Length; index < count; ++index)
+            for (int index = 0, count = selectedView.jobFlowCount; index < count; ++index)
             {
-                JobFlow info = m_jobFlows[index];
+                JobFlow info = selectedView.jobFlows[index];
 
-                if (info.eventIndex != selectedEventIndex)
+                if (info.eventIndex != selectedEvent.eventIndex)
                     continue;
 
-                DrawEventsByInfo(info, tempOffsets, index, ref startCompleteInfo, ref waitedOnIndex, lookupTables, isPreviewMode);
+                DrawEventsByInfo(info, selectedView.frame, tempOffsets, index, ref startCompleteInfo, ref waitedOnIndex, lookupTables);
 
                 break;
             }
@@ -696,33 +797,36 @@ struct GenerateDepenedicesMeshJob : IJob
         }
         else
         {
-            // TODO: We likely need to search over multiple frames here to support jobs across frames
-            int jobScheduleIndex = FindJobScheduleIndex(jobHandle);
-
-            if (jobScheduleIndex == -1)
+            if (!lookupTables.handleToSchedule.TryGetValue(jobHandle, out ScheduleRef schedule))
             {
                 m_startCompleteInfo[0] = startCompleteInfo;
                 lookupTables.Dispose();
                 return;
             }
 
-            for (int index = 0, count = m_jobFlows.Length; index < count; ++index)
+            for (int slot = 0; slot < m_views.Length; ++slot)
             {
-                JobFlow info = m_jobFlows[index];
+                FlowFrameView view = m_views[slot];
+                waitedOnIndex = -1;
 
-                if (info.handle.ToUlong() != jobHandle)
-                    continue;
+                for (int index = 0, count = view.jobFlowCount; index < count; ++index)
+                {
+                    JobFlow info = view.jobFlows[index];
 
-                DrawEventsByInfo(info, tempOffsets, index, ref startCompleteInfo, ref waitedOnIndex, lookupTables, isPreviewMode);
+                    if (info.handle.ToUlong() != jobHandle)
+                        continue;
+
+                    DrawEventsByInfo(info, view.frame, tempOffsets, index, ref startCompleteInfo, ref waitedOnIndex, lookupTables);
+                }
             }
 
-            var dependantEvents = new NativeList<int>(m_jobEventList.Length, Allocator.Temp);
-            var dependencyEvents = GatherDepedencyJobs(jobScheduleIndex, lookupTables);
+            var dependantEvents = new NativeList<EventRef>(16, Allocator.Temp);
+            var dependencyEvents = GatherDependencyJobs(schedule, lookupTables);
 
             GetEventsWithHandleAsDependency(dependantEvents, jobHandle, lookupTables);
 
-            // Only output these lists if it's for the current selected frame and we aren't hovering over the event
-            if (m_frameIndex == m_selectedEvent.frameIndex && !m_selectedEvent.hover)
+            // Only output these lists if we aren't hovering over the event
+            if (!m_selectedEvent.hover)
             {
                 BuildOutputDependencies(m_dependencyJobs, dependencyEvents);
                 BuildOutputDependencies(m_depedantJobs, dependantEvents);
@@ -730,23 +834,23 @@ struct GenerateDepenedicesMeshJob : IJob
 
             if (m_settings.showFullDependencyChain)
             {
-                var visitedEvents = new NativeHashSet<int>(m_events.Length, Allocator.Temp);
+                var visitedEvents = new NativeHashSet<long>(64, Allocator.Temp);
 
                 if (m_settings.showDependantOn)
                 {
-                    RenderDependantJobsRecursive(visitedEvents, tempOffsets, dependantEvents, jobHandle, m_selectedEvent.eventIndex, 0, lookupTables, isPreviewMode);
+                    RenderDependantJobsRecursive(visitedEvents, tempOffsets, dependantEvents, jobHandle, selectedEvent, 0, lookupTables);
                     visitedEvents.Clear();
                 }
 
                 if (m_settings.showDependsOn)
-                    RenderDependencyJobsRecursive(visitedEvents, tempOffsets, dependencyEvents, jobHandle, m_selectedEvent.eventIndex, 0, lookupTables, isPreviewMode);
+                    RenderDependencyJobsRecursive(visitedEvents, tempOffsets, dependencyEvents, jobHandle, selectedEvent, 0, lookupTables);
 
                 visitedEvents.Dispose();
             }
             else
             {
-                DrawDependencyJobs(tempOffsets, dependencyEvents, m_selectedEvent.eventIndex, isPreviewMode);
-                DrawDependantJobs(tempOffsets, dependantEvents, m_selectedEvent.eventIndex, isPreviewMode);
+                DrawDependencyJobs(tempOffsets, dependencyEvents, selectedEvent);
+                DrawDependantJobs(tempOffsets, dependantEvents, selectedEvent);
             }
 
             dependantEvents.Dispose();

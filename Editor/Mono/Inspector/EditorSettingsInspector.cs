@@ -38,12 +38,15 @@ namespace UnityEditor
             public static readonly GUIContent checkConnection = L10n.TextContent("Check Connection", null, null, null);
             public static readonly GUIContent assetPipeline = L10n.TextContent("Asset Pipeline", null, null, null);
             public static readonly GUIContent artifactGarbageCollection = L10n.TextContent("Remove unused Artifacts on Restart", "By default, when you start the Editor, Unity removes unused artifact files in the Library folder, and removes their entries in the asset database. This is a form of \"garbage collection\". This setting allows you to turn off the asset database garbage collection, so that previous artifact revisions which are no longer used are still preserved after restarting the Editor. This is useful if you need to debug unexpected import results.", null, null);
-            public static readonly GUIContent cacheServerIPLabel = L10n.TextContent("IP address", null, null, null);
+            public static readonly GUIContent cacheServerIPLabel = L10n.TextContent("IP address", "host:port of the Accelerator. A missing port is filled in when you finish editing: 10080, or 10443 with SSL/TLS.", null, null);
             public static readonly GUIContent cacheServerNamespacePrefixLabel = L10n.TextContent("Namespace prefix", "The namespace used for looking up and storing values on the cache server", null, null);
-            public static readonly GUIContent cacheServerEnableImportResultCachingLabel = L10n.TextContent("Import Result Caching", "Enables import result caching on the cache server.", null, null);
+            public static readonly GUIContent cacheServerEnableImportResultCachingLabel = L10n.TextContent("Cache Import Results", "Also cache import results on the Accelerator, in addition to compressed textures and compiled shaders.", null, null);
+            public static readonly string cacheServerImportResultCachingWarning = L10n.Tr("Cached import results can differ from a local import if an importer or AssetPostprocessor isn't deterministic.", null);
+            public static readonly GUIContent cacheServerImportResultCachingLearnMore = L10n.TextContent("Learn more…", "Go to the import result caching documentation.", null, null);
             public static readonly GUIContent cacheServerEnableDownloadLabel = L10n.TextContent("Download", "Enables downloads from the cache server.", null, null);
             public static readonly GUIContent cacheServerEnableUploadLabel = L10n.TextContent("Upload", "Enables uploads to the cache server.", null, null);
-            public static readonly GUIContent cacheServerEnableTlsLabel = L10n.TextContent("TLS/SSL", "Enabled encryption on the cache server connection.", null, null);
+            public static readonly GUIContent cacheServerVersionLabel = L10n.TextContent("Accelerator version", "Which Accelerator client to use.", null, null);
+            public static readonly GUIContent cacheServerSslTlsLabel = AcceleratorGUI.s_SslTlsLabel;
             public static readonly GUIContent cacheServerValidationLabel = L10n.TextContent("Content Validation", null, null, null);
             public static readonly GUIContent cacheServerDownloadBatchSizeLabel = L10n.TextContent("Download Batch Size", null, null, null);
             public static readonly GUIContent cacheServerLearnMore = new GUIContent("Learn more...", "Go to Unity Accelerator documentation.");
@@ -314,6 +317,7 @@ namespace UnityEditor
 
         enum CacheServerConnectionState { Unknown, Success, Failure }
         private CacheServerConnectionState m_CacheServerConnectionState;
+        private string m_CacheServerConnectionMessage;
 
         [AutoStaticsCleanupOnCodeReload] // session flag
         static bool m_ScriptCompilationPipelineChangeDialogDisplayed;
@@ -780,6 +784,14 @@ namespace UnityEditor
             }
         }
 
+        static void WriteV1EndpointIfChanged(string endpoint, bool tls)
+        {
+            if (endpoint != EditorSettings.cacheServerV1Endpoint)
+                EditorSettings.cacheServerV1Endpoint = endpoint;
+            if (tls != EditorSettings.cacheServerV1EnableTls)
+                EditorSettings.cacheServerV1EnableTls = tls;
+        }
+
         private void DoCacheServerSettings()
         {
             Assert.IsTrue(m_IsGlobalSettings);
@@ -798,6 +810,32 @@ namespace UnityEditor
 
             int index = Mathf.Clamp((int)EditorSettings.cacheServerMode, 0, cacheServerModePopupList.Length - 1);
             CreatePopupMenu(Content.mode.text, cacheServerModePopupList, index, SetCacheServerMode);
+
+            bool showV2 = false;
+            bool cloud = false;
+            EditorGUI.BeginChangeCheck();
+            if (index == (int)CacheServerMode.Enabled)
+            {
+                bool useV2Client = EditorSettings.cacheServerUseV2Client;
+                showV2 = AcceleratorGUI.VersionPopup(Content.cacheServerVersionLabel, ref useV2Client, selectsRunningClient: true);
+                EditorSettings.cacheServerUseV2Client = useV2Client;
+
+                if (showV2)
+                {
+                    var hosting = AcceleratorGUI.HostingPopup((AcceleratorV2Hosting)EditorSettings.cacheServerV2Hosting);
+                    EditorSettings.cacheServerV2Hosting = (int)hosting;
+                    cloud = hosting == AcceleratorV2Hosting.UnityCloud;
+                    if (!cloud)
+                    {
+                        string endpoint = EditorSettings.cacheServerV2Endpoint;
+                        AcceleratorGUI.SelfHostedUrlGUI(ref endpoint);
+                        if (endpoint != EditorSettings.cacheServerV2Endpoint)
+                            EditorSettings.cacheServerV2Endpoint = endpoint;
+                    }
+                }
+            }
+            if (EditorGUI.EndChangeCheck())
+                m_CacheServerConnectionState = CacheServerConnectionState.Unknown;
 
             if (index != (int)CacheServerMode.Disabled)
             {
@@ -821,43 +859,46 @@ namespace UnityEditor
 
                 if (isCacheServerEnabled)
                 {
-                    var oldEndpoint = EditorSettings.cacheServerEndpoint;
-                    var newEndpoint = EditorGUILayout.TextField(Content.cacheServerIPLabel, oldEndpoint);
-                    if (newEndpoint != oldEndpoint)
+                    if (!showV2)
                     {
-                        EditorSettings.cacheServerEndpoint = newEndpoint;
+                        string endpoint = EditorSettings.cacheServerV1Endpoint;
+                        bool tls = EditorSettings.cacheServerV1EnableTls;
+                        EditorGUI.BeginChangeCheck();
+                        AcceleratorGUI.V1EndpointGUI(Content.cacheServerIPLabel, ref endpoint, ref tls);
+                        if (EditorGUI.EndChangeCheck())
+                            m_CacheServerConnectionState = CacheServerConnectionState.Unknown;
+                        WriteV1EndpointIfChanged(endpoint, tls);
                     }
 
                     EditorGUILayout.BeginHorizontal();
                     GUILayout.FlexibleSpace();
 
-                    if (GUILayout.Button(Content.checkConnection, GUILayout.Width(150)))
+                    if (AcceleratorGUI.CheckConnectionClicked(GUILayout.Button(Content.checkConnection, GUILayout.Width(150))))
                     {
-                        var address = EditorSettings.cacheServerEndpoint.Split(':');
-                        if(address.Length > 0)
+                        EditorGUI.CommitActiveDelayedTextField();
+                        string endpoint = showV2 ? EditorSettings.cacheServerV2Endpoint : EditorSettings.cacheServerV1Endpoint;
+                        m_CacheServerConnectionMessage = null;
+                        if (cloud)
                         {
-                            var ip = address[0];
-                            UInt16 port = 0; // If 0, will use the default set port
-                            if (address.Length == 2 && UInt16.TryParse(address[1], out var parsedPort)) 
-                                port = parsedPort;
-    
-                            bool canConnect = AssetDatabase.CanConnectToCacheServer(ip, port);
-                            bool isConnected = AssetDatabase.IsConnectedToCacheServer();
-                            if (canConnect)
-                                m_CacheServerConnectionState = CacheServerConnectionState.Success;
-                            else
-                                m_CacheServerConnectionState = CacheServerConnectionState.Failure;
-    
+                            m_CacheServerConnectionState = AcceleratorGUI.CheckCloudConnection(out m_CacheServerConnectionMessage)
+                                ? CacheServerConnectionState.Success : CacheServerConnectionState.Failure;
+                        }
+                        else
+                        {
+                            bool canConnect = AcceleratorGUI.CanConnectToSelfHosted(endpoint, EditorSettings.cacheServerV1EnableTls, showV2);
+                            m_CacheServerConnectionState = canConnect ? CacheServerConnectionState.Success : CacheServerConnectionState.Failure;
+                            m_CacheServerConnectionMessage = AcceleratorGUI.ConnectionMessage(canConnect, endpoint);
+
                             //We have to check if we're out of sync. here.
                             //If we can connect, but we're not connected, we need to update some UI
                             //If we CANNOT connect, but we are connected, we are out of sync. too and
                             //need to update some UI.
                             //Calling RefreshSettings here fixes that, and this check encapsulates the
                             //above 2 conditions.
-                            if (canConnect != isConnected)
+                            if (canConnect != AssetDatabase.IsConnectedToCacheServer())
                                 AssetDatabase.RefreshSettings();
                         }
-                        
+                        AcceleratorGUI.CheckConnectionFinished();
                     }
 
                     EditorGUILayout.EndHorizontal();
@@ -865,11 +906,11 @@ namespace UnityEditor
                     switch (m_CacheServerConnectionState)
                     {
                         case CacheServerConnectionState.Success:
-                            EditorGUILayout.HelpBox("Connection successful.", MessageType.Info, true);
+                            EditorGUILayout.HelpBox(m_CacheServerConnectionMessage ?? "Connection successful.", MessageType.Info, true);
                             break;
 
                         case CacheServerConnectionState.Failure:
-                            EditorGUILayout.HelpBox("Connection failed.", MessageType.Warning, true);
+                            EditorGUILayout.HelpBox(m_CacheServerConnectionMessage ?? "Connection failed.", MessageType.Warning, true);
                             break;
 
                         case CacheServerConnectionState.Unknown:
@@ -884,6 +925,7 @@ namespace UnityEditor
                         EditorSettings.cacheServerNamespacePrefix = newPrefix;
                     }
 
+                    GUILayout.BeginHorizontal();
                     EditorGUI.BeginChangeCheck();
                     bool enableImportResultCaching = EditorSettings.cacheServerImportResultCachingEnabled;
                     enableImportResultCaching = EditorGUILayout.Toggle(Content.cacheServerEnableImportResultCachingLabel, enableImportResultCaching);
@@ -891,6 +933,15 @@ namespace UnityEditor
                     {
                         EditorSettings.cacheServerImportResultCachingEnabled = enableImportResultCaching;
                     }
+                    if (GUILayout.Button(Content.cacheServerImportResultCachingLearnMore, EditorStyles.linkLabel))
+                    {
+                        var help = Help.FindHelpNamed("accelerator-caching");
+                        if (!string.IsNullOrEmpty(help))
+                            Help.BrowseURL(help + "#import-result-caching");
+                    }
+                    GUILayout.EndHorizontal();
+                    if (enableImportResultCaching)
+                        EditorGUILayout.HelpBox(Content.cacheServerImportResultCachingWarning, MessageType.Warning, true);
 
                     EditorGUI.BeginChangeCheck();
                     bool enableDownload = EditorSettings.cacheServerEnableDownload;
@@ -903,13 +954,6 @@ namespace UnityEditor
                     enableUpload = EditorGUILayout.Toggle(Content.cacheServerEnableUploadLabel, enableUpload);
                     if (EditorGUI.EndChangeCheck())
                         EditorSettings.cacheServerEnableUpload = enableUpload;
-
-
-                    EditorGUI.BeginChangeCheck();
-                    bool enableTls = EditorSettings.cacheServerEnableTls;
-                    enableTls = EditorGUILayout.Toggle(Content.cacheServerEnableTlsLabel, enableTls);
-                    if (EditorGUI.EndChangeCheck())
-                        EditorSettings.cacheServerEnableTls = enableTls;
 
                     int validationIndex = Mathf.Clamp((int)EditorSettings.cacheServerValidationMode, 0, cacheServerValidationPopupList.Length - 1);
                     EditorGUILayout.Popup(m_CacheServerValidationMode, cacheServerValidationPopupList, Content.cacheServerValidationLabel);

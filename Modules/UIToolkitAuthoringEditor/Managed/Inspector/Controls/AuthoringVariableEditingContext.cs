@@ -50,6 +50,13 @@ internal class AuthoringVariableEditingContext : IVariableEditingContext
         if (CurrentStyleSheet == null)
             return;
 
+        if (PerRowVariableFieldUtility.FindAncestor(field) is { } perRowField
+            && StylePropertyUtil.propertyNameToStylePropertyId.TryGetValue(styleName, out var transitionId))
+        {
+            perRowField.SetRowVariable(transitionId, index, variableName);
+            return;
+        }
+
         var rule = CurrentRule;
         if (rule == null)
         {
@@ -66,7 +73,21 @@ internal class AuthoringVariableEditingContext : IVariableEditingContext
 
     public void UnsetVariable(BindableElement field, string styleName)
     {
-        if (CurrentRule == null || string.IsNullOrEmpty(styleName))
+        if (string.IsNullOrEmpty(styleName))
+            return;
+
+        if (PerRowVariableFieldUtility.FindAncestor(field) is { } perRowField
+            && StylePropertyUtil.propertyNameToStylePropertyId.TryGetValue(styleName, out var transitionId))
+        {
+            var row = StyleVariableUtility.GetVarHandler(field)?.index ?? perRowField.GetRowIndex(field);
+            if (row >= 0)
+            {
+                perRowField.SetRowVariable(transitionId, row, null);
+                return;
+            }
+        }
+
+        if (CurrentRule == null)
             return;
 
         StylePropertyUtil.propertyNameToStylePropertyId.TryGetValue(styleName, out var id);

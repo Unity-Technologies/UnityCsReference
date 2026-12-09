@@ -296,6 +296,9 @@ namespace Unity.U2D.Physics
         /// <undoc/>
         public static implicit operator PhysicsShape.ShapeProxy(ChainSegmentGeometry geometry) => geometry.CreateShapeProxy();
 
+        /// <undoc/>
+        public override readonly string ToString() => $"segment=({m_Segment}), ghost1={m_Ghost1}, ghost2={m_Ghost2}";
+
         #region Internal
 
         [SerializeField] SegmentGeometry m_Segment;

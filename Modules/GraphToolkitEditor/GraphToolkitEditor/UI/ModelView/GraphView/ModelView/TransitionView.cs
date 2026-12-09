@@ -253,10 +253,10 @@ namespace Unity.GraphToolkit.Editor
 
         void ShowHideConnectors(bool forceUpdate = false)
         {
-            if (!TransitionModel.IsSelfTransition)
+            // The connectors of a ghost transition are driven by the TransitionConnector that created it.
+            if (!TransitionModel.IsSelfTransition && Model is not IGhostWireModel)
             {
-                var showConnectors = IsSelected() || Hovered;
-                if (showConnectors && (forceUpdate || !m_ShowConnectors))
+                if (Hovered && (forceUpdate || !m_ShowConnectors))
                 {
                     var fromStateGuid = TransitionModel.FromNodeGuid;
                     var fromStateUI = fromStateGuid.GetView<GraphElement>(GraphView);
@@ -268,7 +268,7 @@ namespace Unity.GraphToolkit.Editor
 
                     m_ShowConnectors = true;
                 }
-                else if (!showConnectors && (forceUpdate || m_ShowConnectors))
+                else if (!Hovered && m_ShowConnectors)
                 {
                     var fromStateGuid = TransitionModel.FromNodeGuid;
                     var fromStateUI = fromStateGuid.GetView<GraphElement>(GraphView);

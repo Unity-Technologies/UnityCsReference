@@ -14,7 +14,7 @@ namespace Unity.ProjectAuditor.Editor.Core
 {
     class CallInfo : IEquatable<CallInfo>
     {
-        public MethodReference Callee { get; }
+        MethodReference Callee { get; }
         public MethodReference Caller { get; }
         public Location Location { get; }
         public bool IsPerfCriticalContext { get; }

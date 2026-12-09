@@ -239,6 +239,11 @@ namespace UnityEngine
                 throw new ArgumentException("Attempting to create a LockBufferForWrite capable buffer that can be copied into. LockBufferForWrite buffers are read-only on the GPU.");
             }
 
+            if ((target & Target.Raw) != 0 && (target & Target.Structured) != 0)
+            {
+                Debug.LogWarning("This GraphicsBuffer uses both Target.Raw and Target.Structured. On DirectX 11 and DirectX 12, you can bind it only as a ByteAddressBuffer. Binding it as a StructuredBuffer causes undefined behavior and can make the GPU stop responding. Use only one of these targets.");
+            }
+
             m_Ptr = InitBuffer(target, usageFlags, count, stride);
 
             AddBufferToLeakDetector();

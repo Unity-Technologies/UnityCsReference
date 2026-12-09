@@ -137,7 +137,7 @@ namespace UnityEngine.UIElements.UIR
         static readonly int s_TextCorePagePosID = Shader.PropertyToID("_TextCorePagePos");
         static readonly int s_ElementInfoPagePosID = Shader.PropertyToID("_ElementInfoPagePos");
         static readonly int s_SkipGammaConversionID = Shader.PropertyToID("_SkipGammaConversion");
-        static readonly int s_FlatPanelID = Shader.PropertyToID("_UIEFlatPanel");
+        static readonly int s_FlattenDepthID = Shader.PropertyToID("_UIEFlattenDepth");
         static readonly int s_PageTablesID = Shader.PropertyToID("UIE_PageTables");
 
         static readonly ProfilerMarker s_MarkerFree = new ProfilerMarker(ProfilerCategory.UIToolkit, "UIR.Free");
@@ -693,7 +693,8 @@ namespace UnityEngine.UIElements.UIR
             TextureSlotCount defaultTextureSlotCount,
             bool isRenderingNestedTreeRT,
             ref Exception immediateException,
-            BaseVisualElementPanel panel)
+            BaseVisualElementPanel panel,
+            List<NestedChain> nestedChains = null)
         {
             EntityId owner = panel?.ownerObject != null ? panel.ownerObject.GetEntityId() : EntityId.None;
             bool isEditorPanel = panel != null && panel.contextType == ContextType.Editor;
@@ -728,7 +729,7 @@ namespace UnityEngine.UIElements.UIR
             else
             {
                 st.constantProps = m_ConstantProps;
-                InitializeConstantProperties(st.constantProps, gradientSettings, shaderInfoAllocator);
+                InitializeConstantProperties(st.constantProps, gradientSettings, shaderInfoAllocator, FlattensDepth(st.flags));
                 st.batchProps = m_BatchProps;
                 st.batchProps.Clear();
             }
@@ -748,8 +749,41 @@ namespace UnityEngine.UIElements.UIR
             if (batchProfilerEnabled)
                 m_Profiler.BeginPanel(in m_DrawStats);
 
-            while (head != null)
+            int nextNestedChain = 1;
+            while (true)
             {
+                if (head == null)
+                {
+                    if (nestedChains == null || nextNestedChain == nestedChains.Count)
+                        break;
+
+                    // The next chain draws elsewhere in the same texture: only the view changes, the render state is kept
+                    if (curDrawRange.indexCount > 0)
+                    {
+                        ranges[(rangesStart + rangesReady++) & rangesCountMinus1] = curDrawRange;
+                        curDrawRange = new DrawBufferRange();
+                        m_DrawStats.drawRangeCount++;
+                    }
+
+                    if (rangesReady > 0)
+                    {
+                        ApplyBatchState(ref st);
+                        KickRanges(ranges, ref rangesReady, ref rangesStart, rangesCount, st.curPage, st.activeCommandList, KickRangesReason.ViewChange);
+                        m_TextureSlotManager.StartNewBatch(FlagsToTextureSlotCount(st.flags));
+
+                        if (batchProfilerEnabled)
+                            m_Profiler.AppendBatch(owner, isRenderingNestedTreeRT, KickRangesReason.ViewChange, in m_DrawStats);
+                    }
+
+                    var chain = nestedChains[nextNestedChain++];
+                    head = chain.head;
+                    SetNestedChainView(chain);
+                    drawParams.Reset();
+                    drawParams.SetProjection(chain.bounds, chain.pixelsPerPoint);
+                    RenderChainCommand.PushScissor(drawParams, chain.bounds);
+                    continue;
+                }
+
                 if ((head.type & CommandType.AnyDisable) != 0)
                 {
                     m_DrawStats.commandCount++;
@@ -1046,6 +1080,39 @@ namespace UnityEngine.UIElements.UIR
             ResetScreenSpaceMaterials();
         }
 
+        // A nested render tree: its bounds, in points, map onto the viewport of the active render texture
+        public struct NestedChain
+        {
+            public RenderChainCommand head;
+            public RectInt viewport;
+            public Rect bounds;
+            public float pixelsPerPoint;
+        }
+
+        // The chains draw into the active render texture with one setup of the render state
+        public void EvaluateNestedChains(
+            List<NestedChain> chains,
+            Material defaultMat,
+            Texture gradientSettings,
+            ShaderInfoAllocator shaderInfoAllocator,
+            TextureSlotCount defaultTextureSlotCount,
+            ref Exception immediateException,
+            BaseVisualElementPanel panel)
+        {
+            var first = chains[0];
+            SetNestedChainView(first);
+            EvaluateChain(first.head, defaultMat, gradientSettings, shaderInfoAllocator, first.bounds, first.bounds, first.pixelsPerPoint,
+                false, defaultTextureSlotCount, true, ref immediateException, panel, chains);
+        }
+
+        static void SetNestedChainView(in NestedChain chain)
+        {
+            var bounds = chain.bounds;
+            GL.Viewport(UIRUtility.CastToRect(chain.viewport));
+            GL.LoadProjectionMatrix(ProjectionUtils.Ortho(bounds.xMin, bounds.xMax, bounds.yMax, bounds.yMin, -0.001f, 1.001f));
+            GL.modelview = Matrix4x4.identity;
+        }
+
         bool IsComponentDisabledForCommandListOwner(VisualElement owner)
         {
             var uiRenderer = (owner as UIDocumentRootElement)?.uiRenderer;
@@ -1080,9 +1147,17 @@ namespace UnityEngine.UIElements.UIR
             m_ScreenSpaceAlteredMaterials.Clear();
         }
 
-        private void InitializeConstantProperties(MaterialPropertyBlock constantProps, Texture gradientSettings, ShaderInfoAllocator shaderInfoAllocator)
+        // True when the target is projected into the 2D slice of RenderSingleTree rather than the camera's depth range.
+        // A nested tree is always drawn into that slice, even on a world-space panel: its texture is composited flat,
+        // so a Z kept as geometry would only fall outside the slice and be clipped.
+        bool FlattensDepth(EvaluationFlags flags)
         {
-            constantProps.SetFloat(s_FlatPanelID, isFlat ? 1.0f : 0.0f);
+            return isFlat || (flags & EvaluationFlags.IsRenderingNestedTreeRT) != 0;
+        }
+
+        private void InitializeConstantProperties(MaterialPropertyBlock constantProps, Texture gradientSettings, ShaderInfoAllocator shaderInfoAllocator, bool flattenDepth)
+        {
+            constantProps.SetFloat(s_FlattenDepthID, flattenDepth ? 1.0f : 0.0f);
             if (gradientSettings != null)
                 constantProps.SetTexture(s_GradientSettingsTexID, gradientSettings);
             if (shaderInfoAllocator != null)
@@ -1117,7 +1192,7 @@ namespace UnityEngine.UIElements.UIR
                 return;
 
             CommandList cmdList = m_CommandListManager.GetOrCreateCommandList(st.commandListOwner, st.material, commandFlags);
-            InitializeConstantProperties(cmdList.constantProps, gradientSettings, shaderInfoAllocator);
+            InitializeConstantProperties(cmdList.constantProps, gradientSettings, shaderInfoAllocator, FlattensDepth(st.flags));
 
             st.activeCommandList = cmdList;
 

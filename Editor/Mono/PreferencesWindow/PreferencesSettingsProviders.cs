@@ -86,7 +86,7 @@ namespace UnityEditor
             public static readonly GUIContent nameColumnStretchable = L10n.TextContent("Auto stretch Name Column", "When enabled, the name column will automatically stretch to take as much space as possible.", null, null);
             public static readonly GUIContent gameObjectIconMode = L10n.TextContent("GameObject Icons", "Controls how the new Hierarchy window replaces GameObject icons.", null, null);
             public const string milliseconds = "ms";
-            public static readonly GUIContent updateTimeBudget = L10n.TextContent("Update Time Budget", "Set the maximum time in milliseconds that the Hierarchy window spends updating each frame. Any remaining updates continues in the next frame.", null, null);
+            public static readonly GUIContent updateTimeBudget = L10n.TextContent("Update Time Budget", "Set the maximum time in milliseconds that the Hierarchy window spends updating each frame. Any remaining updates continue in the next frame.", null, null);
             public static readonly GUIContent[] gameObjectIconModeOptions =
             {
                 L10n.TextContent("Use components and custom icons", null, null, null),

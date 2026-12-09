@@ -500,6 +500,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public readonly NativeArray<PhysicsBody.TransformWriteTween> tweens => m_TransformWriteTweens;
 
+            /// <undoc/>
+            public override string ToString() => base.ToString();
+
             #region Internal
 
             readonly PhysicsWorld m_World;
@@ -570,6 +573,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public readonly NativeArray<PhysicsBody.TransformWriteTween> tweens => m_TransformWriteTweens;
 
+            /// <undoc/>
+            public override string ToString() => base.ToString();
+
             #region Internal
 
             readonly PhysicsWorld m_World;
@@ -597,6 +603,9 @@ namespace Unity.U2D.Physics
             /// The reason(s) the transform changed.
             /// </summary>
             public readonly PhysicsWorld.TransformChangeReason changeReason => m_ChangeReason;
+
+            /// <undoc/>
+            public override string ToString() => base.ToString();
 
             #region Internal
 

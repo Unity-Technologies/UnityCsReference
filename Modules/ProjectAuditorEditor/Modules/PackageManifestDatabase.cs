@@ -3,12 +3,18 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using Unity.ProjectAuditor.Editor.Core;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor.Scripting.ScriptCompilation;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace Unity.ProjectAuditor.Editor.Modules
 {
@@ -17,9 +23,17 @@ namespace Unity.ProjectAuditor.Editor.Modules
     /// </summary>
     public class PackageManifestDatabase
     {
-        // TEMP: combined manifests are hosted in the rules package, one file per Major.Minor editor
-        // line, until Unity hosts and updates this data in a central location.
-        const string k_CombinedManifestsFolder = "com.unity.editor-manifests.combined";
+        // Metadata package with one "<Major.Minor>.json" file per editor line, downloaded from the Unity registry.
+        const string k_CombinedManifestsPackage = "com.unity.editor-manifests.combined";
+        const string k_RegistryUrl = "https://packages.unity.com/";
+        const string k_TarballUrl = "https://download.packages.unity.com/";
+        const string k_CacheFolder = "Library/ProjectAuditor/EditorManifests";
+        const string k_VersionFileName = "version.txt";
+        const int k_RequestTimeoutSeconds = 15;
+        // The tarball redirects once, to a CDN.
+        const int k_RedirectLimit = 4;
+        const int k_TarBlockSize = 512;
+        static readonly Regex k_ManifestFilename = new Regex(@"^[0-9]+\.[0-9]+\.json$");
 
         internal struct PackageVersionInfo
         {
@@ -135,32 +149,42 @@ namespace Unity.ProjectAuditor.Editor.Modules
         static PackageManifestDatabase s_Instance;
 
         /// <summary>
-        /// Lazily-created, cached database of package version info.
+        /// Loads on first use, yielding while the manifests are downloaded.
         /// </summary>
-        internal static PackageManifestDatabase Instance
+        internal static IEnumerator LoadInstance(Action<PackageManifestDatabase> onComplete)
         {
-            get
+            if (s_Instance != null)
             {
-                if (s_Instance == null)
-                {
-                    s_Instance = new PackageManifestDatabase();
-                    s_Instance.Load();
-                }
-
-                return s_Instance;
+                onComplete.Invoke(s_Instance);
+                yield break;
             }
+
+            var database = new PackageManifestDatabase();
+            var load = database.Load();
+            while (load.MoveNext())
+                yield return load.Current;
+
+            // An empty database (e.g. offline with no cache) isn't kept, so the next audit tries again.
+            if (database.m_Manifests.Count > 0)
+                s_Instance = database;
+
+            onComplete.Invoke(database);
         }
-        
+
         internal PackageManifestDatabase()
         {
         }
 
-        internal void Load()
+        internal IEnumerator Load()
         {
-            if (!ProjectAuditorRulesPackage.IsInstalled)
-                return;
+            var manifestsFolder = k_CacheFolder;
 
-            var manifestsFolder = Path.Combine(ProjectAuditor.s_RulesDataPath, k_CombinedManifestsFolder);
+            var refresh = RefreshCache(manifestsFolder);
+            while (refresh.MoveNext())
+                yield return refresh.Current;
+
+            if (!Directory.Exists(manifestsFolder))
+                yield break;
 
             // Only load manifests for versions we might report upgrade issues for; there's no need to
             // parse data for versions ObsoleteLibrary has already filtered out.
@@ -170,7 +194,203 @@ namespace Unity.ProjectAuditor.Editor.Modules
                 if (!File.Exists(filename))
                     continue;
 
-                Parse(File.ReadAllText(filename));
+                try
+                {
+                    Parse(File.ReadAllText(filename));
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("Project Auditor: could not read the package manifest '" + filename + "': " + e.Message);
+                }
+            }
+        }
+
+        // Downloads the latest package when the cached copy is out of date. Offline or on failure the cached copy is used.
+        static IEnumerator RefreshCache(string folder)
+        {
+            // No network calls in CI
+            if (Application.isTestRun)
+                yield break;
+
+            byte[] metadata = null;
+            var fetchMetadata = Download(k_RegistryUrl + k_CombinedManifestsPackage, data => metadata = data);
+            while (fetchMetadata.MoveNext())
+                yield return fetchMetadata.Current;
+
+            if (!TryParseLatest(metadata, out var latestVersion, out var shasum))
+                yield break;
+
+            if (IsCached(folder, latestVersion))
+                yield break;
+
+            byte[] tarball = null;
+            var fetchTarball = Download(
+                k_TarballUrl + k_CombinedManifestsPackage + "/-/" + k_CombinedManifestsPackage + "-" + latestVersion + ".tgz",
+                data => tarball = data);
+            while (fetchTarball.MoveNext())
+                yield return fetchTarball.Current;
+
+            if (tarball == null)
+                yield break;
+
+            if (!string.Equals(ComputeSha1(tarball), shasum, StringComparison.OrdinalIgnoreCase))
+            {
+                Debug.LogWarning("Project Auditor: the downloaded editor package manifests do not match the registry checksum and were ignored.");
+                yield break;
+            }
+
+            UpdateCache(folder, latestVersion, tarball);
+        }
+
+        // Reads the latest version and the SHA-1 of its tarball from the registry metadata.
+        static bool TryParseLatest(byte[] metadata, out string version, out string shasum)
+        {
+            version = null;
+            shasum = null;
+            if (metadata == null)
+                return false;
+
+            var text = Encoding.UTF8.GetString(metadata);
+            var versionMatch = Regex.Match(text, "\"dist-tags\"\\s*:\\s*\\{[^}]*\"latest\"\\s*:\\s*\"([0-9A-Za-z.+-]+)\"");
+            if (!versionMatch.Success)
+                return false;
+
+            version = versionMatch.Groups[1].Value;
+
+            var escapedVersion = Regex.Escape(version);
+            var shasumMatch = Regex.Match(
+                text,
+                $"\"shasum\"\\s*:\\s*\"([0-9A-Fa-f]{{40}})\"[^}}]*\"tarball\"\\s*:\\s*\"[^\"]*-{escapedVersion}\\.tgz\"|" +
+                $"\"tarball\"\\s*:\\s*\"[^\"]*-{escapedVersion}\\.tgz\"[^}}]*\"shasum\"\\s*:\\s*\"([0-9A-Fa-f]{{40}})\"");
+            if (!shasumMatch.Success)
+            {
+                Debug.LogWarning("Project Auditor: the registry metadata for the editor package manifests has no checksum, so the update was skipped.");
+                return false;
+            }
+
+            shasum = shasumMatch.Groups[1].Success ? shasumMatch.Groups[1].Value : shasumMatch.Groups[2].Value;
+            return true;
+        }
+
+        static string ComputeSha1(byte[] data)
+        {
+            using (var sha1 = SHA1.Create())
+                return BitConverter.ToString(sha1.ComputeHash(data)).Replace("-", string.Empty);
+        }
+
+        static bool IsCached(string folder, string version)
+        {
+            var versionFile = Path.Combine(folder, k_VersionFileName);
+            return File.Exists(versionFile) && File.ReadAllText(versionFile) == version;
+        }
+
+        static void UpdateCache(string folder, string version, byte[] tarball)
+        {
+            var tempFolder = folder + ".tmp";
+            var backupFolder = folder + ".old";
+
+            try
+            {
+                if (Directory.Exists(tempFolder))
+                    Directory.Delete(tempFolder, true);
+                Directory.CreateDirectory(tempFolder);
+
+                if (ExtractJsonFiles(tarball, tempFolder) == 0)
+                    throw new InvalidDataException("the archive contains no manifests");
+                File.WriteAllText(Path.Combine(tempFolder, k_VersionFileName), version);
+
+                // The old cache is only replaced once the new one is complete.
+                if (Directory.Exists(backupFolder))
+                    Directory.Delete(backupFolder, true);
+                if (Directory.Exists(folder))
+                    Directory.Move(folder, backupFolder);
+                Directory.Move(tempFolder, folder);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Project Auditor: could not update the editor package manifests: " + e.Message);
+            }
+            finally
+            {
+                // A failed swap leaves the cache folder missing, so the backup becomes the cache again.
+                if (!Directory.Exists(folder) && Directory.Exists(backupFolder))
+                    Directory.Move(backupFolder, folder);
+                if (Directory.Exists(backupFolder))
+                    Directory.Delete(backupFolder, true);
+                if (Directory.Exists(tempFolder))
+                    Directory.Delete(tempFolder, true);
+            }
+        }
+
+        // Reports null when the request fails.
+        static IEnumerator Download(string url, Action<byte[]> onCompleted)
+        {
+            using (var request = UnityWebRequest.Get(url))
+            {
+                request.timeout = k_RequestTimeoutSeconds;
+                request.redirectLimit = k_RedirectLimit;
+                var operation = request.SendWebRequest();
+                while (!operation.isDone)
+                    yield return new WaitForEndOfFrame();
+
+                onCompleted(request.result == UnityWebRequest.Result.Success ? request.downloadHandler.data : null);
+            }
+        }
+
+        // Writes the top-level "package/<name>.json" entries of a .tgz into the folder. Other entries are ignored.
+        // Throws if the archive is malformed or contains a manifest that can't be parsed.
+        static int ExtractJsonFiles(byte[] tarball, string folder)
+        {
+            using (var gzip = new GZipStream(new MemoryStream(tarball), CompressionMode.Decompress))
+            using (var tar = new MemoryStream())
+            {
+                gzip.CopyTo(tar);
+                var data = tar.GetBuffer();
+                long length = tar.Length;
+                var count = 0;
+
+                long header = 0;
+                while (header + k_TarBlockSize <= length && data[header] != 0)
+                {
+                    var name = Encoding.ASCII.GetString(data, (int)header, 100).TrimEnd('\0');
+                    var size = Convert.ToInt64(Encoding.ASCII.GetString(data, (int)header + 124, 11).Trim('\0', ' '), 8);
+                    var isFile = data[header + 156] == '0' || data[header + 156] == 0;
+                    var contents = header + k_TarBlockSize;
+                    if (size < 0 || size > length - contents)
+                        throw new InvalidDataException("the archive is truncated");
+
+                    if (isFile && name.StartsWith("package/"))
+                    {
+                        // Only the "<Major.Minor>.json" manifests; package.json and other files are skipped.
+                        var filename = name.Substring("package/".Length);
+                        if (k_ManifestFilename.IsMatch(filename))
+                        {
+                            var json = Encoding.UTF8.GetString(data, (int)contents, (int)size);
+                            if (!IsValidManifest(json))
+                                throw new InvalidDataException("'" + filename + "' is not a valid manifest");
+
+                            File.WriteAllText(Path.Combine(folder, filename), json);
+                            ++count;
+                        }
+                    }
+
+                    header = contents + (size + k_TarBlockSize - 1) / k_TarBlockSize * k_TarBlockSize;
+                }
+
+                return count;
+            }
+        }
+
+        static bool IsValidManifest(string json)
+        {
+            try
+            {
+                var file = JsonUtility.FromJson<SerializedFile>(json);
+                return file != null && !string.IsNullOrEmpty(file.editorVersionPrefix) && file.manifests != null;
+            }
+            catch (ArgumentException)
+            {
+                return false;
             }
         }
 

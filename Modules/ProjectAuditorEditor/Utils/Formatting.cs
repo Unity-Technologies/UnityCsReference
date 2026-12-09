@@ -32,7 +32,7 @@ namespace Unity.ProjectAuditor.Editor.Utils
         /// <returns>A string representation of the input value.</returns>
         public static string FormatDuration(TimeSpan timeSpan)
         {
-            return $"{timeSpan.Hours:00}:{timeSpan.Minutes:00}:{timeSpan.Seconds:00}";
+            return $"{(long)timeSpan.TotalHours:00}:{timeSpan.Minutes:00}:{timeSpan.Seconds:00}";
         }
 
         /// <summary>
@@ -42,7 +42,7 @@ namespace Unity.ProjectAuditor.Editor.Utils
         /// <returns>A string representation of the input value.</returns>
         public static string FormatDurationWithMs(TimeSpan timeSpan)
         {
-            return $"{timeSpan.Minutes:00}:{timeSpan.Seconds:00}.{timeSpan.Milliseconds:000}";
+            return $"{(long)timeSpan.TotalMinutes:00}:{timeSpan.Seconds:00}.{timeSpan.Milliseconds:000}";
         }
 
         /// <summary>

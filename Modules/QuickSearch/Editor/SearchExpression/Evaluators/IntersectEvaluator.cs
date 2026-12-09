@@ -62,8 +62,22 @@ namespace UnityEditor.Search
             public readonly string selector;
 
             public ItemComparer(string selector) => this.selector = selector;
-            public bool Equals(SearchItem x, SearchItem y) => DefaultComparer(GetValueToCompare(x), GetValueToCompare(y)) == 0;
-            public int GetHashCode(SearchItem obj) => GetValueToCompare(obj).GetHashCode();
+            public bool Equals(SearchItem x, SearchItem y)
+            {
+                var a = GetValueToCompare(x);
+                var b = GetValueToCompare(y);
+                if (Utils.TryGetNumber(a, out var da) && Utils.TryGetNumber(b, out var db))
+                    return da.Equals(db);
+                return object.Equals(a, b);
+            }
+
+            public int GetHashCode(SearchItem obj)
+            {
+                // Equals treats numbers of different types as equal (567 == 567.0), so hash them
+                // as doubles too. Otherwise equal values get different hash codes and HashSet never matches them.
+                var value = GetValueToCompare(obj);
+                return Utils.TryGetNumber(value, out var number) ? number.GetHashCode() : value.GetHashCode();
+            }
 
             public object GetValueToCompare(SearchItem obj)
             {

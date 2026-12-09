@@ -1221,6 +1221,28 @@ namespace UnityEditor
         [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
         public extern static bool CanConnectToCacheServer(string ip, UInt16 port);
 
+        // For the TLS and client version a settings page shows, which need not be the session's.
+        [FreeFunction("AcceleratorClientCanConnectToUsingTls")]
+        [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
+        internal extern static bool CanConnectToCacheServerUsingTls(string ip, UInt16 port, bool useTls, bool useV2Client);
+
+        // Check Connection under Unity Cloud: the region request, then a V2 probe of the endpoint it returns.
+        [FreeFunction("AcceleratorClientCheckV2CloudConnection")]
+        [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
+        internal extern static bool CheckV2CloudConnection(out string endpoint, out string failure);
+
+        [FreeFunction("AssetDatabase::UseV2CacheClient")]
+        [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
+        internal extern static bool IsV2CacheClientEnabled();
+
+        [FreeFunction("AssetDatabase::IsV2CacheClientForced")]
+        [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
+        internal extern static bool IsV2CacheClientForced();
+
+        [FreeFunction("AssetDatabase::IsV2CloudHostingSelected")]
+        [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
+        internal extern static bool IsV2CloudHostingSelected();
+
         [FreeFunction("RefreshSettings")]
         [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
         private extern static void _RefreshSettings();

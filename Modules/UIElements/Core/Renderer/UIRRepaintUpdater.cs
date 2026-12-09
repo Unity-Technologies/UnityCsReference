@@ -25,6 +25,7 @@ namespace UnityEngine.UIElements
         bool effectiveForceGammaRendering { get; }
         uint vertexBudget { get; set; }
         TextureSlotCount textureSlotCount { get; set; }
+        FilterTextureBudget filterTextureBudget { get; set; }
         ExtraVertexChannels extraVertexChannels { get; set; }
         void Reset();
         void Render();
@@ -84,6 +85,8 @@ namespace UnityEngine.UIElements
             set => m_TextureSlotCount = value;
         }
 
+        public FilterTextureBudget filterTextureBudget { get; set; }
+
         ExtraVertexChannels m_ExtraVertexChannels;
 
         public ExtraVertexChannels extraVertexChannels
@@ -139,15 +142,18 @@ namespace UnityEngine.UIElements
             bool renderTextureChanged = false;
             bool stackingContextChanged = false;
             bool renderChainCutChanged = false;
+            bool clipBoundaryChanged = false;
             if (ve.renderData != null)
             {
                 renderTextureChanged = ve.useRenderTexture == ((ve.renderData.flags & RenderDataFlags.IsSubTreeQuad) == 0);
                 stackingContextChanged = (ve.renderData.zIndex == int.MinValue) != (zIndex == int.MinValue);
                 // A stale cut sends promoted descendants to another component's command list, so the subtree must be rebuilt.
                 renderChainCutChanged = ve.renderData.cutsRenderChain != ve.isWorldSpaceRootPanelComponent;
+                clipBoundaryChanged = (overflowChanged || borderRadiusChanged || renderHintsChanged) && ve.nestedRenderData == null
+                    && RenderEvents.HasStaleClipBoundaryPromotion(renderTreeManager, ve.renderData);
             }
 
-            if (renderTextureChanged || stackingContextChanged || renderChainCutChanged)
+            if (renderTextureChanged || stackingContextChanged || renderChainCutChanged || clipBoundaryChanged)
                 renderTreeManager.UIEOnRenderTreeStructureChanged(ve);
             else if (renderHintsChanged)
                 renderTreeManager.UIEOnRenderHintsChanged(ve);
@@ -186,6 +192,7 @@ namespace UnityEngine.UIElements
             if (renderTreeManager == null || renderTreeManager.device == null)
                 return;
 
+            renderTreeManager.filterTextureBudget = filterTextureBudget; // Before ProcessChanges, which schedules the filters
             renderTreeManager.ProcessChanges();
 
             // Apply these debug values every frame because the render chain may have been recreated.

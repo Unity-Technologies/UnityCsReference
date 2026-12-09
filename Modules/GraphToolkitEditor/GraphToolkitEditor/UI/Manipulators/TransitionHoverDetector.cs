@@ -41,20 +41,7 @@ namespace Unity.GraphToolkit.Editor
             if ((evt.pressedButtons & 1 << (int)MouseButton.LeftMouse) == 0)
             {
                 if (target is AbstractTransition transition && !transition.TransitionModel.IsSelfTransition)
-                {
                     transition.Hovered = true;
-
-                    if (transition.IsSelected())
-                    {
-                        var fromStateGuid = transition.TransitionModel.FromNodeGuid;
-                        var fromStateUI = fromStateGuid.GetView<GraphElement>(transition.GraphView);
-                        (fromStateUI as INodeWithConnector)?.ShowConnector(transition);
-
-                        var toStateGuid = transition.TransitionModel.ToNodeGuid;
-                        var toStateUI = toStateGuid.GetView<GraphElement>(transition.GraphView);
-                        (toStateUI as INodeWithConnector)?.ShowConnector(transition);
-                    }
-                }
             }
         }
 

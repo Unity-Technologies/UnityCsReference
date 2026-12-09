@@ -38,6 +38,42 @@ internal abstract class FoldableLabel : VisualElement
 
         // Cache the toggle element for showing/hiding
         m_toggle = m_foldout.Q<Toggle>();
+        SetRowHeight(JobsProfilerSettings.BarHeight);
+    }
+
+    internal void SetRowHeight(float height)
+    {
+        m_foldout.style.height = height;
+        m_foldout.style.marginTop = 0.0f;
+        m_foldout.style.marginBottom = 0.0f;
+
+        if (m_toggle == null)
+            return;
+
+        m_toggle.style.height = height;
+        m_toggle.style.minHeight = 0.0f;
+        m_toggle.style.marginTop = 0.0f;
+        m_toggle.style.marginBottom = 0.0f;
+        m_toggle.style.paddingTop = 0.0f;
+        m_toggle.style.paddingBottom = 0.0f;
+        m_toggle.style.alignItems = Align.Center;
+
+        var input = m_toggle.Q(className: Toggle.inputUssClassName);
+        if (input != null)
+        {
+            input.style.height = height;
+            input.style.alignItems = Align.Center;
+        }
+
+        var textLabel = m_toggle.Q<Label>();
+        if (textLabel != null)
+        {
+            textLabel.style.marginTop = 0.0f;
+            textLabel.style.marginBottom = 0.0f;
+            textLabel.style.paddingTop = 0.0f;
+            textLabel.style.paddingBottom = 0.0f;
+            textLabel.style.unityTextAlign = TextAnchor.MiddleLeft;
+        }
     }
 
     internal string text
@@ -62,11 +98,23 @@ internal class GroupLabel : FoldableLabel
 {
     internal FixedString128Bytes m_groupName;
     internal System.Action<FixedString128Bytes> m_onFoldToggled;
+    internal System.Action<FixedString128Bytes, bool> m_onExpandAllRequested;
+    internal bool m_hasMultipleThreads;
 
     internal GroupLabel(string text) : base(text, isBold: true)
     {
         // Register callback once - it will use the current m_groupName value
         m_foldout.RegisterValueChangedCallback(evt => m_onFoldToggled?.Invoke(m_groupName));
+        this.AddManipulator(new ContextualMenuManipulator(PopulateContextMenu));
+    }
+
+    void PopulateContextMenu(ContextualMenuPopulateEvent evt)
+    {
+        if (!m_hasMultipleThreads)
+            return;
+
+        evt.menu.AppendAction("Expand All Workers", action => m_onExpandAllRequested?.Invoke(m_groupName, true));
+        evt.menu.AppendAction("Collapse All Workers", action => m_onExpandAllRequested?.Invoke(m_groupName, false));
     }
 }
 
@@ -87,8 +135,10 @@ internal class ThreadLabels : VisualElement
     List<ThreadLabel> m_threadLabels;
     List<GroupLabel> m_groupLabels;
     bool m_visible = true;
+    float m_rowHeight = JobsProfilerSettings.BarHeight;
     System.Action<ulong> m_onThreadFoldToggled;
     System.Action<FixedString128Bytes> m_onGroupFoldToggled;
+    System.Action<FixedString128Bytes, bool> m_onGroupExpandAllRequested;
 
     internal ThreadLabels()
     {
@@ -109,6 +159,27 @@ internal class ThreadLabels : VisualElement
     internal void SetGroupFoldCallback(System.Action<FixedString128Bytes> callback)
     {
         m_onGroupFoldToggled = callback;
+    }
+
+    internal void SetGroupExpandAllCallback(System.Action<FixedString128Bytes, bool> callback)
+    {
+        m_onGroupExpandAllRequested = callback;
+    }
+
+    void OnGroupExpandAllRequested(FixedString128Bytes groupName, bool expand)
+    {
+        m_onGroupExpandAllRequested?.Invoke(groupName, expand);
+    }
+
+    static bool HasMultipleThreads(in FrameData frameData, in FixedString128Bytes groupName)
+    {
+        foreach (var group in frameData.threadGroups)
+        {
+            if (group.name == groupName)
+                return group.arrayEnd - group.arrayIndex > 1;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -170,7 +241,7 @@ internal class ThreadLabels : VisualElement
             if (pos.y < 0.0f || pos.y > height)
                 continue;
 
-            float separatorY = pos.y + 2.0f;
+            float separatorY = pos.y;
 
             ctx.painter2D.BeginPath();
             ctx.painter2D.MoveTo(new Vector2(0.0f, separatorY));
@@ -201,10 +272,13 @@ internal class ThreadLabels : VisualElement
         DrawSeparators(ctx, resolvedStyle.width, resolvedStyle.height);
     }
 
-    internal void Update(in NativeHashMap<ulong, ThreadPosition> threadOffsets, in FrameData frameData, in NativeArray<ThreadGroupInfo> threadGroupOrder, float4x4 mat)
+    internal void Update(in NativeHashMap<ulong, ThreadPosition> threadOffsets, in FrameData frameData, in NativeArray<ThreadGroupInfo> threadGroupOrder, float4x4 mat, float rowHeight)
     {
         if (!m_visible)
             return;
+
+        bool rowHeightChanged = !Mathf.Approximately(m_rowHeight, rowHeight);
+        m_rowHeight = rowHeight;
 
         float y = resolvedStyle.transformOrigin.y;
 
@@ -223,7 +297,9 @@ internal class ThreadLabels : VisualElement
         for (int i = m_groupLabels.Count; i < threadGroupOrder.Length; ++i)
         {
             var label = new GroupLabel("");
+            label.SetRowHeight(m_rowHeight);
             label.m_onFoldToggled = OnGroupFoldButtonClicked;
+            label.m_onExpandAllRequested = OnGroupExpandAllRequested;
             m_groupLabels.Add(label);
             Add(label);
         }
@@ -232,9 +308,18 @@ internal class ThreadLabels : VisualElement
         for (int i = m_threadLabels.Count; i < frameData.threads.Length; ++i)
         {
             var label = new ThreadLabel("");
+            label.SetRowHeight(m_rowHeight);
             label.m_onFoldToggled = OnThreadFoldButtonClicked;
             m_threadLabels.Add(label);
             Add(label);
+        }
+
+        if (rowHeightChanged)
+        {
+            foreach (var label in m_threadLabels)
+                label.SetRowHeight(m_rowHeight);
+            foreach (var label in m_groupLabels)
+                label.SetRowHeight(m_rowHeight);
         }
 
         int threadLabelIndex = 0;
@@ -294,6 +379,7 @@ internal class ThreadLabels : VisualElement
 
             // Update group name (callback will use current value)
             groupLabel.m_groupName = groupInfo.name;
+            groupLabel.m_hasMultipleThreads = HasMultipleThreads(frameData, groupInfo.name);
 
             // Update fold state (Foldout.value: true = expanded, false = collapsed)
             groupLabel.m_foldout.SetValueWithoutNotify(!groupInfo.isFolded);

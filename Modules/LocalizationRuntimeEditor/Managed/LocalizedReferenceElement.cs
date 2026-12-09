@@ -32,8 +32,6 @@ abstract class LocalizedReferenceElement : VisualElement
 
     readonly SerializedProperty m_TableRefProp;
     readonly SerializedProperty m_TableEntryRefProp;
-    readonly SerializedProperty m_KeyId;
-    readonly SerializedProperty m_KeyName;
     readonly SerializedProperty m_EnableFallback;
 
     Foldout m_Foldout;
@@ -73,7 +71,7 @@ abstract class LocalizedReferenceElement : VisualElement
 
     // The same values live under different names on a serialized LocalizedString and on the UxmlSerializedData the
     // binding generates, so the layout is a parameter rather than an assumption.
-    private protected readonly struct Layout
+    internal readonly struct Layout
     {
         public readonly string Table;
         public readonly string Entry;
@@ -95,6 +93,9 @@ abstract class LocalizedReferenceElement : VisualElement
 
         public static Layout Reference => new("m_TableReference", "m_TableEntryReference", "m_EnableFallback", "m_LocalVariables.m_Variables", "m_Value", false);
         public static Layout UxmlData => new("Table", "Entry", "Fallback", "Variables", "Value", true);
+
+        // For a host that owns the fallback and local variables itself, such as an upgraded package reference.
+        public static Layout WithoutFallbackAndVariables(string table, string entry) => new(table, entry, null, null, null, false);
     }
 
     private protected Layout Paths { get; }
@@ -104,7 +105,7 @@ abstract class LocalizedReferenceElement : VisualElement
     {
     }
 
-    private protected LocalizedReferenceElement(SerializedProperty property, string label, int depth, Layout paths)
+    internal LocalizedReferenceElement(SerializedProperty property, string label, int depth, Layout paths)
     {
         m_Property = property.Copy();
         m_Object = property.serializedObject;
@@ -113,9 +114,7 @@ abstract class LocalizedReferenceElement : VisualElement
 
         m_TableRefProp = property.FindPropertyRelative(paths.Table);
         m_TableEntryRefProp = property.FindPropertyRelative(paths.Entry);
-        m_KeyId = property.FindPropertyRelative($"{paths.Entry}.m_KeyId");
-        m_KeyName = property.FindPropertyRelative($"{paths.Entry}.m_Key");
-        m_EnableFallback = property.FindPropertyRelative(paths.Fallback);
+        m_EnableFallback = paths.Fallback != null ? property.FindPropertyRelative(paths.Fallback) : null;
 
         LoadSkeleton();
         LocStyles.Apply(this, StyleSheet);
@@ -327,7 +326,7 @@ abstract class LocalizedReferenceElement : VisualElement
     {
         if (m_RefButton == null)
             return;
-        var keyName = m_SharedEntry != null ? m_SharedEntry.Key : m_KeyName.stringValue;
+        var keyName = m_SharedEntry != null ? m_SharedEntry.Key : EntryRef().Key;
         var unset = m_Collection == null || string.IsNullOrEmpty(keyName);
 
         m_RefNone.text = NoneLabel;
@@ -364,7 +363,8 @@ abstract class LocalizedReferenceElement : VisualElement
 
     protected virtual Type FilterAssetType => null;
 
-    void SetReference(ResourceTableCollection collection, long keyId)
+    // The three reference accessors are the seam for a host whose serialized shape is not the module's own.
+    internal virtual void SetReference(ResourceTableCollection collection, long keyId)
     {
         m_Object.Update();
         if (!SerializedDataAlive)
@@ -374,9 +374,9 @@ abstract class LocalizedReferenceElement : VisualElement
         m_Object.ApplyModifiedProperties();
     }
 
-    TableReference TableRef() => (TableReference)m_TableRefProp.boxedValue;
+    internal virtual TableReference TableRef() => (TableReference)m_TableRefProp.boxedValue;
 
-    TableEntryReference EntryRef() => (TableEntryReference)m_TableEntryRefProp.boxedValue;
+    internal virtual TableEntryReference EntryRef() => (TableEntryReference)m_TableEntryRefProp.boxedValue;
 
     ResourceTableCollection ResolveCollection(TableReference reference)
     {
@@ -401,15 +401,14 @@ abstract class LocalizedReferenceElement : VisualElement
         var shared = collection != null ? collection.SharedData : null;
         if (shared == null)
             return null;
-        var id = m_KeyId.longValue;
-        if (id != 0)
-            return shared.GetEntry(id);
-        var name = m_KeyName.stringValue;
-        return !string.IsNullOrEmpty(name) ? shared.GetEntry(name) : null;
+        var entry = EntryRef();
+        if (entry.KeyId != 0)
+            return shared.GetEntry(entry.KeyId);
+        return !string.IsNullOrEmpty(entry.Key) ? shared.GetEntry(entry.Key) : null;
     }
 
     bool HasReference(TableReference reference)
-        => !reference.IsEmpty || m_KeyId.longValue != 0 || !string.IsNullOrEmpty(m_KeyName.stringValue);
+        => !reference.IsEmpty || !EntryRef().IsEmpty;
 
     static string ReferenceCollectionLabel(TableReference reference)
         => !string.IsNullOrEmpty(reference.TableCollectionName) ? reference.TableCollectionName : reference.TableCollectionNameGuid.ToString();
@@ -456,6 +455,8 @@ abstract class LocalizedReferenceElement : VisualElement
     void BuildToggles()
     {
         m_TogglesRow.Clear();
+        if (m_EnableFallback == null)
+            return;
 
         var fallback = new Toggle(LocLabels.EnableFallback) { tooltip = L10n.Tr("When the selected locale has no value, resolve through its fallback chain.", null) };
         fallback.BindProperty(m_EnableFallback);

@@ -169,6 +169,9 @@ namespace Unity.U2D.Physics
         /// </summary>
         public bool collideConnected { readonly get => m_CollideConnected; set => m_CollideConnected = value; }
 
+        /// <undoc/>
+        public override readonly string ToString() => $"bodyA=({m_BodyA}), bodyB=({m_BodyB}), localAnchorA=({m_LocalAnchorA}), localAnchorB=({m_LocalAnchorB})";
+
         #region Internal
 
         PhysicsBody m_BodyA;

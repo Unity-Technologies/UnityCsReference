@@ -51,7 +51,7 @@ namespace Unity.U2D.Physics
         public readonly PhysicsHandle physicsHandle => m_PhysicsHandle;
 
         /// <undoc/>
-        public override readonly string ToString() => m_PhysicsHandle.ToString();
+        public override readonly string ToString() => $"{m_PhysicsHandle}, isValid={isValid}";
 
         #endregion
 

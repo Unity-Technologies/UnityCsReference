@@ -184,24 +184,37 @@ namespace UnityEditor.UIElements
             if (typeof(T) == typeof(Color) && value.Contains("("))
                 return SplitTokens(value, splitOnCommas: true).ToArray();
 
+            if (typeof(T) == typeof(FilterFunction) && value.Contains("("))
+                return SplitTokens(value, splitOnCommas: true, splitOnWhitespace: false).ToArray();
+
             return value.Split(',');
         }
 
-        // Splits on spaces (and optionally commas), except inside parentheses so that rgba(...) stays a single token
-        internal static List<string> SplitTokens(string value, bool splitOnCommas = false)
+        // Splits on spaces (and optionally commas), except inside parentheses so that rgba(...) stays a single token,
+        // and inside quotes so that a url('...') path can hold any character
+        internal static List<string> SplitTokens(string value, bool splitOnCommas = false, bool splitOnWhitespace = true)
         {
             var tokens = new List<string>();
             var depth = 0;
+            var quote = '\0';
             var start = -1;
             for (var i = 0; i <= value.Length; ++i)
             {
                 var c = i < value.Length ? value[i] : ' ';
-                if (c == '(')
+                if (quote != '\0')
+                {
+                    if (c == quote)
+                        quote = '\0';
+                }
+                else if (c == '\'' || c == '"')
+                    quote = c;
+                else if (c == '(')
                     depth++;
                 else if (c == ')')
                     depth = Math.Max(0, depth - 1);
 
-                if ((char.IsWhiteSpace(c) || (splitOnCommas && c == ',')) && depth == 0)
+                var isSeparator = i == value.Length || (splitOnWhitespace && char.IsWhiteSpace(c)) || (splitOnCommas && c == ',');
+                if (isSeparator && depth == 0 && quote == '\0')
                 {
                     if (start >= 0)
                         tokens.Add(value.Substring(start, i - start));
@@ -1273,13 +1286,13 @@ namespace UnityEditor.UIElements
                 }
                 else
                 {
-                    Enum.TryParse(parts[0], true, out backgroundRepeat.x);
+                    Enum.TryParse(parts[0].Replace("-", ""), true, out backgroundRepeat.x);
                     backgroundRepeat.y = backgroundRepeat.x;
                 }
             }
             else
             {
-                if (Enum.TryParse<Repeat>(parts[0], true, out var x) && Enum.TryParse<Repeat>(parts[1], true, out var y))
+                if (Enum.TryParse<Repeat>(parts[0].Replace("-", ""), true, out var x) && Enum.TryParse<Repeat>(parts[1].Replace("-", ""), true, out var y))
                 {
                     backgroundRepeat.x = x;
                     backgroundRepeat.y = y;
@@ -1466,6 +1479,7 @@ namespace UnityEditor.UIElements
                 "blur" => FilterFunctionType.Blur,
                 "contrast" => FilterFunctionType.Contrast,
                 "hue-rotate" => FilterFunctionType.HueRotate,
+                "drop-shadow" => FilterFunctionType.DropShadow,
                 _ => FilterFunctionType.None
             };
 
@@ -1526,17 +1540,21 @@ namespace UnityEditor.UIElements
                 {
                     filterFunction.AddParameter(new FilterParameter(colorValue));
                 }
-                else if (TryParseFilterFloat(trimmedArg, out var floatValue))
+                else if (TryParseFloatParameter(trimmedArg, out var floatParameter))
                 {
-                    filterFunction.AddParameter(new FilterParameter(floatValue));
+                    filterFunction.AddParameter(floatParameter);
                 }
             }
         }
 
-        static bool TryParseFilterFloat(string value, out float result)
+        static bool TryParseFloatParameter(string value, out FilterParameter result)
         {
-            if (UxmlUtility.TryParseFloat(value, out result))
+            result = default;
+            if (UxmlUtility.TryParseFloat(value, out var unitlessValue))
+            {
+                result = new FilterParameter(unitlessValue);
                 return true;
+            }
 
             var unitStart = value.Length;
             while (unitStart > 0 && (char.IsLetter(value[unitStart - 1]) || value[unitStart - 1] == '%'))
@@ -1550,7 +1568,7 @@ namespace UnityEditor.UIElements
             {
                 if (string.Equals(StyleSheetUtility.GetDimensionUnitExportString(unit), unitString, StringComparison.OrdinalIgnoreCase))
                 {
-                    result = StyleProperty.ConvertDimensionToFilterFloat(new Dimension(number, unit));
+                    result = new FilterParameter(StyleProperty.ConvertDimensionToFilterFloat(new Dimension(number, unit)), unit);
                     return true;
                 }
             }
@@ -1593,6 +1611,10 @@ namespace UnityEditor.UIElements
                 if (param.type == FilterParameterType.Color)
                 {
                     sb.Append(StyleSheetToUss.ToUssString(param.colorValue));
+                }
+                else if (param.unit != Dimension.Unit.Unitless)
+                {
+                    sb.Append(StyleProperty.ConvertFilterFloatToDimension(param.floatValue, param.unit).ToString());
                 }
                 else
                 {
@@ -2019,9 +2041,10 @@ namespace UnityEditor.UIElements
         public override string ToString(TextShadow value)
         {
             // Following the syntax of: "<length>{2,3} && <color>?"
-            return value.offset.x == value.offset.y
-                ? $"{value.offset.x}px {value.blurRadius}px {k_ColorConverter.ToString(value.color)}"
-                : $"{value.offset.x}px {value.offset.y}px {value.blurRadius}px {k_ColorConverter.ToString(value.color)}";
+            var lengths = value.offset.x == value.offset.y
+                ? FormattableString.Invariant($"{value.offset.x}px {value.blurRadius}px")
+                : FormattableString.Invariant($"{value.offset.x}px {value.offset.y}px {value.blurRadius}px");
+            return lengths + " " + k_ColorConverter.ToString(value.color);
         }
     }
 
@@ -2272,7 +2295,8 @@ namespace UnityEditor.UIElements
                         y = Length.ParseString(parts[1]);
                     break;
                 case 3: //X Y Z value
-                    UxmlUtility.TryParseFloat(parts[2], out z);
+                    if (!UxmlUtility.TryParseFloat(parts[2], out z))
+                        z = Length.ParseString(parts[2]).value;
                     goto case 2; //Parse the first 2 parameters
             }
             return new Translate(x, y, z);

@@ -1216,13 +1216,17 @@ namespace UnityEditor.Search
             }
         }
 
-        internal static string GetListMarkerReplacementText(string currentValue, IEnumerable<string> choices, string iconName = null, Color? color = null)
+        internal const string listMarkerNameArgumentPrefix = "name=";
+
+        internal static string GetListMarkerReplacementText(string currentValue, IEnumerable<string> choices, string iconName = null, Color? color = null, string displayName = null)
         {
             var sb = new StringBuilder($"<$list:{currentValue}, [{string.Join(", ", choices)}]");
             if (!string.IsNullOrEmpty(iconName))
                 sb.Append($", {iconName}");
             if (color.HasValue)
                 sb.Append($", #{ColorUtility.ToHtmlStringRGBA(color.Value)}");
+            if (!string.IsNullOrEmpty(displayName))
+                sb.Append($", {listMarkerNameArgumentPrefix}\"{displayName}\"");
 
             sb.Append("$>");
 
@@ -1602,13 +1606,18 @@ namespace UnityEditor.Search
                 contextualFlags: OpenWithContextualProvidersFlags.UseExplicitProvidersAsNormalProviders | OpenWithContextualProvidersFlags.AddActiveProvidersToContext);
         }
 
+        internal static string GetColorHex(in Color c)
+        {
+            return c.a < 1f ? ColorUtility.ToHtmlStringRGBA(c) : ColorUtility.ToHtmlStringRGB(c);
+        }
+
         internal static string GetPropertyValueForQuery(SerializedProperty prop)
         {
             var value = PropertySelectors.GetSerializedPropertyValue(prop);
             switch(prop.propertyType)
             {
                 case SerializedPropertyType.Color:
-                    return $"#{ColorUtility.ToHtmlStringRGBA((Color)value)}";
+                    return $"#{GetColorHex((Color)value)}";
                 case SerializedPropertyType.ObjectReference:
                 case SerializedPropertyType.ManagedReference:
                 case SerializedPropertyType.ExposedReference:

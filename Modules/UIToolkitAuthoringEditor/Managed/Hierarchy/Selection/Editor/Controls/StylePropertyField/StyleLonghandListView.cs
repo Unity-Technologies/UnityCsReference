@@ -21,6 +21,32 @@ namespace Unity.UIToolkit.Editor;
 internal interface IPropertyMappedAffordanceField
 {
     void GetAffordanceElements(StylePropertyId propertyId, List<FieldAffordanceElement> elements);
+    int GetAffordanceRowIndex(FieldAffordanceElement element);
+}
+
+internal interface IPerRowVariableField
+{
+    string GetRowVariable(StylePropertyId id, int row);
+    void SetRowVariable(StylePropertyId id, int row, string variableName);
+    void SyncVariables(StylePropertyId id, StyleProperty property, StyleSheet sheet);
+    void WriteLonghand(StyleProperty property, StyleSheet sheet, StylePropertyId id);
+    VisualElement GetRowSubField(FieldAffordanceElement element, StylePropertyId id);
+    int GetRowIndex(VisualElement field);
+    bool DefinesRowCount(StylePropertyId id);
+    bool HasPerRowVariables { get; }
+}
+
+internal static class PerRowVariableFieldUtility
+{
+    public static IPerRowVariableField FindAncestor(VisualElement element)
+    {
+        for (var parent = element?.hierarchy.parent; parent != null; parent = parent.hierarchy.parent)
+        {
+            if (parent is IPerRowVariableField field)
+                return field;
+        }
+        return null;
+    }
 }
 
 /// <summary>
@@ -39,6 +65,8 @@ sealed class LonghandDescriptor<TData>
     public IList backingList;
     public object defaultValue;
     public Func<TData, object> read;
+    public List<string> variables;
+    public bool definesRowCount;
     public readonly HashSet<FieldAffordanceElement> affordances = new();
 }
 
@@ -150,7 +178,7 @@ internal abstract class FoldoutLonghandField<TData> : OverrideFoldout
 /// by the subclass <see cref="Descriptors"/> table. Internals use an int bitmask; the typed change enum stays
 /// on the subclass.
 /// </summary>
-internal abstract class StyleLonghandListView<TData> : BindableElement, IPropertyMappedAffordanceField
+internal abstract class StyleLonghandListView<TData> : BindableElement, IPropertyMappedAffordanceField, IPerRowVariableField
 {
     readonly List<TData> m_Data = new();
     readonly Dictionary<string, HashSet<ITrackablePropertyProvider>> m_TrackedProviders = new();
@@ -167,6 +195,8 @@ internal abstract class StyleLonghandListView<TData> : BindableElement, IPropert
     protected abstract FoldoutLonghandField<TData> CreateRow();
     protected abstract TData ComposeData(int index);
     protected abstract TData MakeDefaultData();
+    protected virtual bool PerRowVariables => false;
+    protected virtual void OnRowBound(FoldoutLonghandField<TData> field) {}
 
     // Hook for an imperative host: raised after a user edit has updated the backing lists (and Refresh ran).
     // The animation subclass overrides it to emit its host change event; the authoring host has no override and
@@ -305,6 +335,12 @@ internal abstract class StyleLonghandListView<TData> : BindableElement, IPropert
         if ((m_OverridesMask & d.flag) == 0 || d.backingList.Count < m_Data.Count)
             Transfer(d.flag);
 
+        if (d.variables != null)
+        {
+            PadVariables(d, m_Data.Count);
+            d.variables[index] = null;
+        }
+
         d.backingList[index] = d.read(value);
         NotifyPropertyChanged(d.bindingId);
     }
@@ -343,6 +379,11 @@ internal abstract class StyleLonghandListView<TData> : BindableElement, IPropert
                 continue;
             if (d.backingList.Count < m_Data.Count)
                 Transfer(d.flag);
+            if (d.variables != null)
+            {
+                PadVariables(d, d.backingList.Count);
+                d.variables.Add(null);
+            }
             d.backingList.Add(d.defaultValue);
             NotifyPropertyChanged(d.bindingId);
         }
@@ -374,11 +415,21 @@ internal abstract class StyleLonghandListView<TData> : BindableElement, IPropert
         if (selection.Count == 0)
             selection.Add(m_Data.Count - 1);
 
+        foreach (var d in Descriptors)
+        {
+            if (d.variables != null)
+                PadVariables(d, m_Data.Count);
+        }
+
         for (var i = selection.Count - 1; i >= 0; --i)
         {
             var selectedId = selection[i];
             if (selectedId >= 0 && selectedId < m_Data.Count)
-                m_Data.RemoveAt(selection[i]);
+            {
+                m_Data.RemoveAt(selectedId);
+                foreach (var d in Descriptors)
+                    d.variables?.RemoveAt(selectedId);
+            }
         }
 
         listView.ClearSelection();
@@ -391,6 +442,14 @@ internal abstract class StyleLonghandListView<TData> : BindableElement, IPropert
         if (m_Data.Count == 0)
         {
             m_Data.Add(MakeDefaultData());
+            foreach (var d in Descriptors)
+            {
+                if (d.variables != null)
+                {
+                    d.variables.Clear();
+                    d.variables.Add(null);
+                }
+            }
             m_ListView.allowRemove = false;
             mask = AllMask;
             cleared = true;
@@ -419,6 +478,7 @@ internal abstract class StyleLonghandListView<TData> : BindableElement, IPropert
                 affordance.populateMenuItems = populateMenu;
         }
 
+        OnRowBound(field);
         ScheduleAffordanceBindingUpdate();
     }
 
@@ -505,6 +565,126 @@ internal abstract class StyleLonghandListView<TData> : BindableElement, IPropert
                 return false;
         }
         return true;
+    }
+
+    static void PadVariables(LonghandDescriptor<TData> d, int count)
+    {
+        var variables = d.variables;
+        var original = variables.Count;
+        if (original > count)
+            variables.RemoveRange(count, original - count);
+        for (var i = original; i < count; ++i)
+            variables.Add(original == 0 || d.definesRowCount ? null : variables[i % original]);
+    }
+
+    LonghandDescriptor<TData> FindDescriptor(StylePropertyId id)
+    {
+        foreach (var d in Descriptors)
+        {
+            if (d.stylePropertyId == id)
+                return d;
+        }
+        return null;
+    }
+
+    public string GetRowVariable(StylePropertyId id, int row)
+    {
+        var variables = FindDescriptor(id)?.variables;
+        return variables != null && row >= 0 && row < variables.Count ? variables[row] : null;
+    }
+
+    public void SetRowVariable(StylePropertyId id, int row, string variableName)
+    {
+        var d = FindDescriptor(id);
+        if (d?.variables == null || row < 0 || row >= m_Data.Count)
+            return;
+
+        if ((m_OverridesMask & d.flag) == 0 || d.backingList.Count < m_Data.Count)
+            Transfer(d.flag);
+        PadVariables(d, m_Data.Count);
+        if (d.variables[row] == variableName)
+            return;
+
+        d.variables[row] = variableName;
+        NotifyPropertyChanged(d.bindingId);
+    }
+
+    public void SyncVariables(StylePropertyId id, StyleProperty property, StyleSheet sheet)
+    {
+        var d = FindDescriptor(id);
+        if (d?.variables == null)
+            return;
+
+        using var pooledNames = ListPool<string>.Get(out var names);
+        if (property != null && sheet != null && property.requireVariableResolve)
+        {
+            property.GetManipulator(sheet).GetVariableReferences(names);
+
+            var original = names.Count;
+            for (var i = original; original > 0 && !d.definesRowCount && i < m_Data.Count; ++i)
+                names.Add(names[i % original]);
+        }
+
+        if (VariablesEqual(d.variables, names))
+            return;
+
+        d.variables.Clear();
+        d.variables.AddRange(names);
+        Refresh();
+    }
+
+    static bool VariablesEqual(List<string> lhs, List<string> rhs)
+    {
+        var count = Math.Max(lhs.Count, rhs.Count);
+        for (var i = 0; i < count; ++i)
+        {
+            var a = i < lhs.Count ? lhs[i] : null;
+            var b = i < rhs.Count ? rhs[i] : null;
+            if (a != b)
+                return false;
+        }
+        return true;
+    }
+
+    public void WriteLonghand(StyleProperty property, StyleSheet sheet, StylePropertyId id)
+    {
+        var d = FindDescriptor(id);
+        if (d == null)
+            return;
+
+        property.ClearValue();
+        property.requireVariableResolve = false;
+        var manipulator = property.GetManipulator(sheet);
+        for (var i = 0; i < d.backingList.Count; ++i)
+        {
+            if (i > 0)
+                manipulator.AddCommaSeparator();
+
+            var variable = d.variables != null && i < d.variables.Count ? d.variables[i] : null;
+            if (!string.IsNullOrEmpty(variable))
+                manipulator.AddVariableReference(variable);
+            else
+                AddTypedValue(manipulator, d.backingList[i]);
+        }
+    }
+
+    protected virtual void AddTypedValue(StyleProperty.Manipulator manipulator, object value)
+    {
+    }
+
+    public virtual VisualElement GetRowSubField(FieldAffordanceElement element, StylePropertyId id) => null;
+
+    public int GetRowIndex(VisualElement field) => field?.GetFirstAncestorOfType<FoldoutLonghandField<TData>>()?.index ?? -1;
+
+    public bool DefinesRowCount(StylePropertyId id) => FindDescriptor(id)?.definesRowCount ?? false;
+
+    public bool HasPerRowVariables => PerRowVariables;
+
+    public int GetAffordanceRowIndex(FieldAffordanceElement element)
+    {
+        if (!PerRowVariables)
+            return -1;
+        return element.GetFirstAncestorOfType<FoldoutLonghandField<TData>>()?.index ?? -1;
     }
 
     public void GetAffordanceElements(StylePropertyId propertyId, List<FieldAffordanceElement> elements)

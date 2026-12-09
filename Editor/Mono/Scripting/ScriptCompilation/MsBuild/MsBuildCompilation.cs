@@ -48,6 +48,7 @@ partial class MsBuildCompilation
     internal class CompilationAssembly
     {
         public string Name;
+        public string OutputPath;
         public List<string> ReferencedAssemblyNames;
     }
 
@@ -482,7 +483,7 @@ partial class MsBuildCompilation
 
         var buildResult = await buildTask;
         UnityMSBuildLogger.LogProjectCacheSummary(buildResult);
-        return BuildScriptCompilationMessages(buildResult);
+        return BuildScriptCompilationMessages(buildResult, configuration);
     }
 
     // Map EditorCompilationInterface.GetManagedCodeVariantOptions to the MSBuild flags
@@ -523,7 +524,7 @@ partial class MsBuildCompilation
         return options;
     }
 
-    private static CompilationMessages BuildScriptCompilationMessages(BuildResultMessage buildResult)
+    private static CompilationMessages BuildScriptCompilationMessages(BuildResultMessage buildResult, string configuration)
     {
         var assemblies = new List<CompilationAssembly>();
         var messages = new List<CompilationMessage>();
@@ -538,6 +539,7 @@ partial class MsBuildCompilation
                 assemblies.Add(new CompilationAssembly
                 {
                     Name = projectResult.AssemblyName,
+                    OutputPath = Path.GetFullPath(Path.Combine("Library", "MSBuild", "artifacts", "Publish", configuration, projectResult.AssemblyName + ".dll")),
                     ReferencedAssemblyNames = new List<string>(projectResult.GetReferencedAssemblyNames())
                 });
             }

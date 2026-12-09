@@ -39,7 +39,7 @@ namespace Unity.ProjectAuditor.Editor.Core
                 new PropertyDefinition { Type = PropertyType.Path, Name = "Path", MaxAutoWidth = 500 },
                 new PropertyDefinition { Type = PropertyTypeUtil.FromCustom(GameObjectProperty.Asset), Name = "Asset", MaxAutoWidth = 500 },
                 new PropertyDefinition { Type = PropertyType.Descriptor, Name = "Descriptor", IsDefaultGroup = true},
-                new PropertyDefinition { Type = PropertyType.IsIgnored, Name = "Ignored"},
+                new PropertyDefinition { Type = PropertyType.IsIgnored, Name = "Ignored", IsHidden = true},
             ]
         };
 

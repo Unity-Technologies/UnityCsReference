@@ -248,6 +248,8 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                     ? Styles.NoItemsMatchFilters
                     : string.Format(Styles.NoItemsFound, m_Desc.DisplayName);
                 m_Rows.Add(new TreeViewItem(0, 0, message));
+                state.selectedIDs.Clear();
+                state.lastClickedID = default;
                 return m_Rows;
             }
 
@@ -383,9 +385,29 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                     m_Rows.Add(item);
                 }
             }
+            RemoveHiddenItemsFromSelection(filteredItems);
             SortIfNeeded(m_Rows);
 
             return m_Rows;
+        }
+
+        // Selected IDs are resolved against all issues, so issues hidden by the filters must be deselected
+        void RemoveHiddenItemsFromSelection(IssueTableItem[] filteredItems)
+        {
+            if (state.selectedIDs.Count == 0)
+                return;
+
+            var visibleIds = new HashSet<int>();
+            foreach (var item in filteredItems)
+                visibleIds.Add(item.id);
+            foreach (var row in m_Rows)
+                visibleIds.Add(row.id);
+
+            state.selectedIDs.RemoveAll(id => !visibleIds.Contains(id));
+
+            // Shift-clicking the last clicked item keeps the current selection, so a hidden one must be forgotten
+            if (!visibleIds.Contains(state.lastClickedID))
+                state.lastClickedID = default;
         }
 
         protected override IList<int> GetAncestors(int id)
@@ -469,12 +491,17 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             return label;
         }
 
+        internal static bool TryGetGroupCountRect(Rect cellRect, float nameWidth, out Rect countRect)
+        {
+            countRect = cellRect;
+            countRect.xMin += nameWidth;
+            // A negative-width rect is not clipped, so the count would be drawn over the next columns
+            return countRect.width > 0;
+        }
+
         void CellGUI(Rect cellRect, TreeViewItem treeViewItem, int columnIndex, ref RowGUIArgs args)
         {
             var property = m_Layout.Properties[columnIndex];
-            if (property.IsHidden)
-                return;
-
             var propertyType = property.Type;
             var labelStyle = SharedStyles.LabelWithDynamicSize;
             var item = treeViewItem as IssueTableItem;
@@ -508,26 +535,17 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                     var guiContent = new GUIContent(item.GetDisplayName());
                     EditorGUI.LabelField(cellRect, guiContent, labelStyle);
 
-                    cellRect.xMax -= labelStyle.CalcSize(guiContent).x;
-
-                    string itemString = item.NumVisibleChildren == 1 ? "Item" : "Items";
-                    itemString = $"{item.NumVisibleChildren} {itemString}";
-
-                    if (showIgnoredIssues)
+                    if (TryGetGroupCountRect(cellRect, labelStyle.CalcSize(guiContent).x, out var countRect))
                     {
-                        string label = item.NumIgnoredChildren > 0 ? $"({itemString}, including {item.NumIgnoredChildren} Ignored)" : $"({itemString})";
-                        EditorGUI.LabelField(new Rect(cellRect)
-                        {
-                            x = labelStyle.CalcSize(guiContent).x + contentIndent
-                        }, label, SharedStyles.LabelGreyWithDynamicSize);
-                    }
-                    else
-                    {
-                        string label = item.NumIgnoredChildren > 0 ? $"({itemString}, {item.NumIgnoredChildren} Ignored and hidden)" : $"({itemString})";
-                        EditorGUI.LabelField(new Rect(cellRect)
-                        {
-                            x = labelStyle.CalcSize(guiContent).x + contentIndent
-                        }, label, SharedStyles.LabelGreyWithDynamicSize);
+                        string itemString = item.NumVisibleChildren == 1 ? "Item" : "Items";
+                        itemString = $"{item.NumVisibleChildren} {itemString}";
+
+                        string label;
+                        if (showIgnoredIssues)
+                            label = item.NumIgnoredChildren > 0 ? $"({itemString}, including {item.NumIgnoredChildren} Ignored)" : $"({itemString})";
+                        else
+                            label = item.NumIgnoredChildren > 0 ? $"({itemString}, {item.NumIgnoredChildren} Ignored and hidden)" : $"({itemString})";
+                        EditorGUI.LabelField(countRect, label, SharedStyles.LabelGreyWithDynamicSize);
                     }
                 }
                 else if (PropertyTypeUtil.IsCustom(property.Type))
@@ -622,6 +640,11 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                     case PropertyType.Filename:
                         // display fullpath as tooltip
                         EditorGUI.LabelField(cellRect, new GUIContent(issue.GetProperty(PropertyType.Filename), issue.GetProperty(PropertyType.Path)), labelStyle);
+                        break;
+
+                    case PropertyType.IsIgnored:
+                        if (issue.IsIgnored)
+                            EditorGUI.LabelField(cellRect, Utility.GetIcon(Utility.IconType.WhiteCheckMark), labelStyle);
                         break;
 
                     default:
@@ -1100,9 +1123,6 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                 }
 
                 var property = m_Layout.Properties[columnIndex];
-                if (property.IsHidden)
-                    return 0;
-
                 var propertyType = property.Type;
 
                 if (PropertyTypeUtil.IsCustom(propertyType))

@@ -77,6 +77,7 @@ namespace Unity.GraphToolkit.Editor
         readonly ModelView m_StateView;
 
         float m_ExtraMargin;
+        Vector2 m_ConnectorStatePosition;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="StateBorder"/> class.
@@ -181,6 +182,7 @@ namespace Unity.GraphToolkit.Editor
         void OnGeometryChanged(GeometryChangedEvent e)
         {
             UpdateAnchorBand();
+            ApplyConnectorPosition();
         }
 
         /// <summary>
@@ -217,8 +219,17 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="position">The position, in the local coordinate system.</param>
         void SetConnectorPosition(Vector2 position)
         {
-            m_Connector.style.left = position.x - k_CircleDiameter / 2;
-            m_Connector.style.top = position.y - k_CircleDiameter / 2;
+            m_ConnectorStatePosition = this.ChangeCoordinatesTo(m_StateView, position);
+            ApplyConnectorPosition();
+        }
+
+        // The border is resized as the view zooms, so the connector is kept relative to the state instead.
+        void ApplyConnectorPosition()
+        {
+            var position = m_StateView.ChangeCoordinatesTo(this, m_ConnectorStatePosition);
+            // The stylesheet's translate centers the connector on this point.
+            m_Connector.style.left = position.x;
+            m_Connector.style.top = position.y;
 
             m_Connector.MarkDirtyRepaint();
         }
@@ -334,11 +345,6 @@ namespace Unity.GraphToolkit.Editor
                 MouseReleasesConnector();
         }
 
-        void DisplayConnectorUnderMouse(IMouseEvent evt)
-        {
-            DisplayConnectorNear(evt.mousePosition);
-        }
-
         // Snaps the connector dot to the border near a world position, hiding it for a position that is
         // inside the state rather than in the band along its edge.
         void DisplayConnectorNear(Vector2 worldPosition)
@@ -390,24 +396,40 @@ namespace Unity.GraphToolkit.Editor
 
                 if (m_SavedConnectorIsShown)
                 {
-                    var connectorRect = m_Connector.layout;
-                    m_SavedConnectorPosition = new Vector2(connectorRect.xMin + k_CircleDiameter / 2, connectorRect.yMin + k_CircleDiameter / 2);
+                    m_SavedConnectorPosition = m_ConnectorStatePosition;
                     m_SavedConnectorManipulationMode = m_VisibilityUssClassCache == manipulationModeUssClassName;
                 }
             }
         }
 
-        void MouseUpdateConnector(IMouseEvent evt)
+        /// <summary>
+        /// Makes the connector dot follow the mouse again, starting from a position.
+        /// </summary>
+        /// <remarks>
+        /// The border stops following the mouse while the left button is held. Call this once the button is
+        /// released over the border, so the connector stays visible without waiting for the next mouse move.
+        /// </remarks>
+        /// <param name="worldPosition">The mouse position, in world space.</param>
+        public void ResumeConnectorUnderMouse(Vector2 worldPosition)
+        {
+            if (!ContainsPoint(this.WorldToLocal(worldPosition)))
+                return;
+
+            MouseAcquiresConnector();
+            MouseUpdateConnector(worldPosition);
+        }
+
+        void MouseUpdateConnector(Vector2 mousePosition)
         {
             if (m_IsBorderHovered)
             {
                 // Snap the connector dot if it's hovering over a transition endpoint, otherwise place it at mouse position
-                if (GetTransitionUnderMouse(evt.mousePosition, out var transition, true))
+                if (GetTransitionUnderMouse(mousePosition, out var transition, true))
                 {
                     var isSingleStateTransition = (transition.Model as TransitionSupportModel)?.IsSelfTransition ?? false;
                     if (isSingleStateTransition)
                     {
-                        DisplayConnectorUnderMouse(evt);
+                        DisplayConnectorNear(mousePosition);
                     }
                     else
                     {
@@ -416,7 +438,7 @@ namespace Unity.GraphToolkit.Editor
                 }
                 else
                 {
-                    DisplayConnectorUnderMouse(evt);
+                    DisplayConnectorNear(mousePosition);
                 }
             }
         }
@@ -434,7 +456,8 @@ namespace Unity.GraphToolkit.Editor
         {
             if (m_SavedConnectorIsShown)
             {
-                SetConnectorPosition(m_SavedConnectorPosition);
+                m_ConnectorStatePosition = m_SavedConnectorPosition;
+                ApplyConnectorPosition();
                 ShowConnector(m_SavedConnectorManipulationMode);
             }
             else
@@ -444,16 +467,24 @@ namespace Unity.GraphToolkit.Editor
         }
 
 
+        // Enter and leave events sent because the element under the mouse changed report no pressed
+        // buttons, so a drag is also detected by the mouse being captured.
+        bool IsMouseDragging(IMouseEvent evt)
+        {
+            return (evt.pressedButtons & 1 << ((int)MouseButton.LeftMouse)) != 0 ||
+                panel?.GetCapturingElement(PointerId.mousePointerId) != null;
+        }
+
         void OnMouseEnter(MouseEnterEvent evt)
         {
             if (evt.target != this)
                 return;
 
-            // Do not update the connector dot position if left mouse is held down
-            if ((evt.pressedButtons & 1 << ((int)MouseButton.LeftMouse)) == 0)
+            // Do not update the connector dot position while dragging
+            if (!IsMouseDragging(evt))
             {
                 MouseAcquiresConnector();
-                MouseUpdateConnector(evt);
+                MouseUpdateConnector(evt.mousePosition);
             }
         }
 
@@ -462,8 +493,8 @@ namespace Unity.GraphToolkit.Editor
             if (evt.target != this)
                 return;
 
-            // Do not update the connector dot position if left mouse is held down
-            if ((evt.pressedButtons & 1 << ((int)MouseButton.LeftMouse)) == 0)
+            // Do not update the connector dot position while dragging
+            if (!IsMouseDragging(evt))
             {
                 MouseReleasesConnector();
             }
@@ -471,10 +502,10 @@ namespace Unity.GraphToolkit.Editor
 
         void OnMouseMove(MouseMoveEvent evt)
         {
-            // Do not update the connector dot position if left mouse is held down
-            if ((evt.pressedButtons & 1 << ((int)MouseButton.LeftMouse)) == 0)
+            // Do not update the connector dot position while dragging
+            if (!IsMouseDragging(evt))
             {
-                MouseUpdateConnector(evt);
+                MouseUpdateConnector(evt.mousePosition);
             }
         }
 

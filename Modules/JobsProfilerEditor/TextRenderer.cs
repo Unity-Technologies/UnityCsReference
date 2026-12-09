@@ -42,6 +42,10 @@ internal struct VisibleText
     internal float width;
     /// Time in miliseconds for this sample
     internal float timeMs;
+    /// Fade toward the background color (0 - 1)
+    internal float fade;
+    /// Frame that holds the strings for this event
+    internal int frameCacheIndex;
     /// Category of the event
     internal ushort categoryId;
     /// Alpha value used for calculating the color (0 - 255)
@@ -107,6 +111,7 @@ internal class MathUtils
 internal struct CalculateVisibleLabel : IJob
 {
     const float k_BorderSize = 2.0f;
+    const float k_OutsideSelectedFade = 0.8f;
     internal const int kBatchCount = 32;
     [ReadOnly]
     internal NativeList<ProfilingEvent> m_events;
@@ -130,6 +135,14 @@ internal struct CalculateVisibleLabel : IJob
     internal bool m_useFilter;
     [ReadOnly]
     internal byte m_frameInfoIndex;
+    [ReadOnly]
+    internal NativeHashMap<long, EventRef> m_continuations;
+    [ReadOnly]
+    internal NativeHashMap<long, EventRef> m_selectionContinuations;
+    [ReadOnly]
+    internal NativeHashMap<long, float> m_headEndTimes;
+    [ReadOnly]
+    internal NativeList<EventRef> m_sources;
     /// Output
     [WriteOnly]
     internal NativeList<VisibleText> m_output;
@@ -158,21 +171,26 @@ internal struct CalculateVisibleLabel : IJob
             if (profEvent.level >= currentMaxDepth - 0.5f)
                 continue;
 
+            long eventKey = ((long)m_frameIndex.frameCacheIndex << 32) | (uint)eventIndex;
+
+            if (m_continuations.ContainsKey(eventKey) || m_headEndTimes.ContainsKey(eventKey))
+                continue;
+
+            float eventTime = profEvent.time;
+
             float2 posLocal = new float2(profEvent.startTime + m_frameIndex.time, threadOffset + profEvent.level);
-            float2 sizeLocal = new float2(profEvent.time, m_settings.invYBarSize);
+            float2 sizeLocal = new float2(eventTime, m_settings.invYBarSize);
             float2 cornerLocal = posLocal + sizeLocal;
 
             float2 pos = (posLocal * scale) + trans;
             float2 corner = (cornerLocal * scale) + trans;
             float2 size = corner - pos;
 
-            Rect barRect = new Rect(pos.x, pos.y, size.x, size.y);
-
             const float kMinSize = 32.0f;
             const float kMinFadedSize = 4.0f;
 
             // Make sure the bar is within the window otherwise we skip render it
-            if (size.x < kMinSize || !m_settings.windowRect.Overlaps(barRect))
+            if (size.x < kMinSize || !GenerateMeshJob.OverlapsWindow(m_settings.windowRect, pos, corner))
                 continue;
 
             // Check if event is filtered out (will be rendered dimmed)
@@ -195,11 +213,39 @@ internal struct CalculateVisibleLabel : IJob
                 pos.x = 0.0f;
             }
 
+            float scaleX = m_settings.mat.c0.x;
+            float transX = m_settings.mat.c3.x;
+            float selectedStart = (m_frameIndex.selectedStart * scaleX) + transX;
+            float selectedEnd = (m_frameIndex.selectedEnd * scaleX) + transX;
+            float textFade = k_OutsideSelectedFade;
+            float barEnd = pos.x + size.x;
+
+            if (barEnd > selectedStart && pos.x < selectedEnd)
+            {
+                textFade = 0.0f;
+
+                if (pos.x < selectedStart)
+                {
+                    size.x = barEnd - selectedStart;
+                    pos.x = selectedStart;
+                }
+            }
+
+            var source = m_sources.Length > 0 ? m_sources[eventIndex] : new EventRef { frameCacheIndex = m_frameIndex.frameCacheIndex, eventIndex = eventIndex };
+
+            if (source.frameCacheIndex == m_frameIndex.activeFrameCacheIndex)
+                textFade = 0.0f;
+
             float alpha = math.clamp((size.x - kMinSize) * 1.0f / 64.0f, 0.0f, 1.0f);
 
             if (m_jobSelection.state == JobSelection.State.Selected)
             {
-                if ((m_frameIndex.frameCacheIndex != m_jobSelection.frameIndex) || (m_jobSelection.eventIndex != eventIndex))
+                var selected = new EventRef { frameCacheIndex = m_jobSelection.frameIndex, eventIndex = m_jobSelection.eventIndex };
+
+                if (m_selectionContinuations.IsCreated && m_selectionContinuations.TryGetValue(selected.key, out var head))
+                    selected = head;
+
+                if (!selected.Equals(source))
                     alpha *= 0.5f;
             }
 
@@ -207,7 +253,7 @@ internal struct CalculateVisibleLabel : IJob
             if (isFilteredOut)
                 alpha *= 0.35f;
 
-            ulong key = (((ulong)m_frameIndex.frameCacheIndex) << 32) | (ulong)(uint)eventIndex;
+            ulong key = (((ulong)source.frameCacheIndex) << 32) | (ulong)(uint)source.eventIndex;
 
             var output  = new VisibleText
             {
@@ -217,7 +263,9 @@ internal struct CalculateVisibleLabel : IJob
                 alpha = (byte)(alpha * 255.0f),
                 markerId = profEvent.markerId,
                 width = size.x - (k_BorderSize * 2),
-                timeMs = profEvent.time,
+                timeMs = eventTime,
+                fade = textFade,
+                frameCacheIndex = source.frameCacheIndex,
                 frameInfoIndex = m_frameInfoIndex,
             };
 
@@ -239,7 +287,7 @@ internal struct CalculateVisibleLabel : IJob
             if (m_threadOffsets.TryGetValue(thread.threadId, out threadPos))
             {
                 // Skip text for folded preview mode (compact bars don't show text)
-                if (threadPos.visibility == ThreadVisibility.Preview)
+                if (threadPos.visibility == ThreadVisibility.Preview && threadPos.previewHeight < 1.0f)
                     continue;
 
                 float startY = (threadPos.offset * scale) + trans;
@@ -286,6 +334,7 @@ internal struct CalculateLabelUpdatesJob : IJob
     internal NativeArray<uint> m_frameCounts;
     /// This allows us to check if we have a key to remove when allocating a new slot
     internal NativeArray<ulong> m_lookupKeys;
+    internal NativeArray<float> m_lastTimeMs;
 
     [ReadOnly]
     internal Color m_backgroundColor;
@@ -389,7 +438,7 @@ internal struct CalculateLabelUpdatesJob : IJob
             if (m_labelLookup.TryGetValue(key, out index))
             {
                 // Update the index with the current frame
-                m_updateIndices[index] = (byte)UpdateType.Position;
+                m_updateIndices[index] = (byte)(m_lastTimeMs[index] != textInfo.timeMs ? UpdateType.TextPos : UpdateType.Position);
             }
             else
             {
@@ -406,7 +455,7 @@ internal struct CalculateLabelUpdatesJob : IJob
             FrameIndex frameIndex = m_frameIndices[textInfo.frameInfoIndex];
 
             float alpha = textInfo.alpha * 1.0f / 255.0f;
-            float fade = frameIndex.fade;
+            float fade = textInfo.fade;
 
             Color startColor = m_textColor;
             // Fade toward background color to match bar fading
@@ -421,11 +470,12 @@ internal struct CalculateLabelUpdatesJob : IJob
             Color textColor = Color.Lerp(startColor, endColor, fade);
 
             m_frameCounts[index] = m_updateFrame;
+            m_lastTimeMs[index] = textInfo.timeMs;
             m_timelineText[index] = new TimelineText
             {
                 pos = textInfo.pos,
                 color = textColor,
-                frameIndex = frameIndex.frameCacheIndex,
+                frameIndex = textInfo.frameCacheIndex,
                 markerId = textInfo.markerId,
                 width = textInfo.width,
                 timeMs = textInfo.timeMs,
@@ -475,6 +525,8 @@ internal class TextRenderer : IDisposable
 {
     NativeArray<byte> m_updateIndices;
     NativeList<VisibleText> m_visibleTexts;
+
+    internal NativeList<VisibleText> visibleTexts => m_visibleTexts;
     NativeArray<TimelineText> m_timelineTexts;
     NativeHashMap<ulong, int> m_labelLookup;
     /// For the above table lookup this table shows at which frame something
@@ -483,6 +535,7 @@ internal class TextRenderer : IDisposable
     NativeArray<uint> m_frameCounts;
     /// This allows us to check if we have a key to remove when allocating a new slot
     NativeArray<ulong> m_lookupKeys;
+    NativeArray<float> m_lastTimeMs;
     List<WrapText> m_barLabels;
     int m_currentFrame = 0;
 
@@ -496,6 +549,7 @@ internal class TextRenderer : IDisposable
         m_labelLookup = new NativeHashMap<ulong, int>(k_CacheTextElements, Allocator.Persistent);
         m_frameCounts = new NativeArray<uint>(k_CacheTextElements, Allocator.Persistent);
         m_lookupKeys = new NativeArray<ulong>(k_CacheTextElements, Allocator.Persistent);
+        m_lastTimeMs = new NativeArray<float>(k_CacheTextElements, Allocator.Persistent);
         m_barLabels = new List<WrapText>(k_CacheTextElements);
         m_visibleTexts = new NativeList<VisibleText>(k_CacheTextElements, Allocator.Persistent);
 
@@ -542,6 +596,10 @@ internal class TextRenderer : IDisposable
             m_threads = frame.threads,
             m_output = m_visibleTexts,
             m_frameInfoIndex = frameInfoIndex,
+            m_continuations = frameInfo.continuations,
+            m_selectionContinuations = frameInfo.selectionContinuations,
+            m_headEndTimes = frameInfo.headEndTimes,
+            m_sources = frameInfo.sources,
         };
 
         return job.Schedule(dependency);
@@ -559,6 +617,7 @@ internal class TextRenderer : IDisposable
             m_labelLookup = m_labelLookup,
             m_frameCounts = m_frameCounts,
             m_lookupKeys = m_lookupKeys,
+            m_lastTimeMs = m_lastTimeMs,
             m_backgroundColor = backgroundColor,
             m_textColor = textColor,
         };
@@ -620,6 +679,7 @@ internal class TextRenderer : IDisposable
         m_labelLookup.Dispose();
         m_frameCounts.Dispose();
         m_lookupKeys.Dispose();
+        m_lastTimeMs.Dispose();
         m_updateIndices.Dispose();
         m_visibleTexts.Dispose();
     }

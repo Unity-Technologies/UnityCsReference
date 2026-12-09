@@ -70,8 +70,6 @@ namespace UnityEngine.UIElements.StyleSheets
         // limitation-tripping gradient is applied to many elements.
         [NoAutoStaticsCleanup] // one-shot warning flags; safe to persist across reload
         static bool s_WarnedRadialPositionUnit;
-        [NoAutoStaticsCleanup] // one-shot warning flags; safe to persist across reload
-        static bool s_WarnedPixelStopPosition;
 
         // Styles re-resolve on every hover/layout/animation change, so a missing asset baked into a
         // sheet would otherwise warn on each pass. A reimport reuses the sheet's EntityId and so
@@ -749,16 +747,8 @@ namespace UnityEngine.UIElements.StyleSheets
                         }
                         else if (dim.unit == Dimension.Unit.Pixel)
                         {
-                            // Pixel-positioned stops can't be resolved against the element size at bake
-                            // time (the atlas is size-independent). Consume the token and treat the stop
-                            // as auto-distributed so the gradient still looks sensible.
-                            if (!s_WarnedPixelStopPosition)
-                            {
-                                s_WarnedPixelStopPosition = true;
-                                Debug.LogWarning(
-                                    "Pixel-positioned gradient stops (e.g. `red 10px`) aren't supported; " +
-                                    "the position is dropped and the stop is auto-distributed.");
-                            }
+                            position = dim.value;
+                            gotPosition = true;
                             cursor++;
                         }
                     }
@@ -801,18 +791,33 @@ namespace UnityEngine.UIElements.StyleSheets
                 while (next < stops.Count && !hasExplicitPosition[next]) next++;
                 if (next >= stops.Count) break; // shouldn't happen given anchoring above
                 int gap = next - prev;
+                // CSS moves a stop placed before an earlier one up to it before spreading, so the gap starts at the
+                // farthest stop so far. Comparing them needs one unit; a stop at 0 is at the same place in either.
+                bool sameUnit = true;
+                float start = float.NegativeInfinity;
+                for (int k = 0; k <= prev; k++)
+                {
+                    sameUnit &= stops[k].positionIsPercent == stops[next].positionIsPercent || stops[k].position == 0f;
+                    start = Mathf.Max(start, stops[k].position);
+                }
+                float end = Mathf.Max(start, stops[next].position);
                 for (int j = prev + 1; j < next; j++)
                 {
-                    float t = (float)(j - prev) / gap;
                     var s = stops[j];
-                    // Percent-positioned stops only; pixel positions stay as-authored.
-                    if (!hasExplicitPosition[j])
+                    if (sameUnit)
                     {
-                        s.position = Mathf.Lerp(stops[prev].position, stops[next].position, t);
-                        s.positionIsPercent = stops[prev].positionIsPercent && stops[next].positionIsPercent;
-                        stops[j] = s;
-                        hasExplicitPosition[j] = true;
+                        s.position = Mathf.Lerp(start, end, (float)(j - prev) / gap);
+                        s.positionIsPercent = stops[next].positionIsPercent;
                     }
+                    else
+                    {
+                        // Spreading between a pixel and a percentage neighbor needs the element's size.
+                        s.position = stops[prev].position;
+                        s.positionIsPercent = stops[prev].positionIsPercent;
+                        s.positionIsAuto = true;
+                    }
+                    stops[j] = s;
+                    hasExplicitPosition[j] = true;
                 }
                 i = next - 1;
             }
@@ -870,8 +875,9 @@ namespace UnityEngine.UIElements.StyleSheets
                         }
                         fraction = 0.5f;
                     }
-                    if (float.IsNaN(pendingX)) pendingX = fraction;
-                    else if (float.IsNaN(pendingY)) pendingY = fraction;
+                    // A second length is vertical (`center 25%`) unless a vertical keyword came first (`top 25%`).
+                    if (read == 0 || !float.IsNaN(pendingY)) pendingX = fraction;
+                    else pendingY = fraction;
                     cursor++;
                     read++;
                     continue;
@@ -1091,6 +1097,70 @@ namespace UnityEngine.UIElements.StyleSheets
             return entry;
         }
 
+        // Authored form of a track list: repeat(<count>, <single track>) stays one entry; any other repeat() group is expanded.
+        public void ReadGridTrackTemplate(List<GridTrackTemplateEntry> result, int index)
+        {
+            result.Clear();
+            var group = new List<GridTrackSize>();
+            while (index < valueCount)
+            {
+                var handle = m_Values[m_CurrentValueIndex + index].handle;
+                if (handle.valueType == StyleValueType.Function && (StyleValueFunction)GetValue(index).handle.valueIndex == StyleValueFunction.Repeat)
+                {
+                    ++index;
+                    int argCount = ReadInt(index++);
+                    if (GetValueType(index) != StyleValueType.Float && GetValueType(index) != StyleValueType.Dimension)
+                    {
+                        var firstVal = m_Values[m_CurrentValueIndex + index];
+                        var kw = firstVal.sheet.ReadAsString(firstVal.handle);
+                        bool autoFill = string.Equals(kw, "auto-fill", StringComparison.OrdinalIgnoreCase);
+                        ++index;
+                        if (index < valueCount && GetValueType(index) == StyleValueType.CommaSeparator) ++index;
+                        var pattern = index < valueCount ? ReadTrackEntry(ref index) : GridTrackSize.Auto();
+                        result.Add(new GridTrackTemplateEntry(autoFill ? GridTrackSize.RepeatAutoFill(pattern) : GridTrackSize.RepeatAutoFit(pattern)));
+                        continue;
+                    }
+
+                    int count = Math.Max(0, ReadInt(index++));
+                    group.Clear();
+                    for (int arg = 1; arg < argCount; ++arg)
+                    {
+                        if (GetValueType(index) == StyleValueType.CommaSeparator) { ++index; continue; }
+                        group.Add(ReadTrackEntry(ref index));
+                    }
+                    if (group.Count == 1 && count > 0)
+                    {
+                        result.Add(new GridTrackTemplateEntry(group[0], count));
+                    }
+                    else
+                    {
+                        for (int r = 0; r < count; ++r)
+                            foreach (var track in group)
+                                result.Add(new GridTrackTemplateEntry(track));
+                    }
+                }
+                else if (handle.valueType == StyleValueType.Function)
+                {
+                    result.Add(new GridTrackTemplateEntry(ReadTrackEntry(ref index)));
+                }
+                else if (handle.valueType == StyleValueType.Keyword)
+                {
+                    var kw = m_Values[m_CurrentValueIndex + index].sheet.ReadKeyword(handle);
+                    ++index;
+                    if (kw == StyleValueKeyword.Auto) result.Add(new GridTrackTemplateEntry(GridTrackSize.Auto()));
+                }
+                else if (handle.valueType == StyleValueType.CommaSeparator)
+                {
+                    ++index;
+                }
+                else
+                {
+                    result.Add(new GridTrackTemplateEntry(ReadSingleTrack(index)));
+                    ++index;
+                }
+            }
+        }
+
         // CSS Grid track list: grid-template-columns/rows, grid-auto-columns/rows.
         // Space-separated (no CommaSeparator between top-level items). Handles single tracks plus
         // the minmax(), fit-content() and repeat() track functions.
@@ -1246,21 +1316,13 @@ namespace UnityEngine.UIElements.StyleSheets
                     {
                         if (isColor)
                         {
-                            args[providedArgs] = new FilterParameter()
-                            {
-                                type = FilterParameterType.Color,
-                                colorValue = ReadColor(index)
-                            };
+                            args[providedArgs] = new FilterParameter(ReadColor(index));
                         }
                         else
                         {
                             var dimValue = GetValue(index);
                             var dim = dimValue.sheet.ReadDimension(dimValue.handle);
-                            args[providedArgs] = new FilterParameter()
-                            {
-                                type = FilterParameterType.Float,
-                                floatValue = StyleProperty.ConvertDimensionToFilterFloat(dim)
-                            };
+                            args[providedArgs] = new FilterParameter(StyleProperty.ConvertDimensionToFilterFloat(dim), dim.unit);
                         }
                     }
 
@@ -1341,9 +1403,16 @@ namespace UnityEngine.UIElements.StyleSheets
             do
             {
                 // A finite count is a Float handle; the `infinite` keyword is an Enum handle (see the importer).
-                list.Add(GetValueType(index) == StyleValueType.Float
-                    ? new AnimationIterationCount(ReadFloat(index))
-                    : AnimationIterationCount.Infinite());
+                var type = GetValueType(index);
+                if (type == StyleValueType.Float)
+                    list.Add(new AnimationIterationCount(ReadFloat(index)));
+                else if (type == StyleValueType.Enum && string.Equals(ReadAsString(index), AnimationIterationCount.k_InfiniteKeyword, StringComparison.OrdinalIgnoreCase))
+                    list.Add(AnimationIterationCount.Infinite());
+                else
+                {
+                    result.CopyFrom(InitialStyle.animationIterationCount);
+                    return;
+                }
                 ++index;
 
                 if (index < valueCount)
@@ -1460,7 +1529,7 @@ namespace UnityEngine.UIElements.StyleSheets
 
         }
 
-        // CSS Grid. Reads one grid-line placement value: auto | <integer >= 1> | span [<n>].
+        // CSS Grid. Reads one grid-line placement value: auto | <non-zero integer> | span [<n>].
         public StyleGridLine ReadGridLine(int index)
         {
             if (IsKeyword(index, StyleValueKeyword.Auto))
@@ -1486,9 +1555,9 @@ namespace UnityEngine.UIElements.StyleSheets
             if (type == StyleValueType.Float)
             {
                 int line = (int)ReadFloat(index);
-                if (line >= 1)
+                if (line != 0)
                     return new StyleGridLine(GridLine.AtLine(line));
-                Debug.LogError($"Invalid grid line '{line}'; a line must be >= 1 (0 and negatives are invalid).");
+                Debug.LogError("Invalid grid line '0'; a line must not be 0.");
                 return new StyleGridLine(GridLine.Auto);
             }
 

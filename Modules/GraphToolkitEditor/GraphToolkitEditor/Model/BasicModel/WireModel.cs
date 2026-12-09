@@ -440,6 +440,18 @@ namespace Unity.GraphToolkit.Editor
         }
 
         /// <summary>
+        /// Updates the reference data of the wire end connected to a port, after a property it saves (such as orientation) changed.
+        /// </summary>
+        /// <param name="portModel">The port connected to the wire.</param>
+        internal void RefreshPortReference(PortModel portModel)
+        {
+            if (FromPort == portModel)
+                m_FromPortReference.Assign(portModel);
+            if (ToPort == portModel)
+                m_ToPortReference.Assign(portModel);
+        }
+
+        /// <summary>
         /// Creates a <see cref="LinkedNodesDependency"/> between the two nodes connected by the wire.
         /// </summary>
         /// <param name="linkedNodesDependency">The resulting dependency.</param>

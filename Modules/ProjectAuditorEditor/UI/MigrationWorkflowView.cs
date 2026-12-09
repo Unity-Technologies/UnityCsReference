@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Collections;
+using Unity.ProjectAuditor.Editor.Core;
 using Unity.ProjectAuditor.Editor.Modules;
 using Unity.ProjectAuditor.Editor.UI.Framework;
 using Unity.Scripting.LifecycleManagement;
@@ -27,10 +28,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         UnityEditor.PackageManager.Requests.AddRequest m_UrpAddRequest;
 
-        [AutoStaticsCleanupOnCodeReload]
-        static bool s_ConverterRunning;
-
-        internal static bool ConverterRunning => s_ConverterRunning;
+        internal static bool ConverterRunning => ConversionOutcomeState.Running;
 
         static MigrateToURPSummaryView GetSummaryView(ProjectAuditorWindow window)
         {
@@ -247,7 +245,7 @@ namespace Unity.ProjectAuditor.Editor.UI
                     // Render Pipeline Converter
                     GUIContent pipelineConverterLabel = Utility.TempContent(string.Format(Contents.ConverterIssues, summaryView.RenderPipelineConverterIssueCount));
                     GUILayout.Label(pipelineConverterLabel);
-                    using (new EditorGUI.DisabledScope((summaryView.RenderPipelineConverterIssueCount == 0) || converterRunning || analysisInProgress))
+                    using (new EditorGUI.DisabledScope((summaryView.RenderPipelineConverterIssueCount == 0) || converterRunning || analysisInProgress || window.m_Report?.SessionInfo?.URPConverterRan == true))
                     {
                         EditorGUILayout.BeginHorizontal();
 
@@ -274,6 +272,8 @@ namespace Unity.ProjectAuditor.Editor.UI
 
                         EditorGUILayout.EndHorizontal();
                     }
+
+                    ConversionOutcomeState.DrawOutcome(window.m_Report);
 
                     GUILayout.Space(10);
 
@@ -598,7 +598,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
                 var window = ProjectAuditorWindow.Instance;
                 using (new EditorGUI.DisabledScope(!enabled))
-                    m_Steps[next].DrawButtonUI(window, m_Steps[next], enabled, s_ConverterRunning);
+                    m_Steps[next].DrawButtonUI(window, m_Steps[next], enabled, ConversionOutcomeState.Running);
 
                 GUILayout.Space(16);
             }
@@ -666,7 +666,7 @@ namespace Unity.ProjectAuditor.Editor.UI
                 GUILayout.Space(20);
 
                 var window = ProjectAuditorWindow.Instance;
-                using (new EditorGUI.DisabledScope(s_ConverterRunning || window.m_ViewManager.HasPendingCategories()))
+                using (new EditorGUI.DisabledScope(ConversionOutcomeState.Running || window.m_ViewManager.HasPendingCategories()))
                 {
                     var currentIndex = (SelectedTargetPipeline == MigrationToURPUtilities.Urp3DContainer) ? 0 : 1;
                     var newIndex = EditorGUILayout.Popup(currentIndex, Contents.TargetPipelineDisplayNames, k_InfoRowContentWidth);
@@ -704,83 +704,100 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         internal static void OnRunConverter()
         {
-            s_ConverterRunning = true;
-            EditorApplication.update += RepaintWhileConverterRunning;
-
-            // Deferred so at least one repaint shows the running state, even if every converter turns out to
-            // resolve synchronously (eg because the Search index was already up to date).
-            var targetPipeline = SelectedTargetPipeline;
-            EditorApplication.delayCall += () =>
-                MigrationToURPUtilities.RunRenderPipelineConverterInBatchMode(targetPipeline, OnConverterFinished);
+            ConversionOutcomeState.Run(SelectedTargetPipeline);
         }
 
-        static void OnConverterFinished(string output)
+        internal static (List<ReportItem> manualFixIssues, List<ReportItem> replacedIssues) ApplyConversionResults(Report report, string output)
         {
-            if (!EditorWindow.HasOpenInstances<ProjectAuditorWindow>())
-            {
-                s_ConverterRunning = false;
-                EditorApplication.update -= RepaintWhileConverterRunning;
-                return;
-            }
+            var manualFixIssues = new List<ReportItem>();
+            var replacedIssues = new List<ReportItem>();
 
-            var window = ProjectAuditorWindow.Instance;
-            var report = window.m_Report;
-
-            // Collect the converter issues.
             var unfixedConverterIssues = new List<ReportItem>();
             foreach (var issue in report.UnfixedIssues)
             {
-                if (issue.Id == MigrationToURPModule.PAA7000)
+                if (issue.Id == MigrationToURPModule.k_ConverterItemDescriptor.Id)
                     unfixedConverterIssues.Add(issue);
             }
 
-            var fixedCount = 0;
-            var failedCount = 0;
+            var context = new AnalysisContext();
 
-			// Scan the conversion results and mark successful items as fixed.
             foreach (var result in MigrationToURPUtilities.ParseConversionResults(output))
             {
-                if (!result.Succeeded)
-                {
-                    failedCount++;
-                    continue;
-                }
-
                 var expectedDescription = string.Format(MigrationToURPModule.k_ConverterItemDescriptor.MessageFormat, result.ConverterType, result.Name);
                 var issue = FindUnfixedConverterIssue(unfixedConverterIssues, expectedDescription, result.Info);
                 if (issue != null)
+                    unfixedConverterIssues.Remove(issue);
+
+                if (result.Converted)
                 {
-                    issue.WasFixed = true;
-                    fixedCount++;
+                    if (issue != null)
+                        issue.WasFixed = true;
+
+                    if (result.CreatedQualityLevelAsset)
+                    {
+                        manualFixIssues.Add(context.CreateIssue(IssueCategory.ProjectSetting,
+                                MigrationToURPModule.k_QualityLevelAssetNeedsReviewDescriptor.Id, result.Name)
+                            .WithLocation(MigrationToURPModule.k_QualitySettingsLocation));
+                    }
+                }
+                else
+                {
+                    var failedIssue = context.CreateIssue(MigrationToURPModule.GetConverterItemCategory(result.ConverterType),
+                        MigrationToURPModule.k_ConverterItemFailedDescriptor.Id, result.ConverterType, result.Name, result.Message);
+                    manualFixIssues.Add(MigrationToURPModule.WithConverterItemLocation(failedIssue, result.Info));
+
+                    if (issue != null)
+                        replacedIssues.Add(issue);
                 }
             }
 
-            if (fixedCount > 0)
-            {
-                report.NeedsSaving = true;
-                EditorApplication.delayCall += () => ProjectAuditorWindow.AutosaveReport(report);
+            if (manualFixIssues.Count > 0)
+                report.AddIssues(manualFixIssues);
+            if (replacedIssues.Count > 0)
+                report.RemoveIssues(replacedIssues);
 
-                window.MarkSummaryViewsDirty();
-            }
-
-            if (failedCount > 0)
-                Debug.Log($"{failedCount} item(s) failed to convert. Check the console for more information.");
-
-            s_ConverterRunning = false;
-            EditorApplication.update -= RepaintWhileConverterRunning;
-            ProjectAuditorWindow.Instance?.Repaint();
+            return (manualFixIssues, replacedIssues);
         }
 
-        // Matches a converted item back to the converter issue it came from. Skips issues already marked fixed
-        // during this run, so a second result with the same description and location matches a different issue
-        // rather than the same one twice. Prefers an exact Location match when both sides have one, since the
-        // same description can repeat for same-named items in different locations.
+        internal static (int convertedCount, int manualFixCount) GetConversionOutcomeCounts(Report report)
+        {
+            var convertedCount = 0;
+            var manualFixCount = 0;
+            foreach (var issue in report.GetAllIssues())
+            {
+                if (issue.Id == MigrationToURPModule.PAA7000 && issue.WasFixed)
+                    convertedCount++;
+                else if (issue.Id == MigrationToURPModule.k_ConverterItemFailedDescriptor.Id ||
+                    issue.Id == MigrationToURPModule.k_QualityLevelAssetNeedsReviewDescriptor.Id)
+                    manualFixCount++;
+            }
+
+            return (convertedCount, manualFixCount);
+        }
+
+        internal static string GetConversionOutcomeSummary(Report report)
+        {
+            var (convertedCount, manualFixCount) = GetConversionOutcomeCounts(report);
+
+            if (convertedCount == 0 && manualFixCount == 0)
+                return Contents.ConversionProducedNoResults;
+
+            var parts = new List<string>();
+            if (convertedCount > 0)
+                parts.Add(string.Format(convertedCount == 1 ? Contents.ConvertedAutomaticallySingular : Contents.ConvertedAutomaticallyPlural, convertedCount));
+
+            if (manualFixCount > 0)
+                parts.Add(string.Format(manualFixCount == 1 ? Contents.ManualFixNeededSingular : Contents.ManualFixNeededPlural, manualFixCount));
+
+            return string.Join(" ", parts);
+        }
+
         static ReportItem FindUnfixedConverterIssue(List<ReportItem> unfixedConverterIssues, string expectedDescription, string info)
         {
             ReportItem fallback = null;
             foreach (var issue in unfixedConverterIssues)
             {
-                if (issue.WasFixed || issue.Description != expectedDescription)
+                if (issue.Description != expectedDescription)
                     continue;
 
                 if (!string.IsNullOrEmpty(info) && issue.Location != null && issue.Location.Path == info)
@@ -790,18 +807,6 @@ namespace Unity.ProjectAuditor.Editor.UI
             }
 
             return fallback;
-        }
-
-        static void RepaintWhileConverterRunning()
-        {
-            if (!EditorWindow.HasOpenInstances<ProjectAuditorWindow>())
-            {
-                s_ConverterRunning = false;
-                EditorApplication.update -= RepaintWhileConverterRunning;
-                return;
-            }
-
-            ProjectAuditorWindow.Instance.Repaint();
         }
 
         internal static class Contents
@@ -831,6 +836,11 @@ namespace Unity.ProjectAuditor.Editor.UI
             public static readonly string TotalIssues = L10n.Tr("Total Issues: {0}", null);
             public static readonly string ConverterIssues = L10n.Tr("Issues that can be converted automatically: {0}", null);
             public static readonly string ManualIssues = L10n.Tr("Issues that need manual review: {0}", null);
+            public static readonly string ConvertedAutomaticallySingular = L10n.Tr("{0} issue was fixed automatically.", null);
+            public static readonly string ConvertedAutomaticallyPlural = L10n.Tr("{0} issues were fixed automatically.", null);
+            public static readonly string ManualFixNeededSingular = L10n.Tr("{0} issue could not be fixed and was added to the Manual Fixes list.", null);
+            public static readonly string ManualFixNeededPlural = L10n.Tr("{0} issues could not be fixed and were added to the Manual Fixes list.", null);
+            public static readonly string ConversionProducedNoResults = L10n.Tr("The converter didn't convert any items. Check the Console for more information.", null);
 
             public static readonly string OtherSRPNotSupportedHDRP = L10n.Tr("This wizard only migrates projects that use the Built-in Render Pipeline. Your project uses the High Definition Render Pipeline.", null);
             public static readonly string OtherSRPNotSupportedCustomSRP = L10n.Tr("This wizard only migrates projects that use the Built-in Render Pipeline. Your project uses a custom Render Pipeline.", null);

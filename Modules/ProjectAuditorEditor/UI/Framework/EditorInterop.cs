@@ -123,6 +123,15 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             window.Repaint();
         }
 
+        public static EditorWindow OpenProjectAuditorProjectSettings()
+        {
+            var window = SettingsService.OpenProjectSettings(ProjectAuditor.k_ProjectSettingsProviderPath);
+            if (window == null)
+                Debug.LogError($"Could not find Project Settings for '{ProjectAuditor.DisplayName}'");
+
+            return window;
+        }
+
         public static void OpenBuildAnalysisWindow()
         {
             EditorApplication.ExecuteMenuItem("Window/Analysis/Build Analysis");

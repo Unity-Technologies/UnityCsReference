@@ -49,6 +49,13 @@ namespace UnityEditor
         Version2 = 1
     }
 
+    // Values of EditorSettings.cacheServerV2Hosting and the CacheServer2V2Hosting preference; 0 is the default.
+    internal enum AcceleratorV2Hosting
+    {
+        [UnityEngine.InspectorName("Unity Cloud")] UnityCloud = 0,
+        [UnityEngine.InspectorName("Self-hosted")] SelfHosted = 1
+    }
+
     public enum CacheServerMode
     {
         AsPreferences = 0,
@@ -297,8 +304,18 @@ namespace UnityEditor
         [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
         public static extern AssetDatabase.RefreshImportMode refreshImportMode { get; set; }
 
-        [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
-        public static extern string cacheServerEndpoint { get; set; }
+        // The selected Accelerator version's own endpoint: V1's host[:port], or V2's [ssl://]host[:port] as dialled.
+        public static string cacheServerEndpoint
+        {
+            get => usesV2Endpoint ? cacheServerV2Endpoint : cacheServerV1Endpoint;
+            set
+            {
+                if (usesV2Endpoint)
+                    cacheServerV2Endpoint = value;
+                else
+                    cacheServerV1Endpoint = value;
+            }
+        }
 
         [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
         public static extern string cacheServerNamespacePrefix { get; set; }
@@ -320,8 +337,39 @@ namespace UnityEditor
             set {}
         }
 
+        // V1's TLS setting, or whether V2's endpoint has "ssl://"; setting it for V2 adds or removes the prefix as the SSL/TLS checkbox does.
+        public static bool cacheServerEnableTls
+        {
+            get => usesV2Endpoint ? AcceleratorGUI.HasSslPrefix(cacheServerV2Endpoint) : cacheServerV1EnableTls;
+            set
+            {
+                if (!usesV2Endpoint)
+                    cacheServerV1EnableTls = value;
+                else if (value != cacheServerEnableTls)
+                    cacheServerV2Endpoint = AcceleratorGUI.V2EndpointForTls(cacheServerV2Endpoint, value);
+            }
+        }
+
+        static bool usesV2Endpoint => AcceleratorGUI.VersionInEffect(cacheServerUseV2Client);
+
         [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
-        public static extern bool cacheServerEnableTls { get; set; }
+        internal static extern bool cacheServerUseV2Client { get; set; }
+
+        // An AcceleratorV2Hosting value; read by AssetDatabase::IsV2CloudHostingSelected for region resolution.
+        [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
+        internal static extern int cacheServerV2Hosting { get; set; }
+
+        // V2's own endpoint as dialled, [ssl://]host[:port]; the "ssl://" prefix is its TLS setting.
+        [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
+        internal static extern string cacheServerV2Endpoint { get; set; }
+
+        [NativeProperty("CacheServerEndpoint")]
+        [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
+        internal static extern string cacheServerV1Endpoint { get; set; }
+
+        [NativeProperty("CacheServerEnableTls")]
+        [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
+        internal static extern bool cacheServerV1EnableTls { get; set; }
 
         [StaticAccessor("GetEditorSettings()", StaticAccessorType.Dot)]
         public static extern CacheServerValidationMode cacheServerValidationMode { get; set; }

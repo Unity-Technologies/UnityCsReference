@@ -54,32 +54,36 @@ namespace Unity.VectorGraphics
         {
             m_Selectors.Clear();
         }
+
+        public IReadOnlyList<KeyValuePair<string, SVGPropertySheet>> rules
+        {
+            get { return m_Selectors; }
+        }
+
+        // Unlike the indexer, this keeps an earlier rule with the same selector
+        public void AddRule(string selector, SVGPropertySheet props)
+        {
+            m_Selectors.Add(new KeyValuePair<string, SVGPropertySheet>(selector, props));
+        }
     };
 
     internal static class SVGStyleSheetUtils
     {
         static readonly Regex k_ImportantFlag = new Regex(@"\s*!\s*important\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        public static SVGStyleSheet Parse(string cssText)
+        public static List<KeyValuePair<string, SVGPropertySheet>> ParseRules(string cssText)
         {
-            var result = new SVGStyleSheet();
+            var rules = new List<KeyValuePair<string, SVGPropertySheet>>();
             var tokens = Tokenize(cssText);
 
             var sheet = new SVGStyleSheet();
             while (ParseSelector(tokens, sheet))
             {
-                var resultList = new List<string>(result.selectors);
-                foreach (var sel in sheet.selectors)
-                {
-                    if (resultList.Contains(sel))
-                        CombineProperties(result[sel], sheet[sel]);
-                    else
-                        result[sel] = sheet[sel];
-                }
+                rules.AddRange(sheet.rules);
                 sheet.Clear();
             }
 
-            return result;
+            return rules;
         }
 
         public static SVGPropertySheet ParseInline(string cssText)
@@ -97,25 +101,37 @@ namespace Unity.VectorGraphics
 
             if (PeekToken(tokens).StartsWith("@"))
             {
-                SkipAtRule(tokens);
+                SkipRule(tokens);
                 return true;
             }
 
             var newSheet = new SVGStyleSheet();
-            while (true)
+            bool expectSelector = true;
+            bool hasEmptySelector = false;
+            while (PeekToken(tokens) != "" && PeekToken(tokens) != "{")
             {
+                if (PeekToken(tokens) == ",")
+                {
+                    hasEmptySelector |= expectSelector;
+                    expectSelector = true;
+                    PopToken(tokens);
+                    continue;
+                }
+
                 var selectorName = PopToken(tokens);
 
                 while (PeekToken(tokens) != "" && PeekToken(tokens) != "," && PeekToken(tokens) != "{")
                     selectorName += " " + PopToken(tokens);
 
                 newSheet[selectorName] = new SVGPropertySheet();
+                expectSelector = false;
+            }
 
-                while (PeekToken(tokens) == ",")
-                    PopToken(tokens);
-                
-                if (PeekToken(tokens) == "" || PeekToken(tokens) == "{")
-                    break;
+            // An empty selector invalidates the whole rule, which is skipped without affecting the following rules
+            if ((expectSelector || hasEmptySelector) && PeekToken(tokens) == "{")
+            {
+                SkipRule(tokens);
+                return true;
             }
 
             var sep = PopToken(tokens);
@@ -142,8 +158,8 @@ namespace Unity.VectorGraphics
             return true;
         }
 
-        // At-rules (@import, @media, @font-face...) are not supported
-        private static void SkipAtRule(List<string> tokens)
+        // Skips an unsupported at-rule (@import, @media, @font-face...) or an invalid rule
+        private static void SkipRule(List<string> tokens)
         {
             int depth = 0;
             int parenDepth = 0;
@@ -163,12 +179,6 @@ namespace Unity.VectorGraphics
                 else if (token == "}" && --depth <= 0)
                     return;
             }
-        }
-
-        private static void CombineProperties(SVGPropertySheet first, SVGPropertySheet second)
-        {
-            foreach (var key in second.Keys)
-                first[key] = second[key];
         }
 
         private static SVGPropertySheet CopyProperties(SVGPropertySheet props)

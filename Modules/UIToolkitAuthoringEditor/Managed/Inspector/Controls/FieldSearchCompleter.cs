@@ -779,7 +779,12 @@ class FieldSearchCompleter<TData> : IFieldSearchCompleter
             return;
         }
 
+        OnFilterTextChanged(text);
         SetFilter(GetFilterFromText(text));
+    }
+
+    protected virtual void OnFilterTextChanged(string text)
+    {
     }
 
     private string GetFilterFromText(string text)

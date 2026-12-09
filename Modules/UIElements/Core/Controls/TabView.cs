@@ -472,7 +472,6 @@ namespace UnityEngine.UIElements
                 m_TabHeaders.Insert(index, tabHeader);
                 m_Tabs.Insert(index, tab);
                 tab.EnableTabDragHandles(m_Reorderable);
-                tab.closed += OnTabClosed;
             }
 
             tab.selected += OnTabSelected;
@@ -488,6 +487,8 @@ namespace UnityEngine.UIElements
         {
             if (ve is not Tab tab || m_Reordering)
                 return;
+
+            tab.selected -= OnTabSelected;
 
             var tabHeaderVisualElement = tab.tabHeader;
             m_HeaderContainer.Remove(tabHeaderVisualElement);
@@ -513,7 +514,7 @@ namespace UnityEngine.UIElements
             activeTab = tab;
         }
 
-        void OnTabClosed(Tab tab)
+        internal void OnTabClosed(Tab tab)
         {
             tabClosed?.Invoke(tab, tab.index);
         }

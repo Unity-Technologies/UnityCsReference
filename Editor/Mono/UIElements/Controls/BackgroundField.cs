@@ -51,6 +51,8 @@ namespace UnityEditor.UIElements
         readonly EnumField m_GradientSizeField;
         readonly Vector2Field m_GradientPositionField;
         bool m_SuppressGradientChange;
+        // The stops as authored. The Unity Gradient shown can't hold pixel or auto positions, so it only replaces them when edited.
+        BackgroundGradientStop[] m_GradientStops;
 
         public ObjectField objectField => m_ObjectField;
         public PopupField<string> typePopup => m_TypePopup;
@@ -112,7 +114,11 @@ namespace UnityEditor.UIElements
             {
                 tooltip = "The color stops of the gradient. Click to edit. Up to 4 stops are supported.",
             };
-            m_GradientColorsField.RegisterValueChangedCallback(_ => OnGradientControlChanged());
+            m_GradientColorsField.RegisterValueChangedCallback(_ =>
+            {
+                m_GradientStops = UnityGradientToBackgroundStops(m_GradientColorsField.value);
+                OnGradientControlChanged();
+            });
             m_GradientContainer.Add(m_GradientColorsField);
 
             m_GradientAngleField = CreateGradientAngleField(
@@ -184,7 +190,7 @@ namespace UnityEditor.UIElements
                 shape = (BackgroundGradientShape)m_GradientShapeField.value,
                 size = (BackgroundGradientSize)m_GradientSizeField.value,
                 position = m_GradientPositionField.value,
-                stops = UnityGradientToBackgroundStops(m_GradientColorsField.value),
+                stops = (BackgroundGradientStop[])m_GradientStops?.Clone() ?? UnityGradientToBackgroundStops(m_GradientColorsField.value),
             };
 
             value = Background.FromGradient(gradient);
@@ -212,6 +218,7 @@ namespace UnityEditor.UIElements
                 m_GradientSizeField.SetValueWithoutNotify(g.size);
                 m_GradientPositionField.SetValueWithoutNotify(g.position);
                 m_GradientColorsField.SetValueWithoutNotify(BackgroundGradientToUnityGradient(g));
+                m_GradientStops = (BackgroundGradientStop[])g.stops?.Clone();
             }
             finally
             {

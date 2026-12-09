@@ -6,8 +6,6 @@ using UnityEngine.Bindings;
 using UnityEngine.Scripting;
 using UnityEngine.Rendering;
 
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Unity.RenderPipelines.Core.Editor.Shared")]
-
 namespace UnityEngine
 {
     [System.Obsolete("Occlusion Portal is deprecated. Use GPU Occlusion Culling instead. #from(6000.7)", false)]

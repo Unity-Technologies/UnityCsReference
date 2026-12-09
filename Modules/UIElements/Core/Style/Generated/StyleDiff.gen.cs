@@ -691,6 +691,8 @@ namespace UnityEngine.UIElements
         private void Refresh(VisualElement element, in ResolutionContext context)
         {
             bool notify;
+            var inlineStyleAccess = (InlineStyleAccess)element.style;
+
             notify = false;
             notify |= SetInlineValue(ref m_AlignContent, element.style.alignContent);
             notify |= SetComputedValue(ref m_AlignContent, element.computedStyle.alignContent);
@@ -713,42 +715,42 @@ namespace UnityEngine.UIElements
                 Notify(nameof(alignSelf));
 
             notify = false;
-            notify |= SetInlineValue(ref m_AnimationDelay, element.style.animationDelay);
+            notify |= SetInlineValue(ref m_AnimationDelay, inlineStyleAccess.GetStoredStyleList<float>(StylePropertyId.AnimationDelay));
             notify |= SetComputedValue(ref m_AnimationDelay, element.computedStyle.animationDelay);
             notify |= ApplyContext(ref m_AnimationDelay, in context);
             if (notify)
                 Notify(nameof(animationDelay));
 
             notify = false;
-            notify |= SetInlineValue(ref m_AnimationDirection, element.style.animationDirection);
+            notify |= SetInlineValue(ref m_AnimationDirection, inlineStyleAccess.GetStoredStyleList<AnimationDirection>(StylePropertyId.AnimationDirection));
             notify |= SetComputedValue(ref m_AnimationDirection, element.computedStyle.animationDirection);
             notify |= ApplyContext(ref m_AnimationDirection, in context);
             if (notify)
                 Notify(nameof(animationDirection));
 
             notify = false;
-            notify |= SetInlineValue(ref m_AnimationDuration, element.style.animationDuration);
+            notify |= SetInlineValue(ref m_AnimationDuration, inlineStyleAccess.GetStoredStyleList<float>(StylePropertyId.AnimationDuration));
             notify |= SetComputedValue(ref m_AnimationDuration, element.computedStyle.animationDuration);
             notify |= ApplyContext(ref m_AnimationDuration, in context);
             if (notify)
                 Notify(nameof(animationDuration));
 
             notify = false;
-            notify |= SetInlineValue(ref m_AnimationIterationCount, element.style.animationIterationCount);
+            notify |= SetInlineValue(ref m_AnimationIterationCount, inlineStyleAccess.GetStoredStyleList<AnimationIterationCount>(StylePropertyId.AnimationIterationCount));
             notify |= SetComputedValue(ref m_AnimationIterationCount, element.computedStyle.animationIterationCount);
             notify |= ApplyContext(ref m_AnimationIterationCount, in context);
             if (notify)
                 Notify(nameof(animationIterationCount));
 
             notify = false;
-            notify |= SetInlineValue(ref m_AnimationNames, element.style.animationNames);
+            notify |= SetInlineValue(ref m_AnimationNames, inlineStyleAccess.GetStoredStyleList<UIAnimationClip>(StylePropertyId.AnimationNames));
             notify |= SetComputedValue(ref m_AnimationNames, element.computedStyle.animationNames);
             notify |= ApplyContext(ref m_AnimationNames, in context);
             if (notify)
                 Notify(nameof(animationNames));
 
             notify = false;
-            notify |= SetInlineValue(ref m_AnimationPlayStates, element.style.animationPlayStates);
+            notify |= SetInlineValue(ref m_AnimationPlayStates, inlineStyleAccess.GetStoredStyleList<AnimationPlayState>(StylePropertyId.AnimationPlayStates));
             notify |= SetComputedValue(ref m_AnimationPlayStates, element.computedStyle.animationPlayStates);
             notify |= ApplyContext(ref m_AnimationPlayStates, in context);
             if (notify)
@@ -762,7 +764,7 @@ namespace UnityEngine.UIElements
                 Notify(nameof(aspectRatio));
 
             notify = false;
-            notify |= SetInlineValue(ref m_BackdropFilter, element.style.backdropFilter);
+            notify |= SetInlineValue(ref m_BackdropFilter, inlineStyleAccess.GetStoredStyleList<FilterFunction>(StylePropertyId.BackdropFilter));
             notify |= SetComputedValue(ref m_BackdropFilter, element.computedStyle.backdropFilter);
             notify |= ApplyContext(ref m_BackdropFilter, in context);
             if (notify)
@@ -776,7 +778,7 @@ namespace UnityEngine.UIElements
                 Notify(nameof(backgroundColor));
 
             notify = false;
-            notify |= SetInlineValue(ref m_BackgroundImage, element.style.backgroundImage);
+            notify |= SetInlineValue(ref m_BackgroundImage, inlineStyleAccess.GetStoredStyleBackground(StylePropertyId.BackgroundImage));
             notify |= SetComputedValue(ref m_BackgroundImage, Background.From(element.computedStyle.backgroundImage));
             notify |= ApplyContext(ref m_BackgroundImage, in context);
             if (notify)
@@ -937,7 +939,7 @@ namespace UnityEngine.UIElements
                 Notify(nameof(display));
 
             notify = false;
-            notify |= SetInlineValue(ref m_Filter, element.style.filter);
+            notify |= SetInlineValue(ref m_Filter, inlineStyleAccess.GetStoredStyleList<FilterFunction>(StylePropertyId.Filter));
             notify |= SetComputedValue(ref m_Filter, element.computedStyle.filter);
             notify |= ApplyContext(ref m_Filter, in context);
             if (notify)
@@ -986,7 +988,7 @@ namespace UnityEngine.UIElements
                 Notify(nameof(fontSize));
 
             notify = false;
-            notify |= SetInlineValue(ref m_GridAutoColumns, element.style.gridAutoColumns);
+            notify |= SetInlineValue(ref m_GridAutoColumns, inlineStyleAccess.GetStoredStyleList<GridTrackSize>(StylePropertyId.GridAutoColumns));
             notify |= SetComputedValue(ref m_GridAutoColumns, element.computedStyle.gridAutoColumns);
             notify |= ApplyContext(ref m_GridAutoColumns, in context);
             if (notify)
@@ -1000,7 +1002,7 @@ namespace UnityEngine.UIElements
                 Notify(nameof(gridAutoFlow));
 
             notify = false;
-            notify |= SetInlineValue(ref m_GridAutoRows, element.style.gridAutoRows);
+            notify |= SetInlineValue(ref m_GridAutoRows, inlineStyleAccess.GetStoredStyleList<GridTrackSize>(StylePropertyId.GridAutoRows));
             notify |= SetComputedValue(ref m_GridAutoRows, element.computedStyle.gridAutoRows);
             notify |= ApplyContext(ref m_GridAutoRows, in context);
             if (notify)
@@ -1035,14 +1037,14 @@ namespace UnityEngine.UIElements
                 Notify(nameof(gridRowStart));
 
             notify = false;
-            notify |= SetInlineValue(ref m_GridTemplateColumns, element.style.gridTemplateColumns);
+            notify |= SetInlineValue(ref m_GridTemplateColumns, inlineStyleAccess.GetStoredStyleList<GridTrackSize>(StylePropertyId.GridTemplateColumns));
             notify |= SetComputedValue(ref m_GridTemplateColumns, element.computedStyle.gridTemplateColumns);
             notify |= ApplyContext(ref m_GridTemplateColumns, in context);
             if (notify)
                 Notify(nameof(gridTemplateColumns));
 
             notify = false;
-            notify |= SetInlineValue(ref m_GridTemplateRows, element.style.gridTemplateRows);
+            notify |= SetInlineValue(ref m_GridTemplateRows, inlineStyleAccess.GetStoredStyleList<GridTrackSize>(StylePropertyId.GridTemplateRows));
             notify |= SetComputedValue(ref m_GridTemplateRows, element.computedStyle.gridTemplateRows);
             notify |= ApplyContext(ref m_GridTemplateRows, in context);
             if (notify)
@@ -1252,28 +1254,28 @@ namespace UnityEngine.UIElements
                 Notify(nameof(transformOrigin));
 
             notify = false;
-            notify |= SetInlineValue(ref m_TransitionDelay, element.style.transitionDelay);
+            notify |= SetInlineValue(ref m_TransitionDelay, inlineStyleAccess.GetStoredStyleList<TimeValue>(StylePropertyId.TransitionDelay));
             notify |= SetComputedValue(ref m_TransitionDelay, element.computedStyle.transitionDelay);
             notify |= ApplyContext(ref m_TransitionDelay, in context);
             if (notify)
                 Notify(nameof(transitionDelay));
 
             notify = false;
-            notify |= SetInlineValue(ref m_TransitionDuration, element.style.transitionDuration);
+            notify |= SetInlineValue(ref m_TransitionDuration, inlineStyleAccess.GetStoredStyleList<TimeValue>(StylePropertyId.TransitionDuration));
             notify |= SetComputedValue(ref m_TransitionDuration, element.computedStyle.transitionDuration);
             notify |= ApplyContext(ref m_TransitionDuration, in context);
             if (notify)
                 Notify(nameof(transitionDuration));
 
             notify = false;
-            notify |= SetInlineValue(ref m_TransitionProperty, element.style.transitionProperty);
+            notify |= SetInlineValue(ref m_TransitionProperty, inlineStyleAccess.GetStoredStyleList<StylePropertyName>(StylePropertyId.TransitionProperty));
             notify |= SetComputedValue(ref m_TransitionProperty, element.computedStyle.transitionProperty);
             notify |= ApplyContext(ref m_TransitionProperty, in context);
             if (notify)
                 Notify(nameof(transitionProperty));
 
             notify = false;
-            notify |= SetInlineValue(ref m_TransitionTimingFunction, element.style.transitionTimingFunction);
+            notify |= SetInlineValue(ref m_TransitionTimingFunction, inlineStyleAccess.GetStoredStyleList<EasingFunction>(StylePropertyId.TransitionTimingFunction));
             notify |= SetComputedValue(ref m_TransitionTimingFunction, element.computedStyle.transitionTimingFunction);
             notify |= ApplyContext(ref m_TransitionTimingFunction, in context);
             if (notify)
@@ -1329,7 +1331,7 @@ namespace UnityEngine.UIElements
                 Notify(nameof(unityFontStyleAndWeight));
 
             notify = false;
-            notify |= SetInlineValue(ref m_UnityMaterial, element.style.unityMaterial);
+            notify |= SetInlineValue(ref m_UnityMaterial, inlineStyleAccess.GetStoredStyleMaterialDefinition(StylePropertyId.UnityMaterial));
             notify |= SetComputedValue(ref m_UnityMaterial, element.computedStyle.unityMaterial);
             notify |= ApplyContext(ref m_UnityMaterial, in context);
             if (notify)

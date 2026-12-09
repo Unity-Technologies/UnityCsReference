@@ -315,8 +315,8 @@ namespace Unity.Hierarchy.Editor
                 return true;
 
             // In prefab stage, CustomParentForNewGameObjects and it's ancestors cannot be deleted.
-            var node = GetOrCreateNode(m_CustomParentForNewGameObjects.gameObject);
-            return !view.IsSelectedOrAnyAncestorSelected(in node);
+            var node = GetNodeFromEntityId(m_CustomParentForNewGameObjects.gameObject.GetEntityId());
+            return node == HierarchyNode.Null || !view.IsSelectedOrAnyAncestorSelected(in node);
         }
 
         bool IHierarchyEditorNodeTypeHandler.OnDelete(HierarchyView view)
@@ -432,7 +432,10 @@ namespace Unity.Hierarchy.Editor
             // In PrefabStage, reject drops that would place objects as siblings of the prefab root.
             if (StageNavigationManager.instance.currentStage is PrefabStage prefabStage)
             {
-                var prefabRootNode = GetOrCreateNode(prefabStage.prefabContentsRoot);
+                var prefabRootNode = GetNodeFromEntityId(prefabStage.prefabContentsRoot.GetEntityId());
+                if (prefabRootNode == HierarchyNode.Null)
+                    return DragVisualMode.None;
+
                 if (data.DropPosition == DragAndDropPosition.OutsideItems && parent != prefabRootNode)
                     parent = prefabRootNode;
 
@@ -565,7 +568,7 @@ namespace Unity.Hierarchy.Editor
             if (customParent == null)
                 return true;
 
-            var customParentNode = GetOrCreateNode(customParent.gameObject);
+            var customParentNode = GetNodeFromEntityId(customParent.gameObject.GetEntityId());
 
             // In Prefab stage, CustomParentForNewGameObjects's ancestors cannot be cut, copied nor duplicated.
             return customParentNode != HierarchyNode.Null && !view.IsSelectedOrAnyAncestorSelected(view.ViewModel.GetParent(in customParentNode));
@@ -598,7 +601,7 @@ namespace Unity.Hierarchy.Editor
                     var root = PrefabUtility.GetOutermostPrefabInstanceRoot(go);
                     if (root != null)
                     {
-                        var node = GetOrCreateNode(root);
+                        var node = GetNodeFromEntityId(root.GetEntityId());
                         if (node != HierarchyNode.Null)
                             rootNodes.Add(node);
                     }
@@ -755,7 +758,7 @@ namespace Unity.Hierarchy.Editor
             if (m_CustomParentForNewGameObjects == null)
                 return HierarchyNode.Null;
 
-            return GetOrCreateNode(m_CustomParentForNewGameObjects.gameObject);
+            return GetNodeFromEntityId(m_CustomParentForNewGameObjects.gameObject.GetEntityId());
         }
 
         protected override void SearchBegin(HierarchySearchQueryDescriptor query, HierarchyViewModel viewModel)
@@ -1027,7 +1030,9 @@ namespace Unity.Hierarchy.Editor
                 throw new InvalidOperationException("PrefabModeDraggingHandler should only be called in Prefab Mode");
 
             var parent = data.Parent;
-            var prefabRootNode = GetOrCreateNode(prefabStage.prefabContentsRoot);
+            var prefabRootNode = GetNodeFromEntityId(prefabStage.prefabContentsRoot.GetEntityId());
+            if (prefabRootNode == HierarchyNode.Null)
+                return DragVisualMode.None;
 
             // When dropping outside items, treat it as dropping onto the prefab root
             if (data.DropPosition == DragAndDropPosition.OutsideItems && parent != prefabRootNode)

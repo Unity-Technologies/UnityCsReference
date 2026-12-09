@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 using UnityEngine;
@@ -108,6 +109,7 @@ namespace UnityEditor.Experimental.GraphView
 
                     var labels = AssetDatabase.GetLabels(new GUID(meta.guid));
                     var document = GraphViewIndexerExtension.BuildSearchDocument(descriptor, labels);
+                    document[TemplateQueryMatcher.k_FileNameKey] = new List<string> { Path.GetFileNameWithoutExtension(path).ToLowerInvariant() };
                     if (hiddenMatcher.Matches(document) && userMatcher.Matches(document))
                         yield return item;
                 }
@@ -226,7 +228,7 @@ namespace UnityEditor.Experimental.GraphView
             var allCategories = sb.ToString().TrimEnd(new [] {',', ' '});
             foreach (var category in categories)
             {
-                yield return new SearchProposition(category: "Category", label:category, replacement: $"{categoryKey}<$list:\"{category}\", [{allCategories}]$>", moveCursor: TextCursorPlacement.MoveAutoComplete, icon: assetIcon, color: QueryColors.property);
+                yield return new SearchProposition(category: "Category", label:category, replacement: $"{categoryKey}<$list:\"{category}\", [{allCategories}], name=\"Category\"$>", moveCursor: TextCursorPlacement.MoveAutoComplete, icon: assetIcon, color: QueryColors.property);
             }
 
             foreach (var label in labels)
@@ -243,7 +245,7 @@ namespace UnityEditor.Experimental.GraphView
                 var allValues = sb.ToString().TrimEnd(new [] {',', ' '});
                 foreach (var v in kvp.Value)
                 {
-                    yield return new SearchProposition(category: kvp.Key, label:v, replacement: $"{toolKey}.{kvp.Key}:<$list:\"{v}\", [{allValues}]$>", moveCursor: TextCursorPlacement.MoveAutoComplete, icon: assetIcon, color: QueryColors.property);
+                    yield return new SearchProposition(category: kvp.Key, label:v, replacement: $"{toolKey}.{kvp.Key}:<$list:\"{v}\", [{allValues}], name=\"{kvp.Key}\"$>", moveCursor: TextCursorPlacement.MoveAutoComplete, icon: assetIcon, color: QueryColors.property);
                 }
             }
         }

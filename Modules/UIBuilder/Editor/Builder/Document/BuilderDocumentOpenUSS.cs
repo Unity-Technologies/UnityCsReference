@@ -171,7 +171,16 @@ namespace Unity.UI.Builder
             if (assetPath != m_OldPath)
                 return false;
 
+            var hadUnsavedEdits = m_BackupStyleSheet == null || m_BackupStyleSheet.GenerateUSS() != m_UssPreview;
+
             styleSheet = BuilderPackageUtilities.LoadAssetAtPath<StyleSheet>(assetPath);
+
+            if (!hadUnsavedEdits)
+            {
+                m_UssPreview = m_StyleSheet.GenerateUSS();
+                UIAssetRegistry.instance.SetUnsavedSnapshot(m_StyleSheet, m_UssPreview);
+            }
+
             return true;
         }
 

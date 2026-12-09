@@ -54,11 +54,11 @@ namespace Unity.GraphToolkit.Editor
 
             if (operation == PasteOperation.Paste)
             {
-                // Paste from the contextual menu: Always at mouse location
-                targetPosition = graphView.ContentViewContainer.WorldToLocal(EngineBridge.GetMousePosition());
+                // Paste from the contextual menu: Always at the location where the menu was opened
+                targetPosition = graphView.ContentViewContainer.WorldToLocal(ContextualMenuPosition ?? EngineBridge.GetMousePosition());
 
                 // Paste from keyboard shortcut CTR+V: Add an offset if target is the same as origin, otherwise = mouse location
-                if (Event.current is not null && Event.current.type == EventType.ExecuteCommand)
+                if (ContextualMenuPosition == null && Event.current is not null && Event.current.type == EventType.ExecuteCommand)
                 {
                     var originPosition = data.TopLeftNodePosition;
 

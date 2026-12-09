@@ -222,7 +222,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                 // Keep the backing field in sync so the suppressed=<value> filter reflects the change.
                 args.item.SetField("Suppressed", wantSuppressed ? k_SuppressedYes : k_SuppressedNo);
 
-                // Repaint the Preferences window (if open) so its Suppressed Issues field reflects the change.
+                // Repaint the Project Settings window (if open) so its Suppressed Issues field reflects the change.
                 UserPreferences.RepaintPreferencesWindow();
             };
             column.cellCreator = _ => new Toggle { style = { alignSelf = Align.Center } };

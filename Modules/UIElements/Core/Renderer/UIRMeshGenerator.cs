@@ -30,7 +30,7 @@ namespace UnityEngine.UIElements.UIR
         public void DrawText(List<NativeSlice<Vertex>> vertices, List<NativeSlice<ushort>> indices, List<Material> materials, List<GlyphRenderMode> renderModes, bool usesPerGlyphTextCoreSettings = false);
         public void DrawText(string text, Vector2 pos, float fontSize, Color color, FontAsset font, bool useAdvanced = true);
         public void DrawRectangle(MeshGenerator.RectangleParams rectParams, DrawPhase phase = DrawPhase.Content);
-        public void DrawGradientRectangle(MeshGenerator.RectangleParams rectParams, VectorImage gradientVI, BackgroundGradient gradient, Rect gradientRect, DrawPhase phase = DrawPhase.Content);
+        public void DrawGradientRectangle(MeshGenerator.RectangleParams rectParams, VectorImage gradientVI, BackgroundGradient gradient, Rect gradientRect, float uvScale, DrawPhase phase = DrawPhase.Content);
         public void DrawBorder(MeshGenerator.BorderParams borderParams, DrawPhase phase = DrawPhase.Content);
         public void DrawBoxShadow(MeshBuilderNative.NativeBoxShadowParams boxShadowParams, Texture profile, DrawPhase phase = DrawPhase.Content);
         public void DrawVectorImage(VectorImage vectorImage, Vector2 offset, Angle rotationAngle, Vector2 scale, int userData = 0);
@@ -640,7 +640,7 @@ namespace UnityEngine.UIElements.UIR
             richText = true,
         };
 
-        NativeTextGenerationSettings m_NativeSettings;
+        NativeTextGenerationSettings m_NativeSettings = NativeTextGenerationSettings.Default;
         NativeTextBuffer m_NativeTextBuffer;
 
         [NoAutoStaticsCleanup] // lazily initialized text library; infrastructure singleton
@@ -1083,7 +1083,7 @@ namespace UnityEngine.UIElements.UIR
         // rectParams.texture must be the gradient's color atlas (from the baked VI);
         // per-vertex UVs are rewritten inside the job so barycentric interpolation
         // feeds the SVG-gradient shader's linear/radial math correctly.
-        public void DrawGradientRectangle(RectangleParams rectParams, VectorImage gradientVI, BackgroundGradient gradient, Rect gradientRect, DrawPhase phase = DrawPhase.Content)
+        public void DrawGradientRectangle(RectangleParams rectParams, VectorImage gradientVI, BackgroundGradient gradient, Rect gradientRect, float uvScale, DrawPhase phase = DrawPhase.Content)
         {
             if (rectParams.rect.width < UIRUtility.k_Epsilon || rectParams.rect.height < UIRUtility.k_Epsilon)
                 return;
@@ -1099,15 +1099,7 @@ namespace UnityEngine.UIElements.UIR
                 rectParams.ToNativeParams(out jobParameters.rectParams);
                 jobParameters.rectParams.texture = m_GCHandlePool.GetIntPtr(rectParams.texture);
                 jobParameters.gradientVI = m_GCHandlePool.GetIntPtr(gradientVI);
-                jobParameters.gradientUVs = new GradientUVParams
-                {
-                    type = gradient.type,
-                    angle = gradient.angle,
-                    position = gradient.position,
-                    shape = gradient.shape,
-                    size = gradient.size,
-                    rect = gradientRect,
-                };
+                jobParameters.gradientUVs = new GradientUVParams(gradient, gradientRect, uvScale);
 
                 m_MeshGenerationContext.InsertUnsafeMeshGenerationNode(out var unsafeNode);
                 jobParameters.node = unsafeNode;
@@ -1863,6 +1855,31 @@ namespace UnityEngine.UIElements.UIR
             public BackgroundGradientShape shape;
             public BackgroundGradientSize size;
             public Rect rect; // source rect for element-fraction computation
+            public float uvScale;
+
+            public GradientUVParams(in BackgroundGradient gradient, Rect rect, float uvScale)
+            {
+                type = gradient.type;
+                angle = gradient.angle;
+                position = gradient.position;
+                shape = gradient.shape;
+                size = gradient.size;
+                this.rect = rect;
+                this.uvScale = uvScale;
+            }
+
+            public Vector2 UVAt(Vector2 frac)
+            {
+                if (type == GradientType.Radial)
+                {
+                    var center = new Vector2(0.5f, 0.5f);
+                    return center + (BackgroundGradientBaker.RadialUV(frac, position, size, shape, rect.size) - center) * uvScale;
+                }
+
+                var uv = BackgroundGradientBaker.LinearUV(frac, angle);
+                uv.x *= uvScale;
+                return uv;
+            }
         }
 
         internal struct TessellationJobParameters
@@ -2112,7 +2129,6 @@ namespace UnityEngine.UIElements.UIR
 
                 float invW = uvp.rect.width > 1e-6f ? 1f / uvp.rect.width : 0f;
                 float invH = uvp.rect.height > 1e-6f ? 1f / uvp.rect.height : 0f;
-                bool radial = uvp.type == GradientType.Radial;
 
                 for (int i = 0; i < nativeVertices.Length; ++i)
                 {
@@ -2121,9 +2137,7 @@ namespace UnityEngine.UIElements.UIR
                     var frac = new Vector2(
                         (v.position.x - uvp.rect.xMin) * invW,
                         (v.position.y - uvp.rect.yMin) * invH);
-                    v.uv = radial
-                        ? BackgroundGradientBaker.RadialUV(frac, uvp.position, uvp.size, uvp.shape, uvp.rect.size)
-                        : BackgroundGradientBaker.LinearUV(frac, uvp.angle);
+                    v.uv = uvp.UVAt(frac);
                     vertices[i] = v;
                 }
 

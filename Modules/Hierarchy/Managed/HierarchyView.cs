@@ -1229,7 +1229,7 @@ namespace Unity.Hierarchy
         public void SetState(HierarchyViewState viewState)
         {
             HierarchyLogging.Log($"HierarchyView({GetHashCode():X}).SetState(state=...)");
-            if ((viewState.ValidContent & (HierarchyViewState.Content.SearchText | HierarchyViewState.Content.Columns | HierarchyViewState.Content.ViewModelState)) != 0)
+            if ((viewState.ValidContent & (HierarchyViewState.Content.SearchText | HierarchyViewState.Content.Columns | HierarchyViewState.Content.ViewModelState | HierarchyViewState.Content.ScrollPosition)) != 0)
             {
                 EnqueuePostUpdateAction(() =>
                 {
@@ -1241,13 +1241,14 @@ namespace Unity.Hierarchy
 
                     if (viewState.ValidContent.HasFlag(HierarchyViewState.Content.ViewModelState))
                         m_HierarchyViewModel.SetState(viewState.ViewModelState);
-                });
-            }
 
-            if (viewState.ValidContent.HasFlag(HierarchyViewState.Content.ScrollPosition))
-            {
-                m_CollectionView.scrollView.verticalScroller.value = viewState.ScrollPositionY;
-                m_CollectionView.scrollView.horizontalScroller.value = viewState.ScrollPositionX;
+                    // Restored after the list view refresh, since the scrollers clamp to the range of the rows it knows about.
+                    if (viewState.ValidContent.HasFlag(HierarchyViewState.Content.ScrollPosition))
+                    {
+                        m_CollectionView.scrollView.verticalScroller.value = viewState.ScrollPositionY;
+                        m_CollectionView.scrollView.horizontalScroller.value = viewState.ScrollPositionX;
+                    }
+                });
             }
         }
 
@@ -1475,6 +1476,11 @@ namespace Unity.Hierarchy
         {
             item.Handler?.Internal_UnbindItem(item);
             UnbindViewItem?.Invoke(this, item);
+        }
+
+        internal void ClearRenameCandidate()
+        {
+            m_RenameCandidateIndex = -1;
         }
 
         void CancelScheduledRename()
@@ -1788,7 +1794,7 @@ namespace Unity.Hierarchy
                 if (evt.target is not Toggle)
                 {
                     ref readonly var node = ref m_HierarchyViewModel[itemIndex];
-                    if (m_HierarchyViewModel.GetNodeTypeHandler(in node) is IHierarchyEditorNodeTypeHandler editorHandler)
+                    if (m_HierarchyViewModel.GetNodeTypeHandler(in node) is IHierarchyEditorNodeTypeHandler editorHandler && editorHandler.CanDoubleClick(this, in node))
                         editorHandler.OnDoubleClick(this, in node);
                 }
             }

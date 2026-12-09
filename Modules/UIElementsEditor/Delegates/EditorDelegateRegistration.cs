@@ -36,6 +36,7 @@ namespace UnityEditor.UIElements
             PanelSettings.SetPanelSettingsAssetDirty = EditorUtility.SetDirty;
             PanelSettings.RequestEditorPlayerLoopUpdate = EditorApplication.QueuePlayerLoopUpdate;
             PanelSettings.s_AssignICUData += SetICUDataAsset;
+            PanelSettings.s_GetFilterMaterials = GetFilterMaterials;
 
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
 
@@ -103,6 +104,33 @@ namespace UnityEditor.UIElements
                         yield return component;
                 }
             }
+        }
+
+        static readonly string[] k_FilterMaterialPaths =
+        {
+            "Internal/UIElements/Internal-UIRGaussianBlur.mat",
+            "Internal/UIElements/Internal-UIRColorEffect.mat",
+            "Internal/UIElements/Internal-UIRDropShadowComposite.mat",
+        };
+
+        [NoAutoStaticsCleanup] // built-in assets, valid across reloads
+        static Material[] s_FilterMaterials;
+
+        // Null while the built-in resources are not loaded yet
+        static Material[] GetFilterMaterials()
+        {
+            if (s_FilterMaterials == null)
+            {
+                var materials = new Material[k_FilterMaterialPaths.Length];
+                for (int i = 0; i < materials.Length; ++i)
+                {
+                    materials[i] = AssetDatabase.GetBuiltinExtraResource<Material>(k_FilterMaterialPaths[i]);
+                    if (materials[i] == null)
+                        return null;
+                }
+                s_FilterMaterials = materials;
+            }
+            return s_FilterMaterials;
         }
 
         private static void SetICUDataAsset(PanelSettings target)

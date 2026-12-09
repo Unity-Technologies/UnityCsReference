@@ -2157,6 +2157,15 @@ namespace UnityEngine.Rendering
         NativeGraphicsJobsWithoutRenderThread = 5,
         NativeGraphicsJobsSplitThreading = 6,
     }
+
+    public enum SwapchainPreTransform
+    {
+        Identity = 0,
+        Rotate90 = 1,
+        Rotate180 = 2,
+        Rotate270 = 3,
+    }
+
     public enum CameraLateLatchMatrixType
     {
         View = 0,

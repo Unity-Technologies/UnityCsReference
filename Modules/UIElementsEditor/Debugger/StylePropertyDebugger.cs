@@ -10,6 +10,7 @@ using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
 using UnityEngine.UIElements.StyleSheets;
+using UnityEditor.UIElements.StyleSheets;
 using UnityEngine.Assertions;
 using UnityEngine.TextCore.Text;
 using Cursor = UnityEngine.UIElements.Cursor;
@@ -261,6 +262,8 @@ namespace UnityEditor.UIElements.Debugger
         private Label m_SpecificityLabel;
         private readonly StylePropertyInfo m_PropertyInfo;
         private readonly string m_PropertyName;
+
+        internal const string invalidUssClassName = "unity-style-field--invalid";
 
         public StyleField(VisualElement selectedElement, StylePropertyInfo propInfo, object value, int specificity)
         {
@@ -601,7 +604,13 @@ namespace UnityEditor.UIElements.Debugger
                         if (i > 0)
                             valueString += ", ";
                         // A null entry is an unset slot (e.g. an empty animation-name), not a value to dereference.
-                        valueString += listValue[i]?.ToString() ?? "none";
+                        valueString += listValue[i] switch
+                        {
+                            null => "none",
+                            EasingFunction easing => StyleSheetUtility.GetEnumExportString(easing.mode),
+                            Enum enumValue => StyleSheetUtility.GetEnumExportString(enumValue),
+                            var item => item.ToString()
+                        };
                     }
                 }
                 TextField field = GetOrCreateField<TextField, string>();
@@ -673,6 +682,12 @@ namespace UnityEditor.UIElements.Debugger
                 field = new T();
                 field.label = m_PropertyName;
                 field.RegisterValueChangedCallback(e => SetPropertyValue(e.newValue, 0));
+                if (field is TextField)
+                    field.RegisterCallback<BlurEvent>(e =>
+                    {
+                        if (!(e.relatedTarget is VisualElement next && Contains(next)))
+                            DiscardInvalidText();
+                    }, TrickleDown.TrickleDown);
                 Add(field);
                 Add(m_SpecificityLabel);
             }
@@ -841,6 +856,26 @@ namespace UnityEditor.UIElements.Debugger
 
                     val = new StyleBackgroundSize(backgroundSize);
                 }
+                else if (newValue is string gridLineText && type == typeof(StyleGridLine))
+                {
+                    if (!GridLine.TryParse(gridLineText, out var gridLine))
+                    {
+                        AddToClassList(invalidUssClassName);
+                        return;
+                    }
+
+                    val = new StyleGridLine(gridLine);
+                }
+                else if (newValue is string ussValue && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(StyleList<>))
+                {
+                    if (!TryParseListValue(ussValue, out var parsedList))
+                    {
+                        AddToClassList(invalidUssClassName);
+                        return;
+                    }
+
+                    val = Activator.CreateInstance(type, parsedList);
+                }
                 else
                 {
                     var underlyingType = type.GetProperty("value").PropertyType;
@@ -857,8 +892,82 @@ namespace UnityEditor.UIElements.Debugger
                 }
             }
 
+            RemoveFromClassList(invalidUssClassName);
             StyleDebug.SetInlineStyleValue(m_SelectedElement.style, m_PropertyInfo.id, val);
             SetSpecificity(StyleDebug.InlineSpecificity);
+        }
+
+        private void DiscardInvalidText()
+        {
+            if (!ClassListContains(invalidUssClassName))
+                return;
+
+            RemoveFromClassList(invalidUssClassName);
+            schedule.Execute(() => RefreshPropertyValue(StyleDebug.GetComputedStyleValue(m_SelectedElement.computedStyle, m_PropertyInfo.id), m_specificity));
+        }
+
+        // List values are typed as USS text, so resolve them through the USS importer like a style sheet would.
+        private bool TryParseListValue(string ussValue, out object list)
+        {
+            list = null;
+            if (!StyleSheetUtility.ValidateProperty(m_PropertyName, ussValue).success)
+                return false;
+
+            var sheet = ScriptableObject.CreateInstance<StyleSheet>();
+            sheet.hideFlags = HideFlags.HideAndDontSave;
+            try
+            {
+                var importer = new StyleSheetImporterImpl();
+                importer.Import(sheet, $"* {{ {m_PropertyName}: {ussValue}; }}");
+                if (importer.importErrors.hasErrors || importer.importErrors.hasWarning || sheet.rules.Length != 1)
+                    return false;
+
+                var rule = sheet.rules[0];
+                if (!CanResolveVariables(sheet, rule))
+                    return false;
+
+                var element = new VisualElement();
+                element.SetInlineRule(sheet, rule, m_SelectedElement.variableContext);
+                list = StyleDebug.GetComputedStyleValue(element.computedStyle, m_PropertyInfo.id);
+                return list != null;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(sheet);
+            }
+        }
+
+        // The style reader silently falls back to unset when var() resolution fails, so check it up front.
+        private bool CanResolveVariables(StyleSheet sheet, StyleRule rule)
+        {
+            var resolver = new StyleVariableResolver { variableContext = m_SelectedElement.variableContext };
+            foreach (var property in rule.properties)
+            {
+                if (!property.requireVariableResolve)
+                {
+                    foreach (var handle in property.values)
+                    {
+                        if (handle.valueType == StyleValueType.Variable)
+                            return false;
+                    }
+                    continue;
+                }
+
+                resolver.Init(property, sheet, property.values);
+                for (int i = 0; i < property.values.Length; ++i)
+                {
+                    var handle = property.values[i];
+                    if (!handle.IsVarFunction())
+                        resolver.AddValue(handle);
+                    else if (!resolver.ResolveVarFunction(ref i))
+                        return false;
+                }
+
+                if (!resolver.ValidateResolvedValues())
+                    return false;
+            }
+
+            return true;
         }
 
         sealed class AutoIntegerField : IntegerField

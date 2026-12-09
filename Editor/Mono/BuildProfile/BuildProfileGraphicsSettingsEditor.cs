@@ -25,14 +25,14 @@ namespace UnityEditor.Build.Profile
 
         void OnDisable()
         {
-            if (!m_ShaderBuildSettingsUI.HasUnsavedChanges)
-                return;
+            if (m_ShaderBuildSettingsUI.HasUnsavedChanges)
+            {
+                var parentProfile = FindProfileStillOwningTarget();
+                if (parentProfile != null)
+                    m_ShaderBuildSettingsUI.HandleUnsavedChangesDialog(parentProfile.name);
+            }
 
-            var parentProfile = FindProfileStillOwningTarget();
-            if (parentProfile == null)
-                return;
-
-            m_ShaderBuildSettingsUI.HandleUnsavedChangesDialog(parentProfile.name);
+            m_ShaderBuildSettingsUI.ClearUIUndo();
         }
 
         BuildProfile FindProfileStillOwningTarget()

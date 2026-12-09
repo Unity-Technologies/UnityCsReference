@@ -159,6 +159,8 @@ namespace Unity.VectorGraphics
             public Node(XmlReader reader) { this.reader = reader; name = reader.Name; depth = reader.Depth; }
             public string Name { get { return name; } }
             public string this[string attrib] { get { return reader.GetAttribute(attrib); } }
+            // SVG 2 deprecates xlink:href in favor of href, which takes precedence when both are present.
+            public string Href { get { return reader.GetAttribute("href") ?? reader.GetAttribute("xlink:href"); } }
             public SVGPropertySheet GetAttributes()
             {
                 var atts = new SVGPropertySheet();
@@ -326,7 +328,7 @@ namespace Unity.VectorGraphics
         internal void SetStyleSheets(List<string> styleSheets)
         {
             foreach (var text in styleSheets)
-                styles.SetGlobalStyleSheet(SVGStyleSheetUtils.Parse(text));
+                styles.AddGlobalRules(SVGStyleSheetUtils.ParseRules(text));
         }
 
         public Dictionary<SceneNode, float> NodeOpacities { get { return nodeOpacity; } }
@@ -489,7 +491,7 @@ namespace Unity.VectorGraphics
             var sceneNode = currentSceneNode.Peek();
 
             // Try to get the referenced image first, if we fail, we just ignore the whole thing
-            var url = node["xlink:href"];
+            var url = node.Href;
             if (url != null)
             {
                 var textureFill = new TextureFill();
@@ -572,7 +574,7 @@ namespace Unity.VectorGraphics
         {
             var node = docReader.VisitCurrent();
 
-            var link = node["xlink:href"];
+            var link = node.Href;
             var refFill = SVGAttribParser.ParseRelativeRef(link, svgObjects) as GradientFill;
             var refExData = refFill != null ? gradientExInfo[refFill] as GradientExData : null;
             var refFillData = refExData as LinearGradientExData;
@@ -821,7 +823,7 @@ namespace Unity.VectorGraphics
         {
             var node = docReader.VisitCurrent();
 
-            var link = node["xlink:href"];
+            var link = node.Href;
             var refFill = SVGAttribParser.ParseRelativeRef(link, svgObjects) as GradientFill;
             var refExData = refFill != null ? gradientExInfo[refFill] as GradientExData : null;
             var refFillData = refExData as RadialGradientExData;
@@ -1409,7 +1411,7 @@ namespace Unity.VectorGraphics
                 id = node["id"]
             };
 
-            var iri = node["xlink:href"];
+            var iri = node.Href;
             var referencedNode = SVGAttribParser.ParseRelativeRef(iri, svgObjects) as SceneNode;
 
             sceneNode.Transform = SVGAttribParser.ParseTransform(node);
@@ -2769,14 +2771,6 @@ namespace Unity.VectorGraphics
             else
                 nodeData.classes = new List<string>();
 
-
-            // nodeData.classes = SortedClasses(nodeData.classes).ToList();
-
-            var sortedClasses = new List<string>();
-            foreach (var c in SortedClasses(nodeData.classes))
-                sortedClasses.Add(c);
-
-            nodeData.classes = sortedClasses;
             nodeData.id = node["id"];
 
             var layer = new StyleLayer();
@@ -2854,20 +2848,10 @@ namespace Unity.VectorGraphics
             return nodeLayers[node];
         }
 
-        public void SetGlobalStyleSheet(SVGStyleSheet sheet)
+        public void AddGlobalRules(List<KeyValuePair<string, SVGPropertySheet>> rules)
         {
-            foreach (var sel in sheet.selectors)
-            {
-                var existingProps = globalStyleSheet[sel];
-                if (existingProps == null)
-                {
-                    globalStyleSheet[sel] = sheet[sel];
-                    continue;
-                }
-
-                foreach (var prop in sheet[sel])
-                    existingProps[prop.Key] = prop.Value;
-            }
+            foreach (var rule in rules)
+                globalStyleSheet.AddRule(rule.Key, rule.Value);
         }
 
         public string Evaluate(string attribName, Inheritance inheritance = Inheritance.None)
@@ -2875,7 +2859,7 @@ namespace Unity.VectorGraphics
             for (int i = layers.Count-1; i >= 0; --i)
             {
                 string attrib = null;
-                if (LookupStyleOrAttribute(layers[i], attribName, inheritance, out attrib))
+                if (LookupStyleOrAttribute(i, attribName, out attrib))
                 {
                     // "inherit" takes the parent value, even for properties that are not inherited by default
                     if (attrib.Trim() != "inherit")
@@ -2889,14 +2873,16 @@ namespace Unity.VectorGraphics
             return null;
         }
 
-        private bool LookupStyleOrAttribute(StyleLayer layer, string attribName, Inheritance inheritance, out string attrib)
+        private bool LookupStyleOrAttribute(int layerIndex, string attribName, out string attrib)
         {
+            var layer = layers[layerIndex];
+
             // Try to match a CSS style first
-            if (LookupProperty(layer.nodeData, attribName, layer.styleSheet, out attrib))
+            if (LookupProperty(layerIndex, attribName, layer.styleSheet, out attrib))
                 return true;
 
             // Try to match a global CSS style
-            if (LookupProperty(layer.nodeData, attribName, globalStyleSheet, out attrib))
+            if (LookupProperty(layerIndex, attribName, globalStyleSheet, out attrib))
                 return true;
 
             // Else, fallback on attribute
@@ -2909,142 +2895,108 @@ namespace Unity.VectorGraphics
             return false;
         }
 
-        private bool LookupProperty(NodeData nodeData, string attribName, SVGStyleSheet sheet, out string val)
+        // The most specific rule that matches the node and declares the property wins, and the last one on a tie
+        private bool LookupProperty(int layerIndex, string attribName, SVGStyleSheet sheet, out string val)
         {
-            var id = string.IsNullOrEmpty(nodeData.id) ? null : "#" + nodeData.id;
-            var name = string.IsNullOrEmpty(nodeData.name) ? null : nodeData.name;
-
-            if (LookupPropertyInSheet(sheet, attribName, id, out val))
-                return true;
-
-            foreach (var c in nodeData.classes)
+            val = null;
+            int bestSpecificity = -1;
+            var rules = sheet.rules;
+            for (int i = rules.Count - 1; i >= 0; --i)
             {
-                var klass = "." + c;
-                if (LookupPropertyInSheet(sheet, attribName, klass, out val))
-                    return true;
+                if (!rules[i].Value.TryGetValue(attribName, out var ruleVal))
+                    continue;
+
+                var selectorParts = rules[i].Key.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                int specificity = SelectorSpecificity(selectorParts);
+                if (specificity <= bestSpecificity)
+                    continue;
+
+                if (selectorParts.Length > 0 &&
+                    CompoundSelectorMatches(selectorParts[selectorParts.Length - 1], layers[layerIndex].nodeData) &&
+                    MatchesAncestors(selectorParts, selectorParts.Length - 2, layerIndex - 1))
+                {
+                    bestSpecificity = specificity;
+                    val = ruleVal;
+                }
             }
 
-            if (LookupPropertyInSheet(sheet, attribName, name, out val))
-                return true;
+            return bestSpecificity >= 0;
+        }
 
-            if (LookupPropertyInSheet(sheet, attribName, "*", out val))
-                return true;
+        static int SelectorSpecificity(string[] selectorParts)
+        {
+            int ids = 0, classes = 0, types = 0;
+            foreach (var part in selectorParts)
+            {
+                if (char.IsLetter(part[0]))
+                    ++types;
+                foreach (var ch in part)
+                {
+                    if (ch == '#')
+                        ++ids;
+                    else if (ch == '.')
+                        ++classes;
+                }
+            }
+            return ids * 1000000 + classes * 1000 + types;
+        }
 
-            val = null;
+        // Matches a compound selector such as "rect", "*", "#id", ".a.b" or "rect#id.a".
+        // Unsupported simple selectors (attributes, pseudo-classes) never match.
+        static bool CompoundSelectorMatches(string compound, NodeData nodeData)
+        {
+            int start = 0;
+            while (start < compound.Length)
+            {
+                int end = compound.IndexOfAny(k_SimpleSelectorPrefixes, start + 1);
+                if (end < 0)
+                    end = compound.Length;
+
+                bool matches;
+                if (compound[start] == '#')
+                    matches = SegmentEquals(compound, start + 1, end, nodeData.id);
+                else if (compound[start] == '.')
+                    matches = ContainsClass(nodeData.classes, compound, start + 1, end);
+                else
+                    matches = start == 0 && (SegmentEquals(compound, start, end, "*") || SegmentEquals(compound, start, end, nodeData.name));
+
+                if (!matches)
+                    return false;
+                start = end;
+            }
+            return compound.Length > 0;
+        }
+
+        static bool SegmentEquals(string str, int start, int end, string value)
+        {
+            int length = end - start;
+            return length > 0 && value != null && value.Length == length && string.CompareOrdinal(str, start, value, 0, length) == 0;
+        }
+
+        static bool ContainsClass(List<string> classes, string str, int start, int end)
+        {
+            if (classes == null)
+                return false;
+            foreach (var c in classes)
+            {
+                if (SegmentEquals(str, start, end, c))
+                    return true;
+            }
             return false;
         }
 
-        private bool LookupPropertyInSheet(SVGStyleSheet sheet, string attribName, string selector, out string val)
+        // Ancestors are matched greedily from the closest one, which is enough for descendant combinators
+        bool MatchesAncestors(string[] selectorParts, int partIndexToMatch, int layerIndex)
         {
-            if (selector == null)
-            {
-                val = null;
-                return false;
-            }
-
-            string matchingSelector = "";
-
-            foreach (var s in sheet.selectors)
-            {
-                bool partMatches = false;
-
-                var selectorParts = s.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var part in selectorParts)
-                {
-                    if (part == selector)
-                    {
-                        partMatches = true;
-                        break;
-                    }
-                }
-
-                if (partMatches)
-                {
-                    if (selectorParts.Length == 1)
-                    {
-                        matchingSelector = selectorParts[0];
-                        break;
-                    }
-                    else if (selectorParts.Length > 1)
-                    {
-                        if (MatchesDescendants(selectorParts, selectorParts.Length - 1))
-                        {
-                            matchingSelector = s;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if (!string.IsNullOrEmpty(matchingSelector))
-            {
-                var props = sheet[matchingSelector];
-                if (props.ContainsKey(attribName))
-                {
-                    val = props[attribName];
-                    return true;
-                }
-            }
-
-            val = null;
-            return false;
-        }
-
-        bool MatchesDescendants(string[] selectorParts, int partIndexToMatch, int layerIndex = -1)
-        {
-            if (selectorParts.Length == 0)
-                return false;
-
             if (partIndexToMatch < 0)
-                return true; // All parts matched
+                return true;
 
-            if (layerIndex < 0)
-                layerIndex = layers.Count - 1;
-
-            var partToMatch = selectorParts[partIndexToMatch];
             for (int i = layerIndex; i >= 0; --i)
             {
-                var layer = layers[i];
-                var nodeData = layer.nodeData;
-                bool matchesName = (partToMatch == nodeData.name);
-                bool matchesID = (partToMatch == ("#" + nodeData.id));
-                bool matchesClass = (nodeData.classes != null && nodeData.classes.Contains(partToMatch.StartsWith(".") ? partToMatch.Substring(1) : partToMatch));
-                if (matchesName || matchesID || matchesClass)
-                    return MatchesDescendants(selectorParts, partIndexToMatch - 1, i - 1);
+                if (CompoundSelectorMatches(selectorParts[partIndexToMatch], layers[i].nodeData))
+                    return MatchesAncestors(selectorParts, partIndexToMatch - 1, i - 1);
             }
             return false;
-        }
-
-        private IEnumerable<string> SortedClasses(List<string> classes)
-        {
-            // We may not have parsed the global sheets yet (happens when setting a class on the root <svg> element).
-            int selectorCount = 0;
-            foreach (var s in globalStyleSheet.selectors)
-                ++selectorCount;
-
-            if (selectorCount == 0)
-            {
-                foreach (var klass in classes)
-                    yield return klass;
-            }
-
-            // We match classes in reverse order of their appearance. This isn't conformant to CSS selectors priority,
-            // but this works well enough for auto-generated CSS styles.
-            var reversedSelectors = new List<string>(globalStyleSheet.selectors);
-            reversedSelectors.Reverse();
-
-            foreach (var sel in reversedSelectors)
-            {
-                var parts = sel.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var part in parts)
-                {
-                    if (part[0] != '.')
-                        continue;
-                    var klass = part.Substring(1);
-                    if (classes.Contains(klass))
-                        yield return klass;
-                }
-            }
         }
 
         public struct NodeData
@@ -3062,6 +3014,7 @@ namespace Unity.VectorGraphics
             public NodeData nodeData;
         }
 
+        static readonly char[] k_SimpleSelectorPrefixes = { '#', '.', '[', ':' };
         private List<StyleLayer> layers = new List<StyleLayer>();
         private SVGStyleSheet globalStyleSheet = new SVGStyleSheet();
         private Dictionary<SceneNode, StyleLayer> nodeLayers = new Dictionary<SceneNode, StyleLayer>();

@@ -36,6 +36,9 @@ namespace Unity.U2D.Physics
                 m_Geometry = PhysicsBuffer.FromSpan(geometry);
             }
 
+            /// <undoc/>
+            public override string ToString() => base.ToString();
+
             #region Internal
 
             readonly PhysicsTransform m_Transform;
@@ -86,6 +89,9 @@ namespace Unity.U2D.Physics
                 m_BrokenGeometry.Dispose();
             }
 
+            /// <undoc/>
+            public override string ToString() => base.ToString();
+
             #region Internal
 
             readonly PhysicsTransform m_Transform;
@@ -126,6 +132,9 @@ namespace Unity.U2D.Physics
                 m_LeftGeometry.Dispose();
                 m_RightGeometry.Dispose();
             }
+
+            /// <undoc/>
+            public override string ToString() => base.ToString();
 
             #region Internal
 

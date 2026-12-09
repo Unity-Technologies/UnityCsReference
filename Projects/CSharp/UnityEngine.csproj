@@ -5275,6 +5275,15 @@
     <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIREntryRecorder.cs">
       <Link>Modules\UIElements\Core\Renderer\UIREntryRecorder.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRFilterInstanceBatch.cs">
+      <Link>Modules\UIElements\Core\Renderer\UIRFilterInstanceBatch.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRFilterParameterValues.cs">
+      <Link>Modules\UIElements\Core\Renderer\UIRFilterParameterValues.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRFilterParameterWriter.cs">
+      <Link>Modules\UIElements\Core\Renderer\UIRFilterParameterWriter.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRGpuUpdater.cs">
       <Link>Modules\UIElements\Core\Renderer\UIRGpuUpdater.cs</Link>
     </Compile>
@@ -5341,6 +5350,9 @@
     <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRPerGlyphTextCoreSettings.cs">
       <Link>Modules\UIElements\Core\Renderer\UIRPerGlyphTextCoreSettings.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRRectPacker.cs">
+      <Link>Modules\UIElements\Core\Renderer\UIRRectPacker.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRRenderData.cs">
       <Link>Modules\UIElements\Core\Renderer\UIRRenderData.cs</Link>
     </Compile>
@@ -5352,6 +5364,15 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRRenderTreeAtlas.cs">
       <Link>Modules\UIElements\Core\Renderer\UIRRenderTreeAtlas.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRRenderTreeCompositor.AtlasPlanner.cs">
+      <Link>Modules\UIElements\Core\Renderer\UIRRenderTreeCompositor.AtlasPlanner.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRRenderTreeCompositor.BatchScheduler.cs">
+      <Link>Modules\UIElements\Core\Renderer\UIRRenderTreeCompositor.BatchScheduler.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRRenderTreeCompositor.EffectDrawer.cs">
+      <Link>Modules\UIElements\Core\Renderer\UIRRenderTreeCompositor.EffectDrawer.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRRenderTreeCompositor.cs">
       <Link>Modules\UIElements\Core\Renderer\UIRRenderTreeCompositor.cs</Link>
@@ -5376,6 +5397,9 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRShaders.cs">
       <Link>Modules\UIElements\Core\Renderer\UIRShaders.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRShelfPacker.cs">
+      <Link>Modules\UIElements\Core\Renderer\UIRShelfPacker.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Renderer\UIRTempAllocator.cs">
       <Link>Modules\UIElements\Core\Renderer\UIRTempAllocator.cs</Link>
@@ -5742,6 +5766,9 @@
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Style\GridTrackSize.cs">
       <Link>Modules\UIElements\Core\Style\GridTrackSize.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\UIElements\Core\Style\GridTrackTemplateEntry.cs">
+      <Link>Modules\UIElements\Core\Style\GridTrackTemplateEntry.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\UIElements\Core\Style\IResolvedStyle.cs">
       <Link>Modules\UIElements\Core\Style\IResolvedStyle.cs</Link>
@@ -8145,7 +8172,7 @@
     </PropertyGroup>
   </Target>
   <ItemGroup>
-    <Analyzer Include="/tmp/uitoolkit_gen_6ob3c5aw/Unity.UIToolkit.SourceGenerator.dll" />
+    <Analyzer Include="$(UIToolkitSourceGeneratorPath)" Condition="'$(UIToolkitSourceGeneratorPath)' != ''" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.8" />

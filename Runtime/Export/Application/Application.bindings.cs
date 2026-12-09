@@ -168,6 +168,7 @@ namespace UnityEngine
         extern static internal bool isTestRun
         {
             [FreeFunction("::IsTestRun")]
+            [VisibleToOtherModules("UnityEditor.ProjectAuditorModule")]
             get;
         }
 

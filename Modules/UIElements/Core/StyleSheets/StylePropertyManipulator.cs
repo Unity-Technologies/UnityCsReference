@@ -13,7 +13,7 @@ namespace UnityEngine.UIElements
 {
     internal partial class StyleProperty
     {
-        [VisibleToOtherModules("UnityEditor.UIBuilderModule")]
+        [VisibleToOtherModules("UnityEditor.UIBuilderModule", "UnityEditor.UIToolkitAuthoringModule")]
         internal readonly struct Manipulator
         {
             private readonly ref struct ValueSpan
@@ -338,13 +338,29 @@ namespace UnityEngine.UIElements
                 m_Property.requireVariableResolve = true;
             }
 
+            public void GetVariableReferences(List<string> names)
+            {
+                using var _ = ListPool<int>.Get(out var indices);
+                StyleSheetUtility.GetValueOffsets(m_StyleSheet, m_Property.values, indices);
+                for (var i = 0; i < indices.Count; ++i)
+                {
+                    var next = i == indices.Count - 1 ? m_Property.values.Length : indices[i + 1];
+                    var isComma = next < m_Property.values.Length && m_Property.values[next - 1].valueType == StyleValueType.CommaSeparator;
+                    names.Add(TryReadVariable(new ValueSpan(indices[i], next - indices[i] - (isComma ? 1 : 0)), out var name) ? name : null);
+                }
+            }
+
             public bool TryGetVariableReference(int index, out string value)
             {
-                var span = GetValueSpan(index);
-                if (span.length >= 3 &&
-                    m_Property.values[span.start].valueType == StyleValueType.Function &&
-                    m_Property.values[span.start+1].valueType == StyleValueType.Float &&
-                    m_Property.values[span.start+2].valueType == StyleValueType.Variable)
+                return TryReadVariable(GetValueSpan(index), out value);
+            }
+
+            private bool TryReadVariable(ValueSpan span, out string value)
+            {
+                if (span.length < 3 ||
+                    m_Property.values[span.start].valueType != StyleValueType.Function ||
+                    m_Property.values[span.start+1].valueType != StyleValueType.Float ||
+                    m_Property.values[span.start+2].valueType != StyleValueType.Variable)
                 {
                     value = null;
                     return false;
@@ -767,18 +783,7 @@ namespace UnityEngine.UIElements
 
                 for (var i = 0; i < value.parameterCount; ++i, ++nextIndex)
                 {
-                    var p = value.GetParameter(i);
-                    switch (p.type)
-                    {
-                        case FilterParameterType.Float:
-                            m_StyleSheet.WriteFloat(ref m_Property.values[nextIndex], p.floatValue);
-                            break;
-                        case FilterParameterType.Color:
-                            m_StyleSheet.WriteColor(ref m_Property.values[nextIndex], p.colorValue);
-                            break;
-                        default:
-                            throw new ArgumentOutOfRangeException();
-                    }
+                    WriteFilterParameter(m_StyleSheet, ref m_Property.values[nextIndex], value.GetParameter(i));
                 }
             }
 
@@ -803,18 +808,7 @@ namespace UnityEngine.UIElements
 
                 for (var i = 0; i < value.parameterCount; ++i, ++nextIndex)
                 {
-                    var p = value.GetParameter(i);
-                    switch (p.type)
-                    {
-                        case FilterParameterType.Float:
-                            m_StyleSheet.WriteFloat(ref m_Property.values[nextIndex], p.floatValue);
-                            break;
-                        case FilterParameterType.Color:
-                            m_StyleSheet.WriteColor(ref m_Property.values[nextIndex], p.colorValue);
-                            break;
-                        default:
-                            throw new ArgumentOutOfRangeException();
-                    }
+                    WriteFilterParameter(m_StyleSheet, ref m_Property.values[nextIndex], value.GetParameter(i));
                 }
             }
 
@@ -839,18 +833,7 @@ namespace UnityEngine.UIElements
 
                 for (var i = 0; i < value.parameterCount; ++i, ++nextIndex)
                 {
-                    var p = value.GetParameter(i);
-                    switch (p.type)
-                    {
-                        case FilterParameterType.Float:
-                            m_StyleSheet.WriteFloat(ref m_Property.values[nextIndex], p.floatValue);
-                            break;
-                        case FilterParameterType.Color:
-                            m_StyleSheet.WriteColor(ref m_Property.values[nextIndex], p.colorValue);
-                            break;
-                        default:
-                            throw new ArgumentOutOfRangeException();
-                    }
+                    WriteFilterParameter(m_StyleSheet, ref m_Property.values[nextIndex], value.GetParameter(i));
                 }
             }
 
@@ -896,31 +879,11 @@ namespace UnityEngine.UIElements
 
                 for (var i = 0; i < parameterCount; ++i, ++currentIndex)
                 {
-                    FilterParameter parameter;
-                    if (m_StyleSheet.TryReadColor(m_Property.values[currentIndex], out var color))
+                    if (!TryReadFilterParameter(m_StyleSheet, m_Property.values[currentIndex], out var parameter))
                     {
-                        parameter = new FilterParameter
-                        {
-                            type = FilterParameterType.Color,
-                            colorValue = color
-                        };
-                    }
-                    else if (m_StyleSheet.TryReadFloat(m_Property.values[currentIndex], out var dimValue))
-                    {
-                        parameter = new FilterParameter()
-                        {
-                            type = FilterParameterType.Float,
-                            floatValue = dimValue
-                        };
-                    }
-                    else if (m_Property.values[currentIndex].valueType == StyleValueType.CommaSeparator)
-                    {
-                        // Not technically a valid syntax, but we'll allow it
-                        continue;
-                    }
-                    else
-                    {
-                        Debug.LogError($"Unexpected value type {m_Property.values[currentIndex].valueType} in filter function argument");
+                        // A comma separator is not technically valid syntax, but we'll allow it
+                        if (m_Property.values[currentIndex].valueType != StyleValueType.CommaSeparator)
+                            Debug.LogError($"Unexpected value type {m_Property.values[currentIndex].valueType} in filter function argument");
                         continue;
                     }
 
@@ -1179,7 +1142,7 @@ namespace UnityEngine.UIElements
             }
         }
 
-        [VisibleToOtherModules("UnityEditor.UIBuilderModule")]
+        [VisibleToOtherModules("UnityEditor.UIBuilderModule", "UnityEditor.UIToolkitAuthoringModule")]
         internal Manipulator GetManipulator(StyleSheet styleSheet)
         {
             return new Manipulator(styleSheet, this);

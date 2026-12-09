@@ -293,7 +293,8 @@ internal class StyleSheetNodeTypeHandler : HierarchyNodeTypeHandler
     [NoAutoStaticsCleanup] // immutable export-options, safe to persist
     internal static readonly StyleSheetExporter.UssExportOptions s_ExportOptions = new()
     {
-        ignoreSelectorPrefixList = new[] { "__unity" }
+        ignoreSelectorPrefixList = new[] { "__unity" },
+        keepIdentifiersUnescaped = true
     };
 
     readonly IStyleSheetSelectionHandler m_StyleSheetSelectionHandler;

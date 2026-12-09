@@ -292,7 +292,7 @@ namespace UnityEngine
         {
             ValidatePhysicsOutlineIndex(outlineIndex);
 
-            GetPhysicsOutlineImpl(this, outlineIndex, physicsOutline);
+            GetPhysicsOutlineImpl(outlineIndex, physicsOutline);
             return physicsOutline.Count;
         }
 
@@ -300,7 +300,7 @@ namespace UnityEngine
         {
             ValidatePhysicsOutlineIndex(outlineIndex);
 
-            return GetPhysicsOutlineSpanImpl(this, outlineIndex);
+            return GetPhysicsOutlineSpanImpl(outlineIndex);
         }
 
         [ExcludeFromDocs]
@@ -313,11 +313,11 @@ namespace UnityEngine
         [Obsolete("Sprite.GetPhysicsShape is deprecated. Use Sprite.GetPhysicsOutline instead (UnityUpgradable) -> GetPhysicsOutline(*)", false)]
         public ReadOnlySpan<Vector2> GetPhysicsShape(int shapeIndex) => GetPhysicsOutline(shapeIndex);
 
-        [FreeFunction("SpritesBindings::GetPhysicsOutline", ThrowsException = true)]
-        private extern static void GetPhysicsOutlineImpl(Sprite sprite, int outlineIndex, [NotNull] List<Vector2> physicsOutline);
+        [FreeFunction("SpritesBindings::GetPhysicsOutline", HasExplicitThis = true, ThrowsException = true)]
+        private extern void GetPhysicsOutlineImpl(int outlineIndex, [NotNull] List<Vector2> physicsOutline);
 
-        [FreeFunction("SpritesBindings::GetPhysicsOutline", ThrowsException = true)]
-        private extern static ReadOnlySpan<Vector2> GetPhysicsOutlineSpanImpl(Sprite sprite, int outlineIndex);
+        [FreeFunction("SpritesBindings::GetPhysicsOutline", HasExplicitThis = true, ThrowsException = true)]
+        private extern ReadOnlySpan<Vector2> GetPhysicsOutlineSpanImpl(int outlineIndex);
 
         public void OverridePhysicsOutline(IList<Vector2[]> physicsOutlines)
         {
@@ -337,9 +337,9 @@ namespace UnityEngine
                 }
             }
 
-            OverridePhysicsOutlineCount(this, physicsOutlines.Count);
+            OverridePhysicsOutlineCount(physicsOutlines.Count);
             for (int index = 0; index < physicsOutlines.Count; ++index)
-                OverridePhysicsOutline(this, physicsOutlines[index], index);
+                OverridePhysicsOutline(physicsOutlines[index], index);
         }
 
         [ExcludeFromDocs]
@@ -347,11 +347,11 @@ namespace UnityEngine
         [Obsolete("Sprite.OverridePhysicsShape is deprecated. Use Sprite.OverridePhysicsOutline instead (UnityUpgradable) -> OverridePhysicsOutline(*)", false)]
         public void OverridePhysicsShape(IList<Vector2[]> physicsShapes) => OverridePhysicsOutline(physicsShapes);
 
-        [FreeFunction("SpritesBindings::OverridePhysicsOutlineCount")]
-        private extern static void OverridePhysicsOutlineCount(Sprite sprite, int physicsOutlineCount);
+        [FreeFunction("SpritesBindings::OverridePhysicsOutlineCount", HasExplicitThis = true)]
+        private extern void OverridePhysicsOutlineCount(int physicsOutlineCount);
 
-        [FreeFunction("SpritesBindings::OverridePhysicsOutline", ThrowsException = true)]
-        private extern static void OverridePhysicsOutline(Sprite sprite, [NotNull] Vector2[] physicsOutline, int index);
+        [FreeFunction("SpritesBindings::OverridePhysicsOutline", HasExplicitThis = true, ThrowsException = true)]
+        private extern void OverridePhysicsOutline([NotNull] Vector2[] physicsOutline, int index);
 
         [FreeFunction("SpritesBindings::OverrideGeometry", HasExplicitThis = true)]
         public extern void OverrideGeometry([NotNull] Vector2[] vertices, [NotNull] UInt16[] triangles);

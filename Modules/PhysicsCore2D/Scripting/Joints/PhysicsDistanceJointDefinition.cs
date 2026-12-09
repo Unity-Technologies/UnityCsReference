@@ -164,7 +164,7 @@ namespace Unity.U2D.Physics
         public float maxMotorForce { readonly get => m_MaxMotorForce; set => m_MaxMotorForce = value; }
 
         /// <summary>
-        /// Enable/disable the joint limit.
+        /// Enable/Disable the joint limit.
         /// </summary>
         public bool enableLimit { readonly get => m_EnableLimit; set => m_EnableLimit = value; }
 
@@ -218,6 +218,9 @@ namespace Unity.U2D.Physics
         /// Whether the shapes on the pair of bodies can come into contact.
         /// </summary>
         public bool collideConnected { readonly get => m_CollideConnected; set => m_CollideConnected = value; }
+
+        /// <undoc/>
+        public override readonly string ToString() => $"bodyA=({m_BodyA}), bodyB=({m_BodyB}), localAnchorA=({m_LocalAnchorA}), localAnchorB=({m_LocalAnchorB}), autoDistance={m_AutoDistance}, distance={m_Distance}";
 
         #region Internal
 

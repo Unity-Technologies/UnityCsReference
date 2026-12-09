@@ -164,6 +164,9 @@ namespace Unity.U2D.Physics
         /// </remarks>
         public PhysicsShape.SurfaceMaterial surfaceMaterial;
 
+        /// <undoc/>
+        public override readonly string ToString() => $"isTrigger={m_IsTrigger}";
+
         #region Internal
 
         [SerializeField] [Min(0.0f)] float m_Density;

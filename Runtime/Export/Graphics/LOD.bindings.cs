@@ -114,7 +114,29 @@ namespace UnityEngine
         extern public void ForceLOD(int index);
 
         [StaticAccessor("GetLODGroupManager()")]
-        extern public static float crossFadeAnimationDuration { get; set; }
+        static extern float crossFadeAnimationDurationInternal
+        {
+            [NativeMethod("GetCrossFadeAnimationDuration")]
+            get;
+            [NativeMethod("SetCrossFadeAnimationDuration")]
+            set;
+        }
+
+        public static float crossFadeAnimationDuration
+        {
+            get { return crossFadeAnimationDurationInternal; }
+            set
+            {
+                if (value <= 0 || float.IsNaN(value) || float.IsInfinity(value))
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(value),
+                        value,
+                        $"{nameof(crossFadeAnimationDuration)} must be a finite value greater than zero.");
+                }
+                crossFadeAnimationDurationInternal = value;
+            }
+        }
 
         extern internal Vector3 worldReferencePoint { get; }
     }

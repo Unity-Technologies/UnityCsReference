@@ -119,6 +119,12 @@ namespace Unity.ProjectAuditor.Editor.Core
             return this;
         }
 
+        internal ReportItemBuilder WithLocation(string path, int line, int column)
+        {
+            m_Issue.Location = new Location(path, line, column);
+            return this;
+        }
+
         /// <summary>
         /// Adds a LogLevel to the ReportItem being built.
         /// </summary>

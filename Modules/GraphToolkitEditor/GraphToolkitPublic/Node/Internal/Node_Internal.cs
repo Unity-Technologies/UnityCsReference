@@ -231,8 +231,18 @@ namespace Unity.GraphToolkit.Editor
                     IPort result;
 
                     var attributesArray = m_Attributes.Count > 0 ? m_Attributes.ToArray() : null;
+
+                    // Compute handles first so they reach AddInputPort before UpdateConstantForInput, preserving saved non-default type constants.
+                    TypeHandle[] handles = null;
+                    if (m_AllowedTypes != null)
+                    {
+                        handles = new TypeHandle[m_AllowedTypes.Count];
+                        for (var i = 0; i < m_AllowedTypes.Count; i++)
+                            handles[i] = m_AllowedTypes[i].GenerateTypeHandle();
+                    }
+
                     if (m_Direction == PortDirection.Input)
-                        result = m_PortsDefinitionContext.portsDefinition.AddInputPort(m_DisplayName ?? m_PortName, m_PortType, m_PortName, m_Orientation, attributesArray, m_DefaultValue);
+                        result = m_PortsDefinitionContext.portsDefinition.AddInputPort(m_DisplayName ?? m_PortName, m_PortType, m_PortName, m_Orientation, attributesArray, m_DefaultValue, handles);
                     else
                         result = m_PortsDefinitionContext.portsDefinition.AddOutputPort(m_DisplayName ?? m_PortName, m_PortType, m_PortName, m_Orientation, attributesArray);
 
@@ -250,18 +260,9 @@ namespace Unity.GraphToolkit.Editor
                         if (m_Capacity.HasValue)
                             portModel.Capacity = m_Capacity.Value;
 
-                        if (m_AllowedTypes != null)
-                        {
-                            var handles = new TypeHandle[m_AllowedTypes.Count];
-                            for (var i = 0; i < m_AllowedTypes.Count; i++)
-                                handles[i] = m_AllowedTypes[i].GenerateTypeHandle();
+                        // Skip when handles is non-null on an input port: AddInputPort already applied them.
+                        if (handles == null || m_Direction != PortDirection.Input)
                             portModel.SetAllowedTypes(handles);
-                        }
-                        else
-                        {
-                            // Reset any leftover polymorphic state from a previous definition.
-                            portModel.SetAllowedTypes(null);
-                        }
                     }
                     m_PortsDefinitionContext.ReleaseBuilder(this);
 

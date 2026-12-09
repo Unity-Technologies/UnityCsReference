@@ -75,10 +75,15 @@ namespace UnityEditor
                 if (!HasBody)
                     return;
 
+                float oldWidth = EditorGUIUtility.labelWidth;
+                EditorGUIUtility.labelWidth = GetInfoTableLabelWidth();
+
                 if (m_Rigidbody)
                     DrawRigidbodyInfo(m_Rigidbody);
                 else if (m_Articulation)
                     DrawArticulationBodyInfo(m_Articulation);
+
+                EditorGUIUtility.labelWidth = oldWidth;
             }
 
             public void Visualize()
@@ -159,6 +164,16 @@ namespace UnityEditor
                 else if (ars.dofCount == 3)
                     EditorGUILayout.Vector3Field(label, new Vector3(ars[0], ars[1], ars[2]));
             }
+        }
+
+        private static float GetInfoTableLabelWidth()
+        {
+            float widestLabel = 0f;
+            foreach (var label in Style.infoTableLabels)
+                widestLabel = Mathf.Max(widestLabel, EditorStyles.label.CalcSize(label).x);
+
+            // Info table fields are drawn one indent level in.
+            return Mathf.Max(EditorGUIUtility.labelWidth, widestLabel + EditorGUI.kIndentPerLevel);
         }
 
         private bool DrawInfoTabHeader()

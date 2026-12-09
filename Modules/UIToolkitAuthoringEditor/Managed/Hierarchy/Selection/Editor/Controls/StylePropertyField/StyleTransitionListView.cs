@@ -189,10 +189,10 @@ internal partial class StyleTransitionListView : StyleLonghandListView<StyleTran
 
     protected override IReadOnlyList<LonghandDescriptor<TransitionData>> Descriptors => m_Descriptors ??= new[]
     {
-        new LonghandDescriptor<TransitionData> { flag = (int)TransitionChangeType.Property, bindingId = transitionPropertyProperty, stylePropertyId = StylePropertyId.TransitionProperty, overriddenUssClassName = propertyOverriddenUssClassName, backingList = m_TransitionProperty, defaultValue = new StylePropertyName(IgnoredProperty), read = t => t.property },
-        new LonghandDescriptor<TransitionData> { flag = (int)TransitionChangeType.Duration, bindingId = transitionDurationProperty, stylePropertyId = StylePropertyId.TransitionDuration, overriddenUssClassName = durationOverriddenUssClassName, backingList = m_TransitionDuration, defaultValue = TimeValue.Seconds(0), read = t => t.duration },
-        new LonghandDescriptor<TransitionData> { flag = (int)TransitionChangeType.TimingFunction, bindingId = transitionTimingFunctionProperty, stylePropertyId = StylePropertyId.TransitionTimingFunction, overriddenUssClassName = timingFunctionOverriddenUssClassName, backingList = m_TransitionTimingFunction, defaultValue = new EasingFunction(EasingMode.Ease), read = t => t.timingFunction },
-        new LonghandDescriptor<TransitionData> { flag = (int)TransitionChangeType.Delay, bindingId = transitionDelayProperty, stylePropertyId = StylePropertyId.TransitionDelay, overriddenUssClassName = delayOverriddenUssClassName, backingList = m_TransitionDelay, defaultValue = TimeValue.Seconds(0), read = t => t.delay },
+        new LonghandDescriptor<TransitionData> { flag = (int)TransitionChangeType.Property, bindingId = transitionPropertyProperty, stylePropertyId = StylePropertyId.TransitionProperty, overriddenUssClassName = propertyOverriddenUssClassName, backingList = m_TransitionProperty, variables = new List<string>(), definesRowCount = true, defaultValue = new StylePropertyName(IgnoredProperty), read = t => t.property },
+        new LonghandDescriptor<TransitionData> { flag = (int)TransitionChangeType.Duration, bindingId = transitionDurationProperty, stylePropertyId = StylePropertyId.TransitionDuration, overriddenUssClassName = durationOverriddenUssClassName, backingList = m_TransitionDuration, variables = new List<string>(), defaultValue = TimeValue.Seconds(0), read = t => t.duration },
+        new LonghandDescriptor<TransitionData> { flag = (int)TransitionChangeType.TimingFunction, bindingId = transitionTimingFunctionProperty, stylePropertyId = StylePropertyId.TransitionTimingFunction, overriddenUssClassName = timingFunctionOverriddenUssClassName, backingList = m_TransitionTimingFunction, variables = new List<string>(), defaultValue = new EasingFunction(EasingMode.Ease), read = t => t.timingFunction },
+        new LonghandDescriptor<TransitionData> { flag = (int)TransitionChangeType.Delay, bindingId = transitionDelayProperty, stylePropertyId = StylePropertyId.TransitionDelay, overriddenUssClassName = delayOverriddenUssClassName, backingList = m_TransitionDelay, variables = new List<string>(), defaultValue = TimeValue.Seconds(0), read = t => t.delay },
     };
 
     [CreateProperty] public List<StylePropertyName> transitionProperty { get => m_TransitionProperty; set => SetBackingList(m_TransitionProperty, value); }
@@ -212,6 +212,65 @@ internal partial class StyleTransitionListView : StyleLonghandListView<StyleTran
     }
 
     internal void OnTransitionAdded() => OnAdded();
+
+    protected override bool PerRowVariables => true;
+
+    public override VisualElement GetRowSubField(FieldAffordanceElement element, StylePropertyId id)
+    {
+        var row = element.GetFirstAncestorOfType<FoldoutTransitionField>();
+        if (row == null)
+            return null;
+
+        OnRowBound(row);
+        return id switch
+        {
+            StylePropertyId.TransitionProperty => row.propertyField,
+            StylePropertyId.TransitionDuration => row.durationField,
+            StylePropertyId.TransitionTimingFunction => row.timingFunctionField,
+            StylePropertyId.TransitionDelay => row.delayField,
+            _ => null,
+        };
+    }
+
+    protected override void AddTypedValue(StyleProperty.Manipulator manipulator, object value)
+    {
+        switch (value)
+        {
+            case StylePropertyName name:
+                manipulator.AddStylePropertyName(name);
+                break;
+            case TimeValue time:
+                manipulator.AddTimeValue(time);
+                break;
+            case EasingFunction easing:
+                manipulator.AddEasingFunction(easing);
+                break;
+        }
+    }
+
+    protected override void OnRowBound(FoldoutLonghandField<TransitionData> row)
+    {
+        var field = (FoldoutTransitionField)row;
+        var styleInspector = GetFirstAncestorOfType<StyleInspectorElement>();
+        if (styleInspector?.VariableEditingContext == null)
+            return;
+
+        SetupSubFieldVarHandler(field.propertyField, styleInspector, "transition-property", field.index);
+        SetupSubFieldVarHandler(field.durationField, styleInspector, "transition-duration", field.index);
+        SetupSubFieldVarHandler(field.timingFunctionField, styleInspector, "transition-timing-function", field.index);
+        SetupSubFieldVarHandler(field.delayField, styleInspector, "transition-delay", field.index);
+    }
+
+    static void SetupSubFieldVarHandler(VisualElement field, StyleInspectorElement styleInspector, string styleName, int index)
+    {
+        if (field is not BindableElement bindableField)
+            return;
+
+        var handler = StyleVariableUtility.GetOrCreateVarHandler(bindableField, styleInspector.VariableEditingContext,
+            field.GetFirstAncestorOfType<OverrideRow>(), field is TimeValueField);
+        handler.styleName = styleName;
+        handler.index = index;
+    }
 
     protected override FoldoutLonghandField<TransitionData> CreateRow() => new FoldoutTransitionField(this);
 

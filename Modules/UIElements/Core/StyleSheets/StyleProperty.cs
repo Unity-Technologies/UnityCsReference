@@ -834,7 +834,7 @@ namespace UnityEngine.UIElements
                 var stop = stops[i];
                 if (!TryAddVar(stopSlotBase + 2 * i))
                     plan.Add(HandleWriteOp.Color(stop.color));
-                if (!omitPositions && !TryAddVar(stopSlotBase + 2 * i + 1))
+                if (!omitPositions && !TryAddVar(stopSlotBase + 2 * i + 1) && !stop.positionIsAuto)
                 {
                     plan.Add(stop.positionIsPercent
                         ? HandleWriteOp.Dimension(new Dimension(RoundUnitConversion(stop.position * 100.0), Dimension.Unit.Percent))
@@ -2240,6 +2240,53 @@ namespace UnityEngine.UIElements
             requireVariableResolve = false;
         }
 
+        static bool IsRepeatCountEntry(GridTrackTemplateEntry entry)
+            => entry.isRepeat && !entry.track.isAutoFill && !entry.track.isAutoFit;
+
+        // Writes an authored track list, keeping repeat(<count>, <track>) entries as repeat() tokens.
+        public void SetGridTrackTemplate(StyleSheet styleSheet, IReadOnlyList<GridTrackTemplateEntry> value)
+        {
+            if (value == null || value.Count == 0)
+            {
+                SetGridTrackSizeList(styleSheet, null);
+                return;
+            }
+
+            int total = 0;
+            foreach (var entry in value)
+                total += GridTrackHandleCount(entry.track) + (IsRepeatCountEntry(entry) ? 4 : 0);
+
+            SetSize(ref m_Values, total);
+            int index = 0;
+            foreach (var entry in value)
+            {
+                if (IsRepeatCountEntry(entry))
+                {
+                    styleSheet.WriteFunction(ref values[index++], StyleValueFunction.Repeat);
+                    styleSheet.WriteFloat(ref values[index++], 3); // count, comma, <track>
+                    styleSheet.WriteFloat(ref values[index++], entry.repeatCount);
+                    styleSheet.WriteCommaSeparator(ref values[index++]);
+                }
+                WriteGridTrackSize(styleSheet, values, ref index, entry.track);
+            }
+            requireVariableResolve = false;
+        }
+
+        // Reads the authored track list without expanding repeat(<count>, <track>).
+        public bool TryGetGridTrackTemplate(StyleSheet styleSheet, List<GridTrackTemplateEntry> value)
+        {
+            value.Clear();
+            if (styleSheet == null || ContainsVariable())
+                return false;
+
+            var reader = new StylePropertyReader();
+            reader.SetInlineContext(styleSheet, new[] { this }, null);
+            if (reader.valueCount == 0)
+                return false;
+            reader.ReadGridTrackTemplate(value, 0);
+            return true;
+        }
+
         /// <summary>
         /// Tries to read a <see cref="List{TimeValue}"/> from the <see cref="StyleProperty"/>'s value.
         /// </summary>
@@ -2582,14 +2629,44 @@ namespace UnityEngine.UIElements
                     styleSheet.WriteAssetReference(ref values[index++], ff.customDefinition);
 
                 for (int i = 0; i < ff.parameterCount; ++i)
-                {
-                    var p = ff.GetParameter(i);
-                    if (p.type == FilterParameterType.Float)
-                        styleSheet.WriteFloat(ref values[index++], p.floatValue);
-                    else if (p.type == FilterParameterType.Color)
-                        styleSheet.WriteColor(ref values[index++], p.colorValue);
-                }
+                    WriteFilterParameter(styleSheet, ref values[index++], ff.GetParameter(i));
             }
+        }
+
+        static void WriteFilterParameter(StyleSheet styleSheet, ref StyleValueHandle handle, FilterParameter parameter)
+        {
+            switch (parameter.type)
+            {
+                case FilterParameterType.Float when parameter.unit != Dimension.Unit.Unitless:
+                    styleSheet.WriteDimension(ref handle, ConvertFilterFloatToDimension(parameter.floatValue, parameter.unit));
+                    break;
+                case FilterParameterType.Float:
+                    styleSheet.WriteFloat(ref handle, parameter.floatValue);
+                    break;
+                case FilterParameterType.Color:
+                    styleSheet.WriteColor(ref handle, parameter.colorValue);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(parameter));
+            }
+        }
+
+        static bool TryReadFilterParameter(StyleSheet styleSheet, StyleValueHandle handle, out FilterParameter parameter)
+        {
+            if (styleSheet.TryReadDimension(handle, out var dim))
+            {
+                parameter = new FilterParameter(ConvertDimensionToFilterFloat(dim), dim.unit);
+                return true;
+            }
+
+            if (styleSheet.TryReadColor(handle, out var color))
+            {
+                parameter = new FilterParameter(color);
+                return true;
+            }
+
+            parameter = default;
+            return false;
         }
 
         /// <summary>
@@ -2664,21 +2741,7 @@ namespace UnityEngine.UIElements
                 var args = new FixedBuffer4<FilterParameter>();
                 for (int p = 0; p < argCount; ++p)
                 {
-                    var paramHandle = m_Values[i++];
-                    FilterParameter param;
-                    if (styleSheet.TryReadDimension(paramHandle, out Dimension dim))
-                    {
-                        param = new FilterParameter(ConvertDimensionToFilterFloat(dim));
-                    }
-                    else if (styleSheet.TryReadFloat(paramHandle, out float f))
-                    {
-                        param = new FilterParameter(f);
-                    }
-                    else if (styleSheet.TryReadColor(paramHandle, out Color color))
-                    {
-                        param = new FilterParameter(color);
-                    }
-                    else
+                    if (!TryReadFilterParameter(styleSheet, m_Values[i++], out var param))
                     {
                         value.Clear();
                         return false;
@@ -2774,17 +2837,40 @@ namespace UnityEngine.UIElements
         static internal Dimension ConvertFilterFloatToDimension(float value, Dimension.Unit unit)
         {
             // Counterpart to ConvertDimensionToFilterFloat
+            double converted;
             switch (unit)
             {
-                case Dimension.Unit.Percent:     value *= 100.0f; break;
-                case Dimension.Unit.Degree:      value *= Mathf.Rad2Deg; break;
-                case Dimension.Unit.Turn:        value /= (Mathf.PI * 2.0f); break;
-                case Dimension.Unit.Gradian:     value /= (Mathf.PI / 200.0f); break;
-                case Dimension.Unit.Millisecond: value *= 1000.0f; break;
+                case Dimension.Unit.Percent:     converted = value * 100.0; break;
+                case Dimension.Unit.Degree:      converted = value * (180.0 / Math.PI); break;
+                case Dimension.Unit.Turn:        converted = value / (Math.PI * 2.0); break;
+                case Dimension.Unit.Gradian:     converted = value * (200.0 / Math.PI); break;
+                case Dimension.Unit.Millisecond: converted = value * 1000.0; break;
                 default:
-                    break;
+                    return new Dimension(value, unit);
             }
-            return new Dimension(value, unit);
+
+            // The forward conversion is done in float, so 30deg comes back as 30.000002deg without rounding.
+            // Use the shortest rounding that still reads back as the same value, so large angles keep their precision.
+            for (int digits = k_MinFilterUnitSignificantDigits; digits <= k_MaxFilterUnitSignificantDigits; ++digits)
+            {
+                var rounded = new Dimension(RoundToSignificantDigits(converted, digits), unit);
+                if (ConvertDimensionToFilterFloat(rounded) == value)
+                    return rounded;
+            }
+
+            return new Dimension((float)converted, unit);
+        }
+
+        const int k_MinFilterUnitSignificantDigits = 6;
+        const int k_MaxFilterUnitSignificantDigits = 9;
+
+        static float RoundToSignificantDigits(double value, int digits)
+        {
+            if (value == 0.0 || double.IsNaN(value) || double.IsInfinity(value))
+                return (float)value;
+
+            var scale = Math.Pow(10.0, digits - 1 - Math.Floor(Math.Log10(Math.Abs(value))));
+            return (float)(Math.Round(value * scale) / scale);
         }
 
         private static void SetSize(ref StyleValueHandle[] store, int size)

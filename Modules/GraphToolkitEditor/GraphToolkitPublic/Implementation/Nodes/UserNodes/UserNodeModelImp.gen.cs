@@ -165,7 +165,7 @@ namespace Unity.GraphToolkit.Editor.Implementation
 
         protected override PortModel CreatePort(PortDirection direction, PortOrientation orientation, string portName, PortType portType, TypeHandle dataType, string portId, PortModelOptions options, Attribute[] attributes, PortModel parentPort)
         {
-			return new PortModelImp(this, direction, orientation, portName, portType, dataType, portId, options, attributes, parentPort);
+            return new PortModelImp(this, direction, orientation, portName, portType, dataType, portId, options, attributes, parentPort);
         }
     }
     [Serializable]
@@ -311,9 +311,14 @@ namespace Unity.GraphToolkit.Editor.Implementation
 
         protected override PortModel CreatePort(PortDirection direction, PortOrientation orientation, string portName, PortType portType, TypeHandle dataType, string portId, PortModelOptions options, Attribute[] attributes, PortModel parentPort)
         {
-			if (orientation == PortOrientation.Vertical)
-				Debug.LogWarning($"The {(direction == PortDirection.Input ? "input" : "output")} port {portId} in {m_Node.GetType()} is configured as a vertical port. Vertical ports are not supported on block nodes.");
-			return new PortModelImp(this, direction, PortOrientation.Horizontal, portName, portType, dataType, portId, options, attributes, parentPort);
+            return new PortModelImp(this, direction, orientation, portName, portType, dataType, portId, options, attributes, parentPort);
+        }
+
+        internal override PortOrientation ValidatePortOrientation(PortDirection direction, PortOrientation orientation, string portId)
+        {
+            if (orientation == PortOrientation.Vertical)
+                Debug.LogWarning($"The {(direction == PortDirection.Input ? "input" : "output")} port {portId} in {m_Node.GetType()} is configured as a vertical port. Vertical ports are not supported on block nodes.");
+            return PortOrientation.Horizontal;
         }
     }
     [Serializable]
@@ -460,7 +465,7 @@ namespace Unity.GraphToolkit.Editor.Implementation
 
         protected override PortModel CreatePort(PortDirection direction, PortOrientation orientation, string portName, PortType portType, TypeHandle dataType, string portId, PortModelOptions options, Attribute[] attributes, PortModel parentPort)
         {
-			return new PortModelImp(this, direction, orientation, portName, portType, dataType, portId, options, attributes, parentPort);
+            return new PortModelImp(this, direction, orientation, portName, portType, dataType, portId, options, attributes, parentPort);
         }
     }
 }

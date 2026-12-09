@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 // Modules
 [assembly: InternalsVisibleTo("UnityEngine.HierarchyModule")]
 [assembly: InternalsVisibleTo("UnityEditor.HierarchyModule")]
+[assembly: InternalsVisibleTo("UnityEditor.UIToolkitAuthoringModule")]
 
 // Tests
 [assembly: InternalsVisibleTo("Unity.Hierarchy.Tests")]

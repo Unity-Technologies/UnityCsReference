@@ -77,6 +77,27 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             }
         }
 
+        public void ReloadIssues(Report report, IEnumerable<ReportItem> changedIssues)
+        {
+            var categories = new HashSet<IssueCategory>();
+            foreach (var issue in changedIssues)
+            {
+                categories.Add(issue.Category);
+            }
+
+            foreach (var category in categories)
+            {
+                var view = GetView(category);
+                if (view == null)
+                    continue;
+
+                view.Clear();
+                view.AddIssues(report.FindByCategory(category));
+            }
+
+            MarkViewsAsDirty();
+        }
+
         void ISerializationCallbackReceiver.OnBeforeSerialize()
         {
         }
@@ -235,6 +256,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             m_PendingCategories = null;
             m_PendingModuleNames = null;
             m_Report = report;
+            MarkViewColumnWidthsAsDirty();
 
             ClearSearch();
         }

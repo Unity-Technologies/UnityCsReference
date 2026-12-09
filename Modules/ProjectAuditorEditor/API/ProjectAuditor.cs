@@ -45,19 +45,12 @@ namespace Unity.ProjectAuditor.Editor
 
         const string k_PreferencesRoot = "Edit > Preferences";
         internal const string k_PreferencesPath = k_PreferencesRoot + " > Analysis > " + DisplayName;
+        internal const string k_ProjectSettingsPath = "Edit > Project Settings > " + DisplayName;
+        internal const string k_ProjectSettingsProviderPath = "Project/ProjectAuditor";
 
-        internal static string ProjectPath
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(s_CachedProjectPath))
-                    s_CachedProjectPath = PathUtils.GetDirectoryName(UnityEngine.Application.dataPath);
-                return s_CachedProjectPath;
-            }
-        }
+        [NoAutoStaticsCleanup] // Project path never changes within a session
+        internal static readonly string ProjectPath = PathUtils.GetDirectoryName(UnityEngine.Application.dataPath);
 
-        [NoAutoStaticsCleanup] // Lazy cache: project path never changes within a session
-        static string s_CachedProjectPath;
         [AutoStaticsCleanupOnCodeReload] // Category registry: accumulates custom categories, must be reset on code reload
         static Dictionary<string, IssueCategory> s_CustomCategories = new Dictionary<string, IssueCategory>();
 
@@ -189,7 +182,7 @@ namespace Unity.ProjectAuditor.Editor
             analysisParams.OnStarted?.Invoke(
                 report,
                 supportedModules.Select(m => m.Name).ToArray(),
-                analysisParams.Categories.ToValuesArray());
+                (IssueCategory[])categories.Clone());
 #pragma warning restore UAC2001
 
             var numModules = supportedModules.Length;

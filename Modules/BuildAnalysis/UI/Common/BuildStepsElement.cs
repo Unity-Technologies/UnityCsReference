@@ -18,6 +18,15 @@ namespace UnityEditor.Build.Analysis
         private const int k_MaxVisibleRows = 13;
         private const string k_UssPath = "BuildAnalysis/StyleSheets/BuildSteps.uss";
 
+        // Fits an error and a warning badge side by side at their widest, "999+", since a column
+        // cannot size itself to its cells.
+        private const int k_BadgeColumnWidth = 116;
+
+        private const float k_NameColumnShare = 0.35f;
+        private const float k_NameColumnMinWidth = 150f;
+        private const float k_MetaColumnShare = 0.1f;
+        private const float k_MetaColumnMinWidth = 120f;
+
         public static readonly string emptyLabelUssClassName = "build-steps__empty-label";
 
         private struct StepItemData
@@ -37,6 +46,8 @@ namespace UnityEditor.Build.Analysis
         }
 
         private readonly MultiColumnTreeView m_TreeView;
+        private readonly Column m_NameColumn;
+        private readonly Column m_MetaColumn;
         private readonly Label m_EmptyLabel;
 
         // A step's id is its index in its own report, so expansion is remembered by path of names, not by id.
@@ -68,10 +79,11 @@ namespace UnityEditor.Build.Analysis
             m_TreeView.AddToClassList("build-steps-tree");
             m_TreeView.columns.primaryColumnName = "name";
 
-            m_TreeView.columns.Add(new Column
+            m_NameColumn = new Column
             {
                 name = "name",
-                stretchable = true,
+                minWidth = k_NameColumnMinWidth,
+                stretchable = false,
                 resizable = false,
                 makeCell = () =>
                 {
@@ -83,12 +95,13 @@ namespace UnityEditor.Build.Analysis
                     return label;
                 },
                 bindCell = BindNameCell,
-            });
+            };
+            m_TreeView.columns.Add(m_NameColumn);
 
             m_TreeView.columns.Add(new Column
             {
                 name = "badges",
-                width = 70,
+                width = k_BadgeColumnWidth,
                 stretchable = false,
                 resizable = false,
                 makeCell = MakeBadgeCell,
@@ -98,9 +111,6 @@ namespace UnityEditor.Build.Analysis
             m_TreeView.columns.Add(new Column
             {
                 name = "bar",
-                width = 200,
-                minWidth = 100,
-                maxWidth = 350,
                 stretchable = true,
                 resizable = false,
                 makeCell = () =>
@@ -115,10 +125,10 @@ namespace UnityEditor.Build.Analysis
                 bindCell = BindBarCell,
             });
 
-            m_TreeView.columns.Add(new Column
+            m_MetaColumn = new Column
             {
                 name = "meta",
-                width = 90,
+                minWidth = k_MetaColumnMinWidth,
                 stretchable = false,
                 resizable = false,
                 makeCell = () =>
@@ -130,7 +140,10 @@ namespace UnityEditor.Build.Analysis
                     return label;
                 },
                 bindCell = BindMetaCell,
-            });
+            };
+            m_TreeView.columns.Add(m_MetaColumn);
+
+            m_TreeView.RegisterCallback<GeometryChangedEvent>(OnTreeGeometryChanged);
 
             // horizontalScrollingEnabled=false suppresses scroll interaction, but the
             // horizontal scroller can still claim layout space transiently during resize,
@@ -230,6 +243,16 @@ namespace UnityEditor.Build.Analysis
                 if (m_ExpandedStepPaths.Contains(pair.Value))
                     m_TreeView.ExpandItem(pair.Key, refresh: false);
             }
+        }
+
+        private void OnTreeGeometryChanged(GeometryChangedEvent evt)
+        {
+            var width = evt.newRect.width;
+            if (Mathf.Approximately(width, evt.oldRect.width))
+                return;
+
+            m_NameColumn.width = width * k_NameColumnShare;
+            m_MetaColumn.width = width * k_MetaColumnShare;
         }
 
         private void BindNameCell(VisualElement element, int index)

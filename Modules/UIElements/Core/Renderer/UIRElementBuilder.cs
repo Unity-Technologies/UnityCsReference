@@ -34,7 +34,7 @@ namespace UnityEngine.UIElements.UIR
 
             if (quad != Rect.zero)
             {
-                var color = Color.white;
+                var color = new Color32(255, 255, 255, 255);
 
                 mgc.AllocateTempMesh(4, 6, out NativeSlice<Vertex> vertices, out NativeSlice<ushort> indices);
 
@@ -289,7 +289,9 @@ namespace UnityEngine.UIElements.UIR
             }
 
             // Draw using TextureId directly (texture will be bound during command execution by GenerateBackdropFilterTexture)
-            mgc.entryRecorder.DrawMesh(mgc.parentEntry, vertices, indices, backdrop.backdropFilterTextureId, false);
+            // Force-gamma reads premultiplied textures as toLinear(premultiplied gamma), which the linear backdrop chain does not produce.
+            bool isPremultiplied = !m_RenderTreeManager.forceGammaRendering;
+            mgc.entryRecorder.DrawMesh(mgc.parentEntry, vertices, indices, backdrop.backdropFilterTextureId, isPremultiplied);
         }
 
         protected override void DrawVisualElementBoxShadow(MeshGenerationContext mgc, bool inset)
@@ -399,7 +401,7 @@ namespace UnityEngine.UIElements.UIR
             // baked gradient's color atlas as the "texture".
             if (background.vectorImage == null && !background.gradient.IsEmpty())
             {
-                var gradientVI = m_RenderTreeManager.backgroundGradientBaker.Bake(background.gradient);
+                var gradientVI = m_RenderTreeManager.backgroundGradientBaker.Bake(background.gradient, veRect.size, out float uvScale);
                 if (gradientVI != null)
                 {
                     var gRect = MeshGenerator.RectangleParams.MakeTextured(
@@ -410,7 +412,7 @@ namespace UnityEngine.UIElements.UIR
                     gRect.topRightRadius = radiusParams.topRightRadius;
                     gRect.bottomRightRadius = radiusParams.bottomRightRadius;
                     MeshGenerator.AdjustBackgroundSizeForBorders(ve, ref gRect);
-                    mgc.meshGenerator.DrawGradientRectangle(gRect, gradientVI, background.gradient, gRect.rect, phase);
+                    mgc.meshGenerator.DrawGradientRectangle(gRect, gradientVI, background.gradient, gRect.rect, uvScale, phase);
                 }
                 return;
             }
@@ -533,7 +535,7 @@ namespace UnityEngine.UIElements.UIR
 
 
                 rectParams.color = style.unityBackgroundImageTintColor;
-                rectParams.colorId = ColorId.Init(m_RenderTreeManager, ve.renderData.tintColorID);
+                rectParams.colorId = ColorId.Init(m_RenderTreeManager, renderData.tintColorID);
 
                 MeshGenerator.AdjustBackgroundSizeForBorders(ve, ref rectParams);
 

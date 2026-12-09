@@ -100,7 +100,7 @@ namespace Unity.U2D.Physics
         public float springDamping { readonly get => m_SpringDamping; set => m_SpringDamping = Mathf.Max(0f, value); }
 
         /// <summary>
-        /// Enable/disable the joint motor.
+        /// Enable/Disable the joint motor.
         /// </summary>
         public bool enableMotor { readonly get => m_EnableMotor; set => m_EnableMotor = value; }
 
@@ -115,7 +115,7 @@ namespace Unity.U2D.Physics
         public float maxMotorTorque { readonly get => m_MaxMotorTorque; set => m_MaxMotorTorque = Mathf.Max(0f, value); }
 
         /// <summary>
-        /// Enable/disable the joint angle limit.
+        /// Enable/Disable the joint angle limit.
         /// </summary>
         public bool enableLimit { readonly get => m_EnableLimit; set => m_EnableLimit = value; }
 
@@ -166,6 +166,9 @@ namespace Unity.U2D.Physics
         /// Whether the shapes on the pair of bodies can come into contact.
         /// </summary>
         public bool collideConnected { readonly get => m_CollideConnected; set => m_CollideConnected = value; }
+
+        /// <undoc/>
+        public override readonly string ToString() => $"bodyA=({m_BodyA}), bodyB=({m_BodyB}), localAnchorA=({m_LocalAnchorA}), localAnchorB=({m_LocalAnchorB})";
 
         #region Internal
 

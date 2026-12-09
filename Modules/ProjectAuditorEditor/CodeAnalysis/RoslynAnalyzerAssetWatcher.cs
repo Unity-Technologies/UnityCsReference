@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 
@@ -22,8 +23,21 @@ namespace Unity.ProjectAuditor.Editor.CodeAnalysis
         static HashSet<string> s_KnownAnalyzerDllPaths = new HashSet<string>();
         [NoAutoStaticsCleanup]
         static bool s_Initialized;
+        [NoAutoStaticsCleanup]
+        static volatile Dictionary<string, string> s_AnalyzerDllPathsByName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public static IReadOnlyCollection<string> AnalyzerDllPaths => s_KnownAnalyzerDllPaths;
+
+        // Source generators are named after their DLL, which is how generated files identify them
+        public static bool TryGetAnalyzerDllPath(string assemblyName, out string path) => s_AnalyzerDllPathsByName.TryGetValue(assemblyName, out path);
+
+        static void RebuildAnalyzerDllPathsByName()
+        {
+            var pathsByName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in s_KnownAnalyzerDllPaths)
+                pathsByName[Path.GetFileNameWithoutExtension(path)] = path;
+            s_AnalyzerDllPathsByName = pathsByName;
+        }
 
         public static void Initialize()
         {
@@ -35,6 +49,7 @@ namespace Unity.ProjectAuditor.Editor.CodeAnalysis
             foreach (var guid in AssetDatabase.FindAssets("l:RoslynAnalyzer"))
                 s_KnownAnalyzerDllPaths.Add(AssetDatabase.GUIDToAssetPath(guid));
 
+            RebuildAnalyzerDllPathsByName();
             RoslynDiagnosticsLibrary.Reload();
         }
 
@@ -74,7 +89,10 @@ namespace Unity.ProjectAuditor.Editor.CodeAnalysis
 
             // Rebuild?
             if (changed)
+            {
+                RebuildAnalyzerDllPathsByName();
                 RoslynDiagnosticsLibrary.Reload();
+            }
         }
 
         static bool IsAnalyzerDll(string path) =>

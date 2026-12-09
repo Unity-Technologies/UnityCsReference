@@ -1184,19 +1184,21 @@ namespace UnityEditor
 
             for (int i = m_AdditionalSettings.Count - 1; i >= 0; --i)
             {
+                // Entries are null when their serialized type cannot be resolved
                 var filteringType = m_AdditionalSettings[i]?.filteringRenderPipelineAssetType;
+                if (filteringType == null)
+                    continue;
 
-                if (!s_MapPackageNameToFilteringType.ContainsKey(filteringType))
+                if (!s_MapPackageNameToFilteringType.TryGetValue(filteringType, out var containingPackage))
                 {
-                    var packageInfo = PackageManager.PackageInfo.FindForAssembly(filteringType.Assembly);
-                    var containingPackage = packageInfo?.name;
+                    containingPackage = PackageManager.PackageInfo.FindForAssembly(filteringType.Assembly)?.name;
                     if (string.IsNullOrEmpty(containingPackage))
-                        return;
+                        continue;
 
                     s_MapPackageNameToFilteringType[filteringType] = containingPackage;
                 }
 
-                if (IsPackageBeingRemoved(s_MapPackageNameToFilteringType[filteringType]))
+                if (IsPackageBeingRemoved(containingPackage))
                     m_AdditionalSettings.RemoveAt(i);
             }
         }
@@ -1417,7 +1419,7 @@ namespace UnityEditor
 
         string m_SceneVisHiddenCount = "0";
 
-        [Obsolete("SceneView.SetSceneViewShaderReplace is deprecated because shader replacement is supported only by the Built-In Render Pipeline, which is deprecated. To render objects with a different shader in the Scene view, use a ScriptableRenderPass with DrawingSettings.overrideShader in the Universal Render Pipeline instead. #from(6000.7)", false)]
+        [Obsolete("SceneView.SetSceneViewShaderReplace is deprecated and will be removed in a future release. Shader replacement is supported only by the Built-In Render Pipeline, which is deprecated. To render objects with a different shader in the Scene view, use a ScriptableRenderPass with DrawingSettings.overrideShader in the Universal Render Pipeline instead. #from(6000.7)", false)]
         public void SetSceneViewShaderReplace(Shader shader, string replaceString)
         {
             m_ReplacementShader = shader;

@@ -54,6 +54,7 @@ namespace UnityEngine.TextCore
 
         public bool disableAdvancedFontFeatures;
         public bool richTextEnabled;
+        public bool emojiFallbackSupport;
 
         // Index of the link currently hovered by the pointer (or a HoveredTag sentinel).
         // Read by the native rich-text parser to apply hover styling.
@@ -72,6 +73,11 @@ namespace UnityEngine.TextCore
 
         public bool isEditable;
 
+        internal bool applyVisibilityLimits;
+        internal int maxVisibleCharacters;  // Grapheme clusters.
+        internal int maxVisibleWords;
+        internal int maxVisibleLines;
+
         [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.IMGUIModule")]
         internal unsafe void SetTextBuffer(Unity.Collections.NativeArray<char> buffer, int length)
         {
@@ -88,6 +94,7 @@ namespace UnityEngine.TextCore
             color = Color.black,
             hoveredTag = HoveredTag.None,
             pixelsPerPointFixed64 = 64,
+            emojiFallbackSupport = true,
         };
 
         // Used by automated tests
@@ -120,11 +127,16 @@ namespace UnityEngine.TextCore
             preProcessFlags = tgs.preProcessFlags;
             disableAdvancedFontFeatures = tgs.disableAdvancedFontFeatures;
             richTextEnabled = tgs.richTextEnabled;
+            emojiFallbackSupport = tgs.emojiFallbackSupport;
             hoveredTag = tgs.hoveredTag;
             pixelsPerPointFixed64 = tgs.pixelsPerPointFixed64;
             minContentMeasure = tgs.minContentMeasure;
             flipYAxis = tgs.flipYAxis;
             isEditable = tgs.isEditable;
+            applyVisibilityLimits = tgs.applyVisibilityLimits;
+            maxVisibleCharacters = tgs.maxVisibleCharacters;
+            maxVisibleWords = tgs.maxVisibleWords;
+            maxVisibleLines = tgs.maxVisibleLines;
         }
 
         public override string ToString()
@@ -155,9 +167,14 @@ namespace UnityEngine.TextCore
                 $"{nameof(preProcessFlags)}: {preProcessFlags}\n" +
                 $"{nameof(disableAdvancedFontFeatures)}: {disableAdvancedFontFeatures}\n" +
                 $"{nameof(richTextEnabled)}: {richTextEnabled}\n" +
+                $"{nameof(emojiFallbackSupport)}: {emojiFallbackSupport}\n" +
                 $"{nameof(minContentMeasure)}: {minContentMeasure}\n" +
                 $"{nameof(flipYAxis)}: {flipYAxis}\n" +
-                $"{nameof(isEditable)}: {isEditable}\n";
+                $"{nameof(isEditable)}: {isEditable}\n" +
+                $"{nameof(applyVisibilityLimits)}: {applyVisibilityLimits}\n" +
+                $"{nameof(maxVisibleCharacters)}: {maxVisibleCharacters}\n" +
+                $"{nameof(maxVisibleWords)}: {maxVisibleWords}\n" +
+                $"{nameof(maxVisibleLines)}: {maxVisibleLines}\n";
         }
 
         // TODO : It's not ideal to have GetHashCode both in C# and C++. We would ideally keep only C++, but because of the string marshalling involved this is too costly for IMGUI.
@@ -191,9 +208,14 @@ namespace UnityEngine.TextCore
             hash.Add(disableAdvancedFontFeatures);
             hash.Add(color);
             hash.Add(richTextEnabled);
+            hash.Add(emojiFallbackSupport);
             hash.Add(minContentMeasure);
             hash.Add(flipYAxis);
             hash.Add(isEditable);
+            hash.Add(applyVisibilityLimits);
+            hash.Add(maxVisibleCharacters);
+            hash.Add(maxVisibleWords);
+            hash.Add(maxVisibleLines);
             return hash.ToHashCode();
         }
 
@@ -226,11 +248,16 @@ namespace UnityEngine.TextCore
                 && color.Equals(in other.color)
                 && disableAdvancedFontFeatures == other.disableAdvancedFontFeatures
                 && richTextEnabled == other.richTextEnabled
+                && emojiFallbackSupport == other.emojiFallbackSupport
                 && hoveredTag == other.hoveredTag
                 && pixelsPerPointFixed64 == other.pixelsPerPointFixed64
                 && minContentMeasure == other.minContentMeasure
                 && flipYAxis == other.flipYAxis
-                && isEditable == other.isEditable;
+                && isEditable == other.isEditable
+                && applyVisibilityLimits == other.applyVisibilityLimits
+                && maxVisibleCharacters == other.maxVisibleCharacters
+                && maxVisibleWords == other.maxVisibleWords
+                && maxVisibleLines == other.maxVisibleLines;
         }
     }
 

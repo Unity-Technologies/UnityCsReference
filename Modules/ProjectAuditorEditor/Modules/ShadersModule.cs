@@ -123,7 +123,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
                 new PropertyDefinition { Type = PropertyType.Areas, Format = PropertyFormat.String, Name = "Areas", LongName = "Impacted Areas" },
                 new PropertyDefinition { Type = PropertyType.Path, Name = "Path", MaxAutoWidth = 500 },
                 new PropertyDefinition { Type = PropertyType.Descriptor, Name = "Descriptor", IsDefaultGroup = true},
-                new PropertyDefinition { Type = PropertyType.IsIgnored, Name = "Ignored"},
+                new PropertyDefinition { Type = PropertyType.IsIgnored, Name = "Ignored", IsHidden = true},
             }
         };
 

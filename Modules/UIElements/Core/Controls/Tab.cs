@@ -453,7 +453,12 @@ namespace UnityEngine.UIElements
             var canClose = closing?.Invoke() ?? true;
             if (canClose)
             {
+                var tabView = GetFirstAncestorOfType<TabView>();
+                if (tabView != null && !tabView.tabs.Contains(this))
+                    tabView = null;
+
                 RemoveFromHierarchy();
+                tabView?.OnTabClosed(this);
                 closed?.Invoke(this);
             }
             evt.StopPropagation();

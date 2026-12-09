@@ -51,6 +51,18 @@ namespace UnityEngine.UIElements
         /// <summary>True when <see cref="position"/> is a percentage (fraction of the gradient extent).</summary>
         public bool positionIsPercent;
 
+        [SerializeField] bool m_PositionIsAuto;
+        // Set by the USS parser on a stop without a position between a pixel and a percentage stop. position
+        // then holds the previous stop's; the baker spreads the stop once the element's size is known.
+        // Not serialized: a serialized copy keeps the previous stop's position instead.
+        internal bool positionIsAuto
+        {
+            [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+            get => m_PositionIsAuto;
+            [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+            set => m_PositionIsAuto = value;
+        }
+
         /// <summary>Construct a stop expressed as a percentage of the gradient extent.</summary>
         public static BackgroundGradientStop Percent(Color color, float fraction)
         {
@@ -68,7 +80,8 @@ namespace UnityEngine.UIElements
         {
             return color == other.color
                 && position.Equals(other.position)
-                && positionIsPercent == other.positionIsPercent;
+                && positionIsPercent == other.positionIsPercent
+                && m_PositionIsAuto == other.m_PositionIsAuto;
         }
 
         /// <undoc/>
@@ -83,6 +96,7 @@ namespace UnityEngine.UIElements
             var h = color.GetHashCode();
             h = (h * -1521134295) + position.GetHashCode();
             h = (h * -1521134295) + positionIsPercent.GetHashCode();
+            h = (h * -1521134295) + m_PositionIsAuto.GetHashCode();
             return h;
         }
 
@@ -98,12 +112,15 @@ namespace UnityEngine.UIElements
             int r = Mathf.RoundToInt(Mathf.Clamp01(color.r) * 255f);
             int g = Mathf.RoundToInt(Mathf.Clamp01(color.g) * 255f);
             int b = Mathf.RoundToInt(Mathf.Clamp01(color.b) * 255f);
-            string colorStr = Mathf.Approximately(color.a, 1f)
+            float a = Mathf.Clamp01(color.a);
+            string colorStr = Mathf.Approximately(a, 1f)
                 ? $"rgb({r},{g},{b})"
-                : $"rgba({r},{g},{b},{color.a:0.###})";
+                : FormattableString.Invariant($"rgba({r},{g},{b},{a:0.###})");
+            if (m_PositionIsAuto)
+                return colorStr;
             return positionIsPercent
-                ? $"{colorStr} {position * 100f:0.##}%"
-                : $"{colorStr} {position:0.##}px";
+                ? FormattableString.Invariant($"{colorStr} {position * 100f:0.##}%")
+                : FormattableString.Invariant($"{colorStr} {position:0.##}px");
         }
     }
 
@@ -200,6 +217,13 @@ namespace UnityEngine.UIElements
             };
         }
 
+        internal BackgroundGradient CopyWithOwnStops()
+        {
+            var copy = this;
+            copy.m_Stops = (BackgroundGradientStop[])m_Stops?.Clone();
+            return copy;
+        }
+
         /// <undoc/>
         public bool Equals(BackgroundGradient other)
         {
@@ -255,7 +279,7 @@ namespace UnityEngine.UIElements
                 return "";
 
             if (m_Type == GradientType.Linear)
-                return $"linear-gradient({m_Angle * Mathf.Rad2Deg:0.##}deg, {StopsToString()})";
+                return FormattableString.Invariant($"linear-gradient({m_Angle * Mathf.Rad2Deg:0.##}deg, {StopsToString()})");
 
             // Match the USS writer's elision rules so a round-trip is stable.
             string sizeKw = m_Size switch
@@ -279,7 +303,7 @@ namespace UnityEngine.UIElements
             if (!positionIsDefault)
             {
                 if (prefix.Length > 0) prefix.Append(' ');
-                prefix.Append($"at {m_Position.x * 100f:0.##}% {m_Position.y * 100f:0.##}%");
+                prefix.Append(FormattableString.Invariant($"at {m_Position.x * 100f:0.##}% {m_Position.y * 100f:0.##}%"));
             }
 
             return prefix.Length > 0

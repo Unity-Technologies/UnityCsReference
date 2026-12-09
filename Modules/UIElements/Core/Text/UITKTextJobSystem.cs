@@ -266,10 +266,11 @@ namespace UnityEngine.UIElements
             // If multiple colors are required(e.g., color tags are used), then ignore the dynamic-color hint
             // since we cannot store multiple colors for a given text element.
             bool hasMultipleColors = visualElement.uitkTextHandle.textInfo.hasMultipleColors;
+            var drawingRenderData = visualElement.nestedRenderData ?? visualElement.renderData;
             if (hasMultipleColors)
-                visualElement.renderData.flags |= RenderDataFlags.IsIgnoringDynamicColorHint;
+                drawingRenderData.flags |= RenderDataFlags.IsIgnoringDynamicColorHint;
             else
-                visualElement.renderData.flags &= ~RenderDataFlags.IsIgnoringDynamicColorHint;
+                drawingRenderData.flags &= ~RenderDataFlags.IsIgnoringDynamicColorHint;
 
             for (int i = 0; i < meshInfos.Length; i++)
             {

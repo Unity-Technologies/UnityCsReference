@@ -57,7 +57,7 @@ class LocalizedStringElement : LocalizedReferenceElement
     public LocalizedStringElement(SerializedProperty property, string label, int depth)
         : base(property, label, depth) => RebuildBody();
 
-    private protected LocalizedStringElement(SerializedProperty property, string label, int depth, Layout paths)
+    internal LocalizedStringElement(SerializedProperty property, string label, int depth, Layout paths)
         : base(property, label, depth, paths) => RebuildBody();
 
     protected override string NoneLabel => L10n.Tr("None (String)", null);
@@ -225,7 +225,7 @@ class LocalizedStringElement : LocalizedReferenceElement
 
     protected override void BuildExtras(VisualElement slot)
     {
-        var varsArray = Property.FindPropertyRelative(Paths.Variables);
+        var varsArray = Paths.Variables != null ? Property.FindPropertyRelative(Paths.Variables) : null;
         if (varsArray == null)
             return;
 

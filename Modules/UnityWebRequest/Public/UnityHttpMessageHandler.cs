@@ -186,16 +186,31 @@ namespace UnityEngine.Networking
             // below, whichever runs first; UnityWebRequest.Dispose() frees the native object and is not
             // safe to run twice.
             bool requestDisposed = false;
+            object requestLock = new object();
             CancellationTokenRegistration abortRegistration = default;
             void DisposeRequest()
             {
-                if (requestDisposed)
-                    return;
-                requestDisposed = true;
+                lock (requestLock)
+                {
+                    if (requestDisposed)
+                        return;
+                    requestDisposed = true;
+                }
 
                 abortRegistration.Dispose();
                 downloadHandler?.Close();
                 unityWebRequest?.Dispose();
+            }
+
+            // The request cannot finish while its body has unread data, so a response disposed before
+            // its body was read to the end must abort the request. May run on any thread.
+            void AbortRequest()
+            {
+                lock (requestLock)
+                {
+                    if (!requestDisposed)
+                        unityWebRequest?.Abort();
+                }
             }
 
             try
@@ -230,7 +245,7 @@ namespace UnityEngine.Networking
                 downloadHandler = new DownloadHandlerStream();
                 unityWebRequest.downloadHandler = downloadHandler;
 
-                DownloadStream downloadStream = new DownloadStream(downloadHandler);
+                DownloadStream downloadStream = new DownloadStream(downloadHandler, AbortRequest);
                 HttpResponseMessage httpResponseMessage = new HttpResponseMessage
                 {
                     RequestMessage = httpRequest,
@@ -406,10 +421,21 @@ namespace UnityEngine.Networking
         internal class DownloadStream : Stream
         {
             private DownloadHandlerStream downloadHandler;
+            private Action onDisposedBeforeEnd;
+            private bool reachedEnd;
 
-            public DownloadStream(DownloadHandlerStream downloadHandler)
+            public DownloadStream(DownloadHandlerStream downloadHandler, Action onDisposedBeforeEnd)
             {
                 this.downloadHandler = downloadHandler;
+                this.onDisposedBeforeEnd = onDisposedBeforeEnd;
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing && !reachedEnd)
+                    onDisposedBeforeEnd?.Invoke();
+                onDisposedBeforeEnd = null;
+                base.Dispose(disposing);
             }
 
             public override long Seek(long offset, SeekOrigin origin) => throw new System.NotSupportedException();
@@ -430,7 +456,10 @@ namespace UnityEngine.Networking
 
             public override int Read(byte[] buffer, int offset, int count)
             {
-                return downloadHandler?.ReadData(buffer.AsSpan().Slice(offset, count)) ?? 0;
+                int bytesRead = downloadHandler?.ReadData(buffer.AsSpan().Slice(offset, count)) ?? 0;
+                if (bytesRead == 0 && count > 0)
+                    reachedEnd = true;
+                return bytesRead;
             }
 
             public override void Write(byte[] buffer, int offset, int count)
@@ -446,6 +475,13 @@ namespace UnityEngine.Networking
             private readonly Stream m_Stream;
             public StreamHttpContent(Stream memoryStream) => m_Stream = memoryStream;
             protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult(m_Stream);
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                    m_Stream.Dispose();
+                base.Dispose(disposing);
+            }
 
             protected override async Task SerializeToStreamAsync(Stream stream, TransportContext context)
             {

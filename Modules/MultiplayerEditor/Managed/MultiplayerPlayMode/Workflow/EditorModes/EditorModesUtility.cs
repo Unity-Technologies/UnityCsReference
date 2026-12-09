@@ -181,6 +181,14 @@ namespace Unity.Multiplayer.PlayMode.Editor
                 if (!forceRebuild && File.Exists(cachedLayoutWindowPath))
                 {
                     CurrentWindow = WindowLayout.LoadWindowLayout(k_WindowId, cachedLayoutWindowPath);
+
+                    // UUM-155623: layouts cached while the Play Mode Tools window name was not recognized were saved
+                    // without that window, so rebuild them instead of reusing them.
+                    if (IsLayoutWindowMissing(CurrentWindow, layoutFlags, LayoutFlags.EntitiesPlayModeToolsWindow))
+                    {
+                        CurrentWindow.Close();
+                        CurrentWindow = null;
+                    }
                 }
 
                 // Else dynamically build a .WLT window representing this layout flag config.
@@ -245,6 +253,22 @@ namespace Unity.Multiplayer.PlayMode.Editor
                 CurrentWindow.Close();
                 CurrentWindow = null;
             }
+        }
+
+        // Whether the given flag is enabled and supported but none of its windows is open in the VP container.
+        internal static bool IsLayoutWindowMissing(ContainerWindowProxy vp, LayoutFlags layoutFlags, LayoutFlags flag)
+        {
+            if (!vp || !layoutFlags.HasFlag(flag) || !LayoutFlagsUtil.IsLayoutSupported(flag))
+                return false;
+
+            var container = vp.BackingObject;
+            foreach (var window in Resources.FindObjectsOfTypeAll<EditorWindow>())
+            {
+                if (window?.m_Parent?.window == container && LayoutFlagsUtil.IsWindowTypeForLayout(flag, window.GetType().FullName))
+                    return false;
+            }
+
+            return true;
         }
 
         // Iterates hierarchy windows in the VP container and delegates each to the core

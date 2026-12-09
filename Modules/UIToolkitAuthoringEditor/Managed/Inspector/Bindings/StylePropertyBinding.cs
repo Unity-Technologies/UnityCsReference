@@ -234,6 +234,7 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
     const string k_ContextualMenuManipulatorPropertyName = "__ContextMenuManipulator";
 
     private readonly Dictionary<BindingInfoKey, State> m_State = new ();
+    VisualElement m_TargetElement;
     private UpdateFlags m_UpdateFlags;
     private string m_StyleProperty;
     private string m_StylePropertyCSharpName;
@@ -292,6 +293,7 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
     protected internal override void OnActivated(in BindingActivationContext context)
     {
         base.OnActivated(in context);
+        m_TargetElement = context.targetElement;
         SendTrackPropertyEvent(this, context.targetElement, styleProperty, PropertyTrackingType.Register);
         RegisterCallbacks(this, context.bindingId, stylePropertyId, context.targetElement);
 
@@ -310,6 +312,8 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
         OnTrackedPropertyChanged?.Invoke(this, styleProperty, TrackedPropertyType.StopTracking);
         UnregisterCallbacks(this, stylePropertyId, context.targetElement);
         context.targetElement.UnregisterCallback<TooltipEvent, CallbackContext>(OnTooltipEvent, TrickleDown.TrickleDown);
+        if (m_TargetElement == context.targetElement)
+            m_TargetElement = null;
         m_State.Remove(new BindingInfoKey(context.targetElement, context.bindingId));
     }
 
@@ -331,6 +335,12 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
 
     static void ProcessChange<T>(T value, StyleInspectorElement.AuthoringContext authoringContext, StylePropertyBinding binding, Action<StyleProperty, StyleSheet, T> setter)
     {
+        if (binding.m_TargetElement is IPerRowVariableField { HasPerRowVariables: true } perRowField)
+        {
+            var longhandId = binding.stylePropertyId;
+            setter = (property, sheet, _) => perRowField.WriteLonghand(property, sheet, longhandId);
+        }
+
         var styleDiff = authoringContext.StyleDiff;
         switch (styleDiff.currentContextType)
         {
@@ -501,7 +511,13 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
 
             menu.AppendSeparator();
 
-            AppendVariableMenuItems(menu, field, value.uxmlValue.requireVariableResolve, authoringContext);
+            var row = (propertyContainer as IPropertyMappedAffordanceField)?.GetAffordanceRowIndex(fieldAffordanceElement) ?? -1;
+            var perRowField = row >= 0 ? propertyContainer as IPerRowVariableField : null;
+            var hasVariable = row >= 0
+                ? perRowField?.GetRowVariable(stylePropertyId, row) != null
+                : value.uxmlValue.requireVariableResolve;
+            var variableField = perRowField?.GetRowSubField(fieldAffordanceElement, stylePropertyId) ?? field;
+            AppendVariableMenuItems(menu, variableField, hasVariable, authoringContext, row);
             AppendSelectorMenuItems(menu, fieldAffordanceElement, authoringContext);
 
             // Animation Window contextual items - no-op when no responder is active so the
@@ -754,7 +770,7 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
     }
 
     void AppendVariableMenuItems(DropdownMenu menu, VisualElement field, bool requireVariableResolve,
-        StyleInspectorElement.AuthoringContext authoringContext)
+        StyleInspectorElement.AuthoringContext authoringContext, int rowIndex)
     {
         if (requireVariableResolve)
         {
@@ -767,7 +783,7 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
                 ? DropdownMenuAction.Status.Normal
                 : DropdownMenuAction.Status.Disabled;
             menu.AppendAction(k_RemoveVariableText,
-                _ => RemoveVariableViaContextMenu(authoringContext),
+                _ => RemoveVariableViaContextMenu(authoringContext, field, rowIndex),
                 _ => removeStatus,
                 field);
         }
@@ -868,8 +884,14 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
         varEditingHandler.ShowVariableField();
     }
 
-    void RemoveVariableViaContextMenu(StyleInspectorElement.AuthoringContext authoringContext)
+    void RemoveVariableViaContextMenu(StyleInspectorElement.AuthoringContext authoringContext, VisualElement field, int rowIndex)
     {
+        if (rowIndex >= 0 && PerRowVariableFieldUtility.FindAncestor(field) is { } perRowField)
+        {
+            perRowField.SetRowVariable(stylePropertyId, rowIndex, null);
+            return;
+        }
+
         var styleDiff = authoringContext.StyleDiff;
         RemoveVariableCommand.Execute(CommandSources.Inspector, styleDiff.currentStyleSheet, styleDiff.currentRule, stylePropertyId);
     }
@@ -1006,7 +1028,8 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
                 var subField = fieldAffordanceElement.parent;
                 if (subField == null)
                     continue;
-                UpdateAffordanceElement(fieldAffordanceElement, subField, authoringContext, value, targetElement, id, ref animationSubState, ref targetEnabled);
+                var rowIndex = mappedField.GetAffordanceRowIndex(fieldAffordanceElement);
+                UpdateAffordanceElement(fieldAffordanceElement, subField, authoringContext, value, targetElement, id, rowIndex, ref animationSubState, ref targetEnabled);
                 subField.enabledSelf = targetEnabled;
                 // We don't want to disable the parent
                 targetEnabled = true;
@@ -1014,7 +1037,7 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
         }
         else if ((targetElement as IAffordanceField)?.affordanceElement is { } affordanceElement)
         {
-            UpdateAffordanceElement(affordanceElement, targetElement, authoringContext, value, null, id, ref animationSubState, ref targetEnabled);
+            UpdateAffordanceElement(affordanceElement, targetElement, authoringContext, value, null, id, -1, ref animationSubState, ref targetEnabled);
         }
         // Tint the value field's input(s) exactly like the standard Inspector tints animated properties:
         // reuse the shared unity-binding--animation-* classes so the global driven-property USS applies.
@@ -1093,6 +1116,14 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
                 break;
         }
 
+        if (targetElement is IPerRowVariableField perRowField)
+        {
+            var inline = value.uxmlValue.isInlined ? value.uxmlValue.inlineProperty : null;
+            perRowField.SyncVariables(stylePropertyId,
+                inline != null && inline.id == stylePropertyId ? inline : null,
+                authoringContext.StyleDiff.currentStyleSheet);
+        }
+
         UpdateSetAlphaIfTransparentWhenPicked(targetElement, !value.uxmlValue.isInlined || value.uxmlValue.requireVariableResolve);
 
         // A resolveToFloat property (font-size) resolves % to px; show the resolved px as a read-only hint alongside
@@ -1150,11 +1181,12 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
 
     void UpdateAffordanceElement<TInline, TComputed>(FieldAffordanceElement affordanceElement, VisualElement targetElement,
         StyleInspectorElement.AuthoringContext authoringContext, StylePropertyData<TInline, TComputed> value,
-        VisualElement propertyContainer, in BindingId id, ref FieldAffordanceSourceInfoType animationSubState, ref bool targetEnabled)
+        VisualElement propertyContainer, in BindingId id, int rowIndex, ref FieldAffordanceSourceInfoType animationSubState, ref bool targetEnabled)
     {
         FieldAffordanceController.UpdateFieldAffordanceData(affordanceElement.fieldAffordanceData,
             authoringContext.StyleDiff.currentTarget, authoringContext.StyleDiff.currentContextType, value,
-            authoringContext.StyleDiff.currentStyleSheet);
+            authoringContext.StyleDiff.currentStyleSheet, rowIndex,
+            (propertyContainer as IPerRowVariableField)?.DefinesRowCount(stylePropertyId) ?? false);
         SetupContextMenu(targetElement, affordanceElement, authoringContext, value, id, propertyContainer);
         var sourceType = affordanceElement.fieldAffordanceData.sourceTypeInfo;
         var hasResolvedBinding = sourceType == FieldAffordanceSourceInfoType.ResolvedBinding;

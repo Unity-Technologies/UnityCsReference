@@ -108,16 +108,19 @@ namespace UnityEngine.UIElements
             if (!wasCached)
                 uvsAreGenerated = false;
 
-            // If there are links, we need to generate the text again and cache it
+            // Links need an event handler and a permanently cached TGI for hit-testing
             if (m_TextElement.enableRichText)
             {
                 SyncLinksFromNative();
 
-                if (m_Links is { Length: > 0 } && !IsCachedPermanentATG)
+                if (m_Links is { Length: > 0 })
                 {
-                    m_TextElement.uitkTextHandle.CacheTextGenerationInfo();
                     m_ATGTextEventHandler ??= new ATGTextEventHandler(m_TextElement);
-                    textInfo = textLib.GenerateText(nativeSettings, textGenerationInfo, ref wasCached);
+                    if (!IsCachedPermanentATG)
+                    {
+                        m_TextElement.uitkTextHandle.CacheTextGenerationInfo();
+                        textInfo = textLib.GenerateText(nativeSettings, textGenerationInfo, ref wasCached);
+                    }
                 }
             }
             else
@@ -210,13 +213,8 @@ namespace UnityEngine.UIElements
             if (fa == null)
                 return;
 
-            ref var style = ref m_TextElement.computedStyle;
-            if (style.unityEditorTextRenderingMode == EditorTextRenderingMode.Bitmap)
-            {
-                var effectiveFontsize = (int)Math.Round((style.fontSize) * GetPixelsPerPoint(), MidpointRounding.AwayFromZero);
-                nativeSettings.fontSize = effectiveFontsize * 64;
-                fa = GetCorrespondingBitmapFontAsset(fa, effectiveFontsize);
-            }
+            if (TryGetBitmapFontAsset(fa, m_TextElement.computedStyle.fontSize * GetPixelsPerPoint(), out var bitmapFontAsset, out _))
+                fa = bitmapFontAsset;
             textSettings.UpdateNativeTextSettings();
             fa.EnsureNativeFontAssetIsCreated();
 
@@ -255,8 +253,20 @@ namespace UnityEngine.UIElements
             // A managed string is only required for an explicit measure request
             string? text = textToMeasure;
 
+            var fa = m_TextElement.cachedFontAsset;
+            if (fa == null)
+                fa = textSettings.GetFontAsset();
+            if (fa == null)
+                return false;
+
             var effectiveFontSize = (fontsize ?? style.fontSize) * scale;
-            nativeSettings.fontSize = (int)Math.Round(effectiveFontSize * 64.0f, MidpointRounding.AwayFromZero);
+            var layoutFontSize = (int)Math.Round(effectiveFontSize * 64.0f, MidpointRounding.AwayFromZero);
+            if (TryGetBitmapFontAsset(fa, effectiveFontSize, out var bitmapFontAsset, out var bitmapFontSize))
+            {
+                fa = bitmapFontAsset;
+                layoutFontSize = bitmapFontSize * 64;
+            }
+            nativeSettings.fontSize = layoutFontSize;
             nativeSettings.bestFit = style.unityTextAutoSize.mode == TextAutoSizeMode.BestFit;
             nativeSettings.maxFontSize = (int)(style.unityTextAutoSize.maxSize.value * 64.0f * scale);
             nativeSettings.minFontSize = (int)(style.unityTextAutoSize.minSize.value * 64.0f * scale);
@@ -318,18 +328,6 @@ namespace UnityEngine.UIElements
             nativeSettings.screenWidth = Mathf.RoundToInt(size.x * 64.0f * scale);
             nativeSettings.screenHeight =  Mathf.RoundToInt(size.y * 64.0f * scale);
 
-            var fa = m_TextElement.cachedFontAsset;
-            if (fa == null)
-            {
-                fa = textSettings.GetFontAsset();
-            }
-
-            if (fa ==  null)
-                return false;
-
-            if (style.unityEditorTextRenderingMode == EditorTextRenderingMode.Bitmap)
-                fa = GetCorrespondingBitmapFontAsset(fa, (int)Math.Round(effectiveFontSize, MidpointRounding.AwayFromZero));
-
             #pragma warning disable CS0618 // Type or member is obsolete
             if (fa.atlasPopulationMode == AtlasPopulationMode.Static)
             #pragma warning restore CS0618
@@ -345,6 +343,7 @@ namespace UnityEngine.UIElements
             nativeSettings.textSettings = textSettings.nativeTextSettings;
             nativeSettings.disableAdvancedFontFeatures = m_TextElement.panel?.contextType == ContextType.Editor;
             nativeSettings.richTextEnabled = m_TextElement.enableRichText;
+            nativeSettings.emojiFallbackSupport = m_TextElement.emojiFallbackSupport;
             nativeSettings.hoveredTag = (HoveredTag)m_HoveredTag;
             nativeSettings.pixelsPerPointFixed64 = (int)Math.Round(GetPixelsPerPoint() * 64.0f);
 
@@ -407,22 +406,23 @@ namespace UnityEngine.UIElements
             #pragma warning restore CS0618
                 return;
 
-            var scale = GetPixelsPerPoint();
-            var effectiveFontsize = (int)Math.Round((style.fontSize) * scale, MidpointRounding.AwayFromZero);
-
-            GetCorrespondingBitmapFontAsset(fa, effectiveFontsize);
-            GenerateBitmapFallbackFontAssets(effectiveFontsize, TextCore.Text.TextGenerationSettings.IsEditorTextRenderingModeRaster());
+            TryGetBitmapFontAsset(fa, style.fontSize * GetPixelsPerPoint(), out _, out var bitmapFontSize);
+            GenerateBitmapFallbackFontAssets(bitmapFontSize, TextCore.Text.TextGenerationSettings.IsEditorTextRenderingModeRaster());
         }
 
-        FontAsset GetCorrespondingBitmapFontAsset(FontAsset fa, int effectiveFontsize)
+        // Bitmap atlases exist per whole pixel size, so text drawn from one must be laid out at bitmapFontSize.
+        bool TryGetBitmapFontAsset(FontAsset fa, float effectiveFontSize, out FontAsset bitmapFontAsset, out int bitmapFontSize)
         {
-            if (fa == null)
-                return null;
+            bitmapFontSize = (int)Math.Round(effectiveFontSize, MidpointRounding.AwayFromZero);
+            bitmapFontAsset = null;
 
-            if (TextCore.Text.TextGenerationSettings.IsEditorTextRenderingModeBitmap() && fa.IsEditorFont)
-                fa = GetBlurryFontAssetMapping(effectiveFontsize, fa, TextCore.Text.TextGenerationSettings.IsEditorTextRenderingModeRaster());
+            if (fa == null || m_TextElement.computedStyle.unityEditorTextRenderingMode != EditorTextRenderingMode.Bitmap)
+                return false;
+            if (!TextCore.Text.TextGenerationSettings.IsEditorTextRenderingModeBitmap() || !fa.IsEditorFont)
+                return false;
 
-            return fa;
+            bitmapFontAsset = GetBlurryFontAssetMapping(bitmapFontSize, fa, TextCore.Text.TextGenerationSettings.IsEditorTextRenderingModeRaster());
+            return bitmapFontAsset != null && bitmapFontAsset != fa;
         }
 
         internal override TextAsset GetICUAsset()

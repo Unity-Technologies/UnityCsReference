@@ -51,6 +51,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         DependencyView m_DependencyView;
         GUIContent m_HelpButtonContent;
         Utility.DropdownItem[] m_GroupDropdownItems;
+        readonly HashSet<string> m_UserSizedColumns = new HashSet<string>();
 
         int m_SortPropertyIndex = -1;
         bool m_SortAscending = true;
@@ -71,6 +72,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         public virtual bool OnlyCriticalIssues() { return false; }
         public virtual bool OnlyPerfCriticalIssues() { return false; }
         public virtual bool OnlyFixableIssues() { return false; }
+        public virtual bool IncludeGeneratedSource() { return true; }
 
         public int NumIssues => m_Issues.Count;
 
@@ -151,20 +153,29 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                         break;
                 }
 
-                if (property.IsHidden)
-                    minWidth = width = 0;
-
                 columns[i] = new MultiColumnHeaderState.Column
                 {
                     headerContent = new GUIContent(property.Name, layout.Properties[i].LongName),
                     width = width,
                     minWidth = minWidth,
                     autoResize = true,
-                    allowToggleVisibility = (i > 0) && !property.IsHidden // Can't hide the first column (we must have at least one visible column)
+                    allowToggleVisibility = (i > 0) // Can't hide the first column (we must have at least one visible column)
                 };
             }
 
-            var multiColumnHeader = new PAMultiColumnHeader(new MultiColumnHeaderState(columns));
+            var headerState = new MultiColumnHeaderState(columns);
+
+            // IsHidden only sets the default visibility, the user can still show the column. The first column is always visible.
+            var visibleColumns = new List<int>(columns.Length);
+            for (var i = 0; i < layout.Properties.Length; i++)
+            {
+                if (i == 0 || !layout.Properties[i].IsHidden)
+                    visibleColumns.Add(i);
+            }
+            headerState.visibleColumns = visibleColumns.ToArray();
+
+            var multiColumnHeader = new PAMultiColumnHeader(headerState);
+            multiColumnHeader.columnSettingsChanged += OnColumnResizedByUser;
 
             // set default sorting column (priority: Severity/logLevel, description or first column)
             multiColumnHeader.SetSorting(m_SortPropertyIndex != -1 ? m_SortPropertyIndex : 0, m_SortAscending);
@@ -234,19 +245,15 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             for (var columnIndex = 0; columnIndex < m_Layout.Properties.Length; columnIndex++)
             {
                 var property = m_Layout.Properties[columnIndex];
-                if (property.IsHidden)
-                {
-                    header.GetColumn(columnIndex).width = 0;
+                if (m_UserSizedColumns.Contains(property.Name))
                     continue;
-                }
-
                 var propertyType = property.Type;
                 var propertyFormat = property.Format;
 
                 string widestPropString = property.Name;
                 float widestPropWidth = Utility.EstimateWidth(widestPropString);
 
-                if (propertyFormat != PropertyFormat.Bool) // Just use the column header for bool columns
+                if (propertyFormat != PropertyFormat.Bool && propertyType != PropertyType.IsIgnored) // Just use the column header for bool columns
                 {
                     for (int rowIndex = 0; rowIndex < rows.Count; ++rowIndex)
                     {
@@ -331,6 +338,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             {
                 case PropertyType.LogLevel:
                 case PropertyType.Severity:
+                case PropertyType.IsIgnored:
                     return true;
                 case PropertyType.Description:
                     return m_Desc.DescriptionWithIcon;
@@ -380,6 +388,13 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         public void MarkColumnWidthsDirty()
         {
             m_ColumnWidthsDirty = true;
+        }
+
+        internal bool ColumnWidthsDirty => m_ColumnWidthsDirty;
+
+        void OnColumnResizedByUser(int columnIndex)
+        {
+            m_UserSizedColumns.Add(m_Layout.Properties[columnIndex].Name);
         }
 
         void RefreshIfDirty()
@@ -819,7 +834,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             var path = EditorUtility.SaveFilePanel("Save to CSV file", UserPreferences.LoadSavePath, string.Format("project-auditor-{0}.csv", m_Desc.Category).ToLower(), "csv");
             if (path.Length != 0)
             {
-                using (var exporter = new CsvExporter(m_ViewManager.Report))
+                using (var exporter = new CsvExporter())
                 {
                     var issues = GetIssuesToExport();
                     exporter.Export(path, m_Layout.Category, issues, issue =>
@@ -859,12 +874,29 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             if (m_Table == null)
                 return;
 
-            var columns = m_Table.multiColumnHeader.state.columns;
+            var headerState = m_Table.multiColumnHeader.state;
+            var columns = headerState.columns;
+            var visibleColumns = new List<int>(headerState.visibleColumns);
             for (int i = 0; i < m_Layout.Properties.Length; i++)
             {
-                // when reloading we need to make sure visible columns have a width >= minWidth
-                columns[i].width = m_Layout.Properties[i].IsHidden ? 0 : Math.Max(columns[i].minWidth, EditorPrefs.GetFloat(GetPrefKey(k_ColumnSizeKey + i), columns[i].width));
+                var property = m_Layout.Properties[i];
+                var widthKey = GetColumnWidthPrefKey(property);
+                if (EditorPrefs.HasKey(widthKey))
+                {
+                    columns[i].width = Math.Max(columns[i].minWidth, EditorPrefs.GetFloat(widthKey));
+                    m_UserSizedColumns.Add(property.Name);
+                }
+
+                var visibleKey = GetColumnVisiblePrefKey(property);
+                if (columns[i].allowToggleVisibility && EditorPrefs.HasKey(visibleKey))
+                {
+                    visibleColumns.Remove(i);
+                    if (EditorPrefs.GetBool(visibleKey))
+                        visibleColumns.Add(i);
+                }
             }
+            visibleColumns.Sort();
+            headerState.visibleColumns = visibleColumns.ToArray();
 
             var defaultGroupPropertyIndex = m_Layout.DefaultGroupPropertyIndex;
             m_Table.flatView = EditorPrefs.GetBool(GetPrefKey(k_FlatModeKey), defaultGroupPropertyIndex == -1);
@@ -895,10 +927,19 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             if (m_Table == null)
                 return;
 
-            var columns = m_Table.multiColumnHeader.state.columns;
+            var headerState = m_Table.multiColumnHeader.state;
+            var columns = headerState.columns;
             for (int i = 0; i < m_Layout.Properties.Length; i++)
             {
-                EditorPrefs.SetFloat(GetPrefKey(k_ColumnSizeKey + i), columns[i].width);
+                var property = m_Layout.Properties[i];
+                var widthKey = GetColumnWidthPrefKey(property);
+                if (m_UserSizedColumns.Contains(property.Name))
+                    EditorPrefs.SetFloat(widthKey, columns[i].width);
+                else
+                    EditorPrefs.DeleteKey(widthKey);
+
+                if (columns[i].allowToggleVisibility)
+                    EditorPrefs.SetBool(GetColumnVisiblePrefKey(property), Array.IndexOf(headerState.visibleColumns, i) != -1);
             }
             EditorPrefs.SetBool(GetPrefKey(k_FlatModeKey), m_Table.flatView);
             EditorPrefs.SetBool(GetPrefKey(k_ShowIgnoredIssuesKey), m_Table.showIgnoredIssues);
@@ -920,6 +961,16 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         string GetGroupPrefKey()
         {
             return GetPrefKey(k_GroupPropertyKey);
+        }
+
+        string GetColumnWidthPrefKey(PropertyDefinition property)
+        {
+            return GetPrefKey($"{k_ColumnWidthKey}.{property.Name}");
+        }
+
+        string GetColumnVisiblePrefKey(PropertyDefinition property)
+        {
+            return GetPrefKey($"{k_ColumnVisibleKey}.{property.Name}");
         }
 
         public static void DrawActionButton(GUIContent guiContent, Action onClick)
@@ -1036,7 +1087,8 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
 
         // pref keys
         const string k_PrefKeyPrefix = "ProjectAuditor.AnalysisView.";
-        const string k_ColumnSizeKey = "ColumnSize";
+        const string k_ColumnWidthKey = "ColumnWidth";
+        const string k_ColumnVisibleKey = "ColumnVisible";
         const string k_FlatModeKey = "FlatMode";
         const string k_ShowIgnoredIssuesKey = "ShowIgnoredIssues";
         const string k_GroupPropertyKey = "GroupProperty";

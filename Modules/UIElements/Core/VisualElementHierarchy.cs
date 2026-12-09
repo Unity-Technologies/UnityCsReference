@@ -677,6 +677,13 @@ namespace UnityEngine.UIElements
 
                 child.RemoveFromHierarchy();
 
+                    var retainedParent = child.hierarchy.parent;
+                    if (retainedParent != null)
+                    {
+                        child.SetPanel(retainedParent.elementPanel);
+                        throw new InvalidOperationException("A detach or child-removed callback moved the VisualElement to another parent while it was being inserted.");
+                    }
+
                 // A detach callback may have moved m_Owner under child.
                 if (child.m_Children.Count > 0 && child.Contains(m_Owner))
                     throw new ArgumentException(k_HierarchyCycleMsg);

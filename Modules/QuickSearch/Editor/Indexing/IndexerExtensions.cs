@@ -388,8 +388,7 @@ namespace UnityEditor.Search
 
         internal static void IndexColor(string propertyName, in Color c, ObjectIndexer indexer, int documentIndex, in string label = null, in System.Type ownerType = null)
         {
-            var colorHex = c.a < 1f ? ColorUtility.ToHtmlStringRGBA(c) : ColorUtility.ToHtmlStringRGB(c);
-            indexer.AddProperty(propertyName, "#" + colorHex.ToLowerInvariant(), documentIndex, saveKeyword: false);
+            indexer.AddProperty(propertyName, "#" + SearchUtils.GetColorHex(c).ToLowerInvariant(), documentIndex, saveKeyword: false);
             indexer.AddNumber(propertyName + ".r", c.r, indexer.settings.baseScore, documentIndex);
             indexer.AddNumber(propertyName + ".g", c.g, indexer.settings.baseScore, documentIndex);
             indexer.AddNumber(propertyName + ".b", c.b, indexer.settings.baseScore, documentIndex);

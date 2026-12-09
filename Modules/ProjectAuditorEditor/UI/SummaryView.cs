@@ -160,6 +160,10 @@ namespace Unity.ProjectAuditor.Editor.UI
         {
         }
 
+        protected virtual void DrawRowActionButtons(Descriptor descriptor, float buttonWidth)
+        {
+        }
+
         protected virtual void ResetStats()
         {
             m_Timings = new Timings();
@@ -633,6 +637,8 @@ namespace Unity.ProjectAuditor.Editor.UI
                                             ApplyQuickFixes(issueGroup);
                                         }
                                     }
+
+                                    DrawRowActionButtons(descriptor, buttonWidth);
 
                                     m_ViewManager.AssistantController.DrawAskAssistantButton(descriptor, firstIssue, (GUIContent guiContent, Action onClick) =>
                                     {

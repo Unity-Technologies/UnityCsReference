@@ -50,6 +50,11 @@ namespace Unity.GraphToolkit.Editor
         protected RootView View { get; private set; }
 
         /// <summary>
+        /// The position, in panel space, where the contextual menu was opened. Set only while pasting from the contextual menu.
+        /// </summary>
+        protected Vector2? ContextualMenuPosition { get; private set; }
+
+        /// <summary>
         /// All the models that can be selected in this view.
         /// </summary>
         public abstract IEnumerable<GraphElementModel> SelectableModels { get; }
@@ -266,6 +271,19 @@ namespace Unity.GraphToolkit.Editor
             PasteData(PasteOperation.Paste, "Paste", copyPasteData);
         }
 
+        void PasteAtContextualMenuPosition(Vector2? menuPosition)
+        {
+            ContextualMenuPosition = menuPosition;
+            try
+            {
+                Paste();
+            }
+            finally
+            {
+                ContextualMenuPosition = null;
+            }
+        }
+
         /// <summary>
         /// Pastes the clipboard content into the graph. Omitting wires.
         /// </summary>
@@ -457,14 +475,29 @@ namespace Unity.GraphToolkit.Editor
             menuActionMap.Add(ContextualMenuHelpers.pasteAsNewMenuItem.Name, () => AppendPasteAsNewMenuItem(evt));
         }
 
+        // Mirrors TextElement.BuildContextualMenu: a selectable text element adds its own Copy item, and Cut and Paste
+        // items when editable. Adding the graph items too would make the native menu show only one of each.
+        static bool IsHandledByTextElement(ContextualMenuPopulateEvent evt, bool needsEditable)
+        {
+            return evt.target is TextElement textElement &&
+                textElement.selection.isSelectable &&
+                (!needsEditable || !((ITextEdition)textElement).isReadOnly);
+        }
+
         void AppendCutMenuItem(ContextualMenuPopulateEvent evt)
         {
+            if (IsHandledByTextElement(evt, needsEditable: true))
+                return;
+
             evt.menu.AppendAction(CommandMenuItemNames.Cut, _ => { CutSelection(); },
                 CanCutSelection() ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
         }
 
         void AppendCopyMenuItem(ContextualMenuPopulateEvent evt)
         {
+            if (IsHandledByTextElement(evt, needsEditable: false))
+                return;
+
             evt.menu.AppendAction(CommandMenuItemNames.Copy, _ => { CopySelection(); },
                 CanCopySelection() ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
         }
@@ -500,7 +533,13 @@ namespace Unity.GraphToolkit.Editor
 
         void AppendPasteMenuItem(ContextualMenuPopulateEvent evt)
         {
-            evt.menu.AppendAction(CommandMenuItemNames.Paste, menuAction => { Paste(); },
+            if (IsHandledByTextElement(evt, needsEditable: true))
+                return;
+
+            // Capture the position now: when the item is chosen, the pointer is over the menu, outside the panel.
+            // A menu opened from the keyboard has no mouse position, so keep the default paste position in that case.
+            Vector2? menuPosition = evt.triggerEvent is IMouseEvent or IPointerEvent ? (Vector2?)evt.mousePosition : null;
+            evt.menu.AppendAction(CommandMenuItemNames.Paste, _ => PasteAtContextualMenuPosition(menuPosition),
                 CanPaste() ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
         }
 

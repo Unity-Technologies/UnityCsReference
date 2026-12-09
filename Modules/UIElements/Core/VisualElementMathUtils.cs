@@ -20,7 +20,7 @@ namespace UnityEngine.UIElements
 
     public partial class VisualElement
     {
-        Vector3 positionWithLayout
+        internal Vector3 positionWithLayout
         {
             get { return ResolveTranslate() + (Vector3)layoutPosition; }
         }
@@ -573,7 +573,7 @@ namespace UnityEngine.UIElements
             {
                 if (UIRCurvatureGeometry.TryIntersect(ve, localRay, UIRCurvatureGeometry.PickZScale(ve),
                         out localPoint, out surfaceLocalPoint))
-                    return RayIntersection.Inside; // TryIntersect's grid spans exactly [0,w]x[0,h], so localPoint is within rect
+                    return ve.rect.Contains(localPoint) ? RayIntersection.Inside : RayIntersection.Outside;
 
                 localPoint = surfaceLocalPoint = Vector3.zero;
                 return RayIntersection.NoSurfacePoint;

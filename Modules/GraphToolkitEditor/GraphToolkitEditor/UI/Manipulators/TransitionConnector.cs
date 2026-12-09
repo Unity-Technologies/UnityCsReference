@@ -214,7 +214,12 @@ namespace Unity.GraphToolkit.Editor
             }
 
             ShowNodeConnector(m_ConnectionTargetState);
-            ShowNodeConnector(anchorStateUI);
+
+            // When moving an existing transition, only the end being dragged shows its connector.
+            if (m_ManipulatedTransition == m_TransitionCandidate)
+                ShowNodeConnector(anchorStateUI);
+            else
+                HideNodeConnector(anchorStateUI);
 
             m_TransitionCandidate.DoCompleteUpdate();
 
@@ -493,6 +498,10 @@ namespace Unity.GraphToolkit.Editor
                 }
 
                 Reset();
+
+                // The transition only gets a mouse enter on the next mouse move, so keep the connector
+                // under the mouse until then.
+                (snappedElement.Border as StateBorder)?.ResumeConnectorUnderMouse(evt.mousePosition);
             }
         }
 

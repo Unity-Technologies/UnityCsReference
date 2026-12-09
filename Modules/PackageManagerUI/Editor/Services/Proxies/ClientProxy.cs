@@ -25,6 +25,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         SetCacheRootRequest SetCacheRoot(string path);
         ClearCacheRootRequest ClearCacheRoot();
         PackRequest Pack(string packageFolder, string exportPath, string orgId);
+        PackageInfo GetRegisteredPackageInfo(string packageName);
     }
 
     [ExcludeFromCodeCoverage]
@@ -108,6 +109,11 @@ namespace UnityEditor.PackageManager.UI.Internal
         public PackRequest Pack(string packageFolder, string exportPath, string orgId)
         {
             return Client.Pack(packageFolder, exportPath, orgId);
+        }
+
+        public PackageInfo GetRegisteredPackageInfo(string packageName)
+        {
+            return PackageInfo.FindForPackageName(packageName);
         }
     }
 }

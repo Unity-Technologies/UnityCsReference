@@ -19,6 +19,7 @@ namespace UnityEngine.UIElements
     [NativeHeader("Modules/UIElements/Core/Native/UIAnimationClip.h")]
     [NativeHeader("Modules/UIElements/Core/Native/UIAnimationClip.bindings.h")]
     [NativeClass("UIAnimationClip", PersistentTypeId = 0x175EDA4B)]
+    [HelpURL("ui-systems/animate-standalone-ui")]
     public sealed class UIAnimationClip : Object
     {
         /// <summary>

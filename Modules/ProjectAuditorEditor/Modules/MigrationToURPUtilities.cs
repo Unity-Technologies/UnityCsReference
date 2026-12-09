@@ -94,6 +94,9 @@ namespace Unity.ProjectAuditor.Editor.Modules
             }
         }
 
+        const string k_QualityLevelAssetCreatedMessage = "Render Pipeline Asset created.";
+        const string k_DefaultAssetCreatedMessage = "Default Render Pipeline Asset created";
+
         // One converted item, parsed from a line of RunRenderPipelineConverterInBatchMode's output (see Converters.BatchConverters).
         internal readonly struct ConversionResultItem
         {
@@ -102,6 +105,10 @@ namespace Unity.ProjectAuditor.Editor.Modules
             public readonly string Name;
             public readonly string Info;
             public readonly string Message;
+
+            public bool CreatedQualityLevelAsset => Message.StartsWith(k_QualityLevelAssetCreatedMessage, StringComparison.Ordinal);
+
+            public bool Converted => Succeeded || CreatedQualityLevelAsset || Message.StartsWith(k_DefaultAssetCreatedMessage, StringComparison.Ordinal);
 
             public ConversionResultItem(bool succeeded, string converterType, string name, string info, string message)
             {

@@ -9,8 +9,6 @@ namespace Unity.ProjectAuditor.Editor.Core
 {
     class HtmlExporter : Exporter
     {
-        public HtmlExporter(Report report) : base(report) {}
-
         public override void WriteHeader(IssueLayout layout)
         {
             m_StreamWriter.Write(@"<html>" + m_StreamWriter.NewLine + @"<body>" + m_StreamWriter.NewLine);

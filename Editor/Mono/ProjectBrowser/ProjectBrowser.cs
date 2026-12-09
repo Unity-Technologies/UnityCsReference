@@ -1499,6 +1499,33 @@ namespace UnityEditor
             Repaint();
         }
 
+        // Called from EditorHelper when opening the already selected asset, as no selection change is sent then
+        [RequiredByNativeCode]
+        static void RevealAssetInAllProjectBrowsers(EntityId entityId)
+        {
+            foreach (var browser in s_ProjectBrowsers)
+            {
+                if (browser.m_ListArea == null)
+                    continue;
+
+                browser.RevealAsset(entityId);
+                browser.Repaint();
+            }
+        }
+
+        void RevealAsset(EntityId entityId)
+        {
+            if (m_LockTracker.isLocked || !CanFrameAsset(entityId))
+                return;
+
+            if (m_ViewMode == ViewMode.OneColumn && !m_SearchFilter.IsSearching())
+                m_AssetTree.Frame(entityId, true, false);
+            else if (m_SearchFilter.IsSearching() || m_ListArea.IsShowing(entityId))
+                m_ListArea.Frame(entityId, true, false);
+            else
+                FrameObjectInTwoColumnMode(entityId, true, false);
+        }
+
         void SetFoldersInSearchFilter(EntityId[] selectedInstanceIDs)
         {
             m_SearchFilter.folders = GetFolderPathsFromInstanceIDs(selectedInstanceIDs);
@@ -2172,6 +2199,7 @@ namespace UnityEditor
             if (m_ViewMode == ViewMode.OneColumn)
             {
                 m_AssetTree.EndPing();
+                m_ListArea.EndPing();
             }
             else
             {
@@ -3131,9 +3159,10 @@ namespace UnityEditor
                 frame = false;
 
                 // If the item is visible then we can ping it however if it requires revealing then we can not and should indicate why(locked project view).
+                bool showsListArea = m_ViewMode == ViewMode.TwoColumns || m_SearchFilter.IsSearching();
                 if (canFrame &&
-                    ((m_ViewMode == ViewMode.TwoColumns && m_ListArea != null && !m_ListArea.IsShowing(entityId))
-                    || (m_ViewMode == ViewMode.OneColumn && m_AssetTree != null && m_AssetTree.data.GetRow(entityId) == -1)))
+                    ((showsListArea && m_ListArea != null && !m_ListArea.IsShowing(entityId))
+                    || (!showsListArea && m_AssetTree != null && m_AssetTree.data.GetRow(entityId) == -1)))
                 {
                     Repaint();
                     m_LockTracker.PingIcon();
@@ -3158,7 +3187,8 @@ namespace UnityEditor
                 EndPing();
             m_LastFramedID = entityId;
 
-            ClearSearch();
+            if (frame || !m_LockTracker.isLocked)
+                ClearSearch();
 
             if (m_ViewMode == ViewMode.TwoColumns)
             {
@@ -3166,8 +3196,11 @@ namespace UnityEditor
             }
             else if (m_ViewMode == ViewMode.OneColumn)
             {
-                // Clear search to switch back to tree view
-                m_AssetTree.Frame(entityId, frame, ping);
+                // Locked views keep their search, which one-column mode shows in the list area
+                if (m_SearchFilter.IsSearching())
+                    m_ListArea.Frame(entityId, frame, ping);
+                else
+                    m_AssetTree.Frame(entityId, frame, ping);
             }
         }
 

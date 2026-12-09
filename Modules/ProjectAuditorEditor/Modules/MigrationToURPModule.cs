@@ -45,9 +45,11 @@ namespace Unity.ProjectAuditor.Editor.Modules
 
         internal const string PAA7001 = nameof(PAA7001);
         internal const string PAA7002 = nameof(PAA7002);
+        internal const string PAA7003 = nameof(PAA7003);
+        internal const string PAA7004 = nameof(PAA7004);
 
         // Matches the location used by the Rules package's QualitySettingsAnalyzer for the same settings page.
-        const string k_QualitySettingsLocation = "Project/Quality";
+        internal const string k_QualitySettingsLocation = "Project/Quality";
 
         internal static readonly Descriptor k_QualitySettings2DNotReadyDescriptor = new Descriptor
             (
@@ -71,6 +73,31 @@ namespace Unity.ProjectAuditor.Editor.Modules
             )
         {
             DefaultSeverity = Severity.Hidden
+        };
+
+        internal static readonly Descriptor k_QualityLevelAssetNeedsReviewDescriptor = new Descriptor
+            (
+            PAA7003,
+            "Universal Render Pipeline: Quality Level asset uses default settings",
+            Areas.MigrationToURP,
+            "The Render Pipeline Converter created a Universal Render Pipeline Asset for this Quality Level using default settings. Until the asset is modified, the project loses the performance and quality differences between its Quality Levels.",
+            "Modify the Universal Render Pipeline Asset assigned to this Quality Level to restore its performance and quality tier."
+            )
+        {
+            MessageFormat = "Review the URP asset created for Quality Level '{0}': it uses default settings"
+        };
+
+        internal static readonly Descriptor k_ConverterItemFailedDescriptor = new Descriptor
+            (
+            PAA7004,
+            "Universal Render Pipeline: Converter item failed",
+            Areas.MigrationToURP,
+            "The Render Pipeline Converter could not convert this object to the Universal Render Pipeline, and it will not function correctly until it has been converted.",
+            "Follow the reason reported by the Render Pipeline Converter to convert the object manually, or review it in Window > Rendering > Render Pipeline Converter."
+            )
+        {
+            MessageFormat = "{0}: '{1}' could not be converted to URP: {2}",
+            DocumentationUrl = MigrationToURPUtilities.DocumentationUrl
         };
 
 #pragma warning disable CS0649
@@ -115,10 +142,15 @@ namespace Unity.ProjectAuditor.Editor.Modules
             RegisterDescriptor(k_ConverterItemDescriptor);
             RegisterDescriptor(k_QualitySettings2DNotReadyDescriptor);
             RegisterDescriptor(k_QualitySettings3DNotReadyDescriptor);
+            RegisterDescriptor(k_QualityLevelAssetNeedsReviewDescriptor);
+            RegisterDescriptor(k_ConverterItemFailedDescriptor);
         }
 
         public override IEnumerator Audit(AnalysisParams analysisParams, IProgress progress)
         {
+            if (analysisParams.ExistingReport != null)
+                analysisParams.ExistingReport.SessionInfo.URPConverterRan = false;
+
             // Nothing to do if the migration checks aren't needed at all (eg using a custom SRP)
             if (!k_ConverterItemDescriptor.IsSupported(analysisParams))
             {
@@ -310,19 +342,27 @@ namespace Unity.ProjectAuditor.Editor.Modules
 
                 foreach (var item in converter.items)
                 {
-                    var category = (converter.converterType == "RenderSettings") ? IssueCategory.ProjectSetting : IssueCategory.AssetIssue;
-                    var issue = context.CreateIssue(category, k_ConverterItemDescriptor.Id,
+                    var issue = context.CreateIssue(GetConverterItemCategory(converter.converterType), k_ConverterItemDescriptor.Id,
                         converter.converterType, item.name);
 
-                    // Most converters report the path of the asset or scene the item belongs to as its info
-                    if (!string.IsNullOrEmpty(item.info) && File.Exists(Path.Combine(ProjectAuditor.ProjectPath, item.info)))
-                        issue = issue.WithLocation(item.info);
-
-                    issues.Add(issue);
+                    issues.Add(WithConverterItemLocation(issue, item.info));
                 }
             }
 
             return issues;
+        }
+
+        internal static IssueCategory GetConverterItemCategory(string converterType)
+        {
+            return converterType == "RenderSettings" ? IssueCategory.ProjectSetting : IssueCategory.AssetIssue;
+        }
+
+        internal static ReportItemBuilder WithConverterItemLocation(ReportItemBuilder issue, string info)
+        {
+            if (!string.IsNullOrEmpty(info) && File.Exists(Path.Combine(ProjectAuditor.ProjectPath, info)))
+                return issue.WithLocation(info);
+
+            return issue;
         }
     }
 }

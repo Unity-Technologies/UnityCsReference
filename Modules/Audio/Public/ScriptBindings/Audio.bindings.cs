@@ -2540,7 +2540,9 @@ namespace UnityEngine
         extern static private void PlayHelper([NotNull] AudioSource source, UInt64 delay);
         extern private void Play(double delay);
 
-        extern static private void PlayOneShotHelper([NotNull] AudioSource source, [NotNull] AudioClip clip, float volumeScale);
+        extern static private bool PlayOneShotHelper([NotNull] AudioSource source, [NotNull] AudioClip clip, float volumeScale);
+
+        extern static private bool HasOneShots([NotNull] AudioSource source);
 
         extern private void Stop(bool stopOneShots);
 
@@ -3111,7 +3113,31 @@ namespace UnityEngine
                 return;
             }
 
-            PlayOneShotHelper(this, clip, volumeScale);
+            if (PlayOneShotHelper(this, clip, volumeScale) && oneShotPlayed != null)
+                RaiseOneShotPlayed(clip, volumeScale);
+        }
+
+        // Broadcast to internal consumers when script code starts a one-shot, which has no other managed trace.
+        [AutoStaticsCleanupOnCodeReload]
+        internal static event Action<AudioSource, AudioClip, float> oneShotPlayed;
+
+        void RaiseOneShotPlayed(AudioClip clip, float volumeScale)
+        {
+            var handlers = oneShotPlayed;
+            if (handlers == null)
+                return;
+
+            foreach (Action<AudioSource, AudioClip, float> handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler(this, clip, volumeScale);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                }
+            }
         }
 
         ///<summary>Changes the time at which a sound that has already been scheduled to play will start.</summary>
@@ -3284,7 +3310,40 @@ namespace UnityEngine
         ///<seealso cref="Pause" />
         public void Stop()
         {
+            if (stopped == null)
+            {
+                Stop(true);
+                return;
+            }
+
+            // isPlaying misses one-shots under an assigned container or while paused, and Stop() ends those too.
+            var wasPlaying = isPlaying || HasOneShots(this);
             Stop(true);
+            if (wasPlaying)
+                RaiseStopped();
+        }
+
+        // Broadcast to internal consumers when script code stops a playing source, which also ends its one-shots.
+        [AutoStaticsCleanupOnCodeReload]
+        internal static event Action<AudioSource> stopped;
+
+        void RaiseStopped()
+        {
+            var handlers = stopped;
+            if (handlers == null)
+                return;
+
+            foreach (Action<AudioSource> handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler(this);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                }
+            }
         }
 
         ///<summary>Pauses playing the <see cref="clip" />.</summary>
@@ -3447,6 +3506,13 @@ namespace UnityEngine
         extern public bool isPlaying
         {
             [NativeName("IsPlayingScripting")]
+            get;
+        }
+
+        // Like isPlaying, but ignores one-shots, which play independently of the assigned resource.
+        internal extern bool isPlayingExcludingOneShots
+        {
+            [NativeName("IsPlayingExcludingOneShots")]
             get;
         }
 

@@ -761,6 +761,12 @@ namespace UnityEditor
                 if (m_ShowMode == (int)ShowMode.MainWindow && rootView && rootView.children.Length == 2)
                     return rootView.children[0] as SplitView;
 
+                // A floating window whose root is a split view is its own root split, even when docking left
+                // it holding a single nested split. Returning that child makes root edge drops act on a
+                // non-root split, which collapses the window to its minimum size (UUM-137404).
+                if (m_ShowMode != (int)ShowMode.MainWindow && rootView is SplitView rootSplit)
+                    return rootSplit;
+
                 foreach (var c in rootView.children)
                 {
                     var sv = c as SplitView;

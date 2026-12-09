@@ -143,7 +143,7 @@ namespace Unity.GraphToolkit.Editor
             m_AddButton = new Button() { name = k_AddButtonName };
             m_AddButton.AddToClassList(ussClassName.WithUssElement(k_AddButtonName));
             m_AddButton.iconImage = Background.FromTexture2D(EditorGUIUtilityBridge.LoadIcon(GraphElementHelper.k_IconFolder + (EditorGUIUtility.isProSkin ? "d_Add@2x.png" : "Add@2x.png")));
-            m_AddButton.tooltip = k_AddTransition;
+            m_AddButton.tooltip = k_AddTransitionRule;
             m_Header.Add(m_AddButton);
             m_AddButton.clicked += AddTransition;
 
@@ -601,7 +601,7 @@ namespace Unity.GraphToolkit.Editor
 
         const float k_DragThresholdSquare = 6 * 6;
         const float k_FragmentSpacing = 4;
-        static readonly string k_AddTransition = L10n.Tr("Add Transition", null);
+        static readonly string k_AddTransitionRule = L10n.Tr("Add Transition Rule", null);
 
         void OnMouseDownEvent(PointerDownEvent evt)
         {

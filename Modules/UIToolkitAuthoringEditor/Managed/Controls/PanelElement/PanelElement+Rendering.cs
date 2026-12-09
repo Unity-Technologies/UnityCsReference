@@ -61,13 +61,15 @@ sealed partial class PanelElement
         if (m_AppliedTheme == resolved)
             return;
 
-        if (m_AppliedTheme && subRootVisualElement != null)
-            subRootVisualElement.styleSheets.Remove(m_AppliedTheme);
+        // On the visual tree, like a runtime panel's theme: dropdown menus open at the visual tree, outside the sub-root.
+        var themeRoot = SubPanel?.visualTree;
+        if (m_AppliedTheme && themeRoot != null)
+            themeRoot.styleSheets.Remove(m_AppliedTheme);
 
         m_AppliedTheme = resolved;
 
-        if (m_AppliedTheme && subRootVisualElement != null)
-            subRootVisualElement.styleSheets.Insert(0, m_AppliedTheme);
+        if (m_AppliedTheme && themeRoot != null)
+            themeRoot.styleSheets.Insert(0, m_AppliedTheme);
     }
 
     public Vector2Int SubPanelSize
@@ -254,6 +256,7 @@ sealed partial class PanelElement
             runtimePanel.panelRenderer.forceGammaRendering = false;
             runtimePanel.panelRenderer.vertexBudget = 0;
             runtimePanel.panelRenderer.textureSlotCount = TextureSlotCount.Eight;
+            runtimePanel.panelRenderer.filterTextureBudget = FilterTextureBudget.Automatic;
         }
 
         runtimePanel.targetTexture = m_RenderTexture;

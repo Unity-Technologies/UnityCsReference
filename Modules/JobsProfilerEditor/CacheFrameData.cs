@@ -51,6 +51,14 @@ namespace UnityEditor.JobsProfiling;
 /// This data is gathered as cache from RawFrameView data for faster access during rendering
 /// and analysis. Each ProfilingEvent represents a single profiled event in the frame.
 /// </summary>
+[Flags]
+internal enum ProfilingEventFlags : ushort
+{
+    None = 0,
+    StartedInPreviousFrame = 1,
+    ContinuesInNextFrame = 2,
+}
+
 internal struct ProfilingEvent
 {
     /// <summary>
@@ -74,7 +82,8 @@ internal struct ProfilingEvent
         this.categoryId = categoryId;
         this.parentIndex = parentIndex;
         this.rawSampleIndex = rawSampleIndex;
-        this.pad0 = 0;
+        this.mergedRawSampleIndex = -1;
+        this.flags = 0;
     }
 
     /// <summary>
@@ -97,6 +106,7 @@ internal struct ProfilingEvent
     /// Index of the sample in the thread's RawFrameDataView that the event was created from.
     /// </summary>
     internal int rawSampleIndex;
+    internal int mergedRawSampleIndex;
     /// <summary>
     /// Index of the thread (0 is typically the main thread, others are job threads).
     /// </summary>
@@ -110,9 +120,9 @@ internal struct ProfilingEvent
     /// </summary>
     internal ushort categoryId;
     /// <summary>
-    /// Alignment padding for struct memory layout.
+    /// Native slice links, see <see cref="ProfilingEventFlags"/>.
     /// </summary>
-    internal ushort pad0;
+    internal ushort flags;
 }
 
 /// <summary>
@@ -132,6 +142,14 @@ internal struct FrameInfo
     /// Index of the frame.
     /// </summary>
     internal int frameIndex;
+    /// <summary>
+    /// Earliest event start in milliseconds from the start of the frame. Can be negative.
+    /// </summary>
+    internal float minEventTime;
+    /// <summary>
+    /// Latest event end in milliseconds from the start of the frame. Can be after the end of the frame.
+    /// </summary>
+    internal float maxEventTime;
 }
 
 /// <summary>
@@ -205,6 +223,14 @@ internal struct ThreadInfo
     /// Index of the thread in ProfilerDriver.GetRawFrameDataView for this frame.
     /// </summary>
     internal int rawThreadIndex;
+    /// <summary>
+    /// Start of the thread's own frame in milliseconds from the start of the main thread frame.
+    /// </summary>
+    internal float frameStartTime;
+    /// <summary>
+    /// End of the thread's own frame in milliseconds from the start of the main thread frame.
+    /// </summary>
+    internal float frameEndTime;
 }
 
 /// <summary>
@@ -356,6 +382,8 @@ struct CacheFrameJob : IJob
 {
     /// <summary> This is the ssize of the Jobs Profiler metadata header </summary>
     const int k_JobsHeaderSize = 4;
+    const string k_EngineJobName = "EngineJob";
+    const float k_EngineJobMergeCoverage = 0.95f;
 
     /// <summary> Raw profiler frames from the ProfilerDriver </summary>
     [ReadOnly]
@@ -367,6 +395,11 @@ struct CacheFrameJob : IJob
 
     /// <summary> </summary>Output data
     internal FrameData m_output;
+
+    /// <summary> Start of the main thread frame in ms, the common time origin for all threads </summary>
+    double m_frameOriginMs;
+
+    int m_engineJobMarkerId;
 
     /// <summary> Used for tracking how we are reading data from the stream </summary>
     internal State m_state;
@@ -439,7 +472,7 @@ struct CacheFrameJob : IJob
     /// dependencies, count, and grain size, storing this information in the FrameData structure
     /// for further analysis and visualization.
     /// </remarks>
-    void AddScheduleJobMetadata(ref FrameData output, in RawFrameDataView inputFrameData, in Span<uint> metadata)
+    void AddScheduleJobMetadata(ref FrameData output, in RawFrameDataView inputFrameData, in Span<uint> metadata, bool isCombine)
     {
         int eventIndex = output.events.Length;
         InternalJobHandle handle = new InternalJobHandle { index = metadata[0], generation = metadata[1] };
@@ -482,6 +515,7 @@ struct CacheFrameJob : IJob
             handle = handle,
             eventIndex = eventIndex,
             state = JobFlowState.BeginSchedule,
+            hasRunEvent = !isCombine,
         });
     }
 
@@ -507,6 +541,7 @@ struct CacheFrameJob : IJob
             handle = handle,
             eventIndex = eventIndex,
             state = state,
+            hasRunEvent = true,
         });
     }
 
@@ -538,7 +573,7 @@ struct CacheFrameJob : IJob
             case MetadataType.CombineDependencies:
             case MetadataType.ScheduleJob:
             {
-                AddScheduleJobMetadata(ref output, inputFrameData, metadata.Slice(k_JobsHeaderSize));
+                AddScheduleJobMetadata(ref output, inputFrameData, metadata.Slice(k_JobsHeaderSize), metadataType == (uint)MetadataType.CombineDependencies);
                 break;
             }
 
@@ -614,7 +649,7 @@ struct CacheFrameJob : IJob
                 return false;
         }
 
-        var startTime = (float)(inputFrameData.GetSampleStartTimeMs(index) - inputFrameData.frameStartTimeMs);
+        var startTime = (float)(inputFrameData.GetSampleStartTimeMs(index) - m_frameOriginMs);
         var time = inputFrameData.GetSampleTimeMs(index);
         var catId = inputFrameData.GetSampleCategoryIndex(index);
         var metadataCount = inputFrameData.GetSampleMetadataCount(index);
@@ -709,6 +744,11 @@ struct CacheFrameJob : IJob
 
         var count = (ushort)inputFrameData.GetSampleChildrenCount(index++);
 
+        if (count == 1 && outputData.events.Length > parent && TryMergeEngineJob(ref outputData, inputFrameData, parent, index - 1, index))
+        {
+            count = (ushort)inputFrameData.GetSampleChildrenCount(index++);
+        }
+
         for (int i = 0; i < count; ++i)
         {
             if (inputFrameData.GetSampleChildrenCount(index) > 0)
@@ -723,6 +763,58 @@ struct CacheFrameJob : IJob
         }
 
         return index;
+    }
+
+    void ApplySliceLinks(ref FrameData output, in RawFrameDataView inputFrameData, int eventsStart)
+    {
+        var startedInPrevious = new List<int>();
+        var continuedInNext = new List<int>();
+        inputFrameData.GetSamplesStartedInPreviousFrame(startedInPrevious);
+        inputFrameData.GetSamplesContinuedInNextFrame(continuedInNext);
+
+        if (startedInPrevious.Count == 0 && continuedInNext.Count == 0)
+            return;
+
+        var started = new HashSet<int>(startedInPrevious);
+        var continued = new HashSet<int>(continuedInNext);
+
+        for (int i = eventsStart; i < output.events.Length; ++i)
+        {
+            ref var profEvent = ref output.events.ElementAt(i);
+            ushort flags = 0;
+
+            if (started.Contains(profEvent.rawSampleIndex) || started.Contains(profEvent.mergedRawSampleIndex))
+                flags |= (ushort)ProfilingEventFlags.StartedInPreviousFrame;
+
+            if (continued.Contains(profEvent.rawSampleIndex) || continued.Contains(profEvent.mergedRawSampleIndex))
+                flags |= (ushort)ProfilingEventFlags.ContinuesInNextFrame;
+
+            profEvent.flags = flags;
+        }
+    }
+
+    bool TryMergeEngineJob(ref FrameData output, in RawFrameDataView inputFrameData, int eventIndex, int jobSampleIndex, int childSampleIndex)
+    {
+        if (m_engineJobMarkerId == FrameDataView.invalidMarkerId || inputFrameData.GetSampleMarkerId(jobSampleIndex) != m_engineJobMarkerId)
+            return false;
+
+        var childName = inputFrameData.GetSampleName(childSampleIndex);
+        if (childName == null)
+            return false;
+
+        ref var jobEvent = ref output.events.ElementAt(eventIndex);
+        if (inputFrameData.GetSampleTimeMs(childSampleIndex) < jobEvent.time * k_EngineJobMergeCoverage)
+            return false;
+
+        var childMarkerId = inputFrameData.GetSampleMarkerId(childSampleIndex);
+        if (!output.stringIndex.ContainsKey(childMarkerId))
+            AddString(ref output, childName, childMarkerId);
+
+        jobEvent.markerId = childMarkerId;
+        jobEvent.categoryId = inputFrameData.GetSampleCategoryIndex(childSampleIndex);
+        jobEvent.mergedRawSampleIndex = jobEvent.rawSampleIndex;
+        jobEvent.rawSampleIndex = childSampleIndex;
+        return true;
     }
 
     /// <summary>
@@ -747,12 +839,13 @@ struct CacheFrameJob : IJob
         Stack<HandleTime> handleStack = new Stack<HandleTime>(32);
 
 
-        float frameTime = 0.0f;
         var output = m_output;
 
         // Fetch data from the main-thread first
         // TODO: We may need to revise this in case it differs between threads
         var mainThread = (RawFrameDataView)m_rawProfilerFrames[0].Target;
+        float frameTime = mainThread.frameTimeMs;
+        m_frameOriginMs = mainThread.frameStartTimeMs;
 
         List<ProfilerCategoryInfo> allCategories = new List<ProfilerCategoryInfo>(128);
         mainThread.GetAllCategories(allCategories);
@@ -845,8 +938,6 @@ struct CacheFrameJob : IJob
 
             var frameData = (RawFrameDataView)m_rawProfilerFrames[orgThreadIndex].Target;
 
-            frameTime = math.max(frameData.frameTimeMs, frameTime);
-
             int eventsStart = output.events.Length;
 
             // The state machine and the handle stack are per-thread. A thread whose last sample is a BeginJob
@@ -856,7 +947,10 @@ struct CacheFrameJob : IJob
             m_state = State.Default;
             handleStack.Clear();
 
+            m_engineJobMarkerId = frameData.GetMarkerId(k_EngineJobName);
+
             GenerateCacheDataRecursive(ref output, ref handleStack, frameData, (ushort)(i), 0, 0);
+            ApplySliceLinks(ref output, frameData, eventsStart);
 
             int depth = frameData.maxDepth;
 
@@ -879,6 +973,8 @@ struct CacheFrameJob : IJob
                 eventStart = eventsStart,
                 eventEnd = output.events.Length,
                 rawThreadIndex = orgThreadIndex,
+                frameStartTime = (float)(frameData.frameStartTimeMs - m_frameOriginMs),
+                frameEndTime = (float)(frameData.frameStartTimeMs - m_frameOriginMs) + frameData.frameTimeMs,
             };
 
             output.threadsLookup.TryAdd(threadId, i);
@@ -895,11 +991,23 @@ struct CacheFrameJob : IJob
         });
 
 
+        float minEventTime = 0.0f;
+        float maxEventTime = frameTime;
+
+        for (int i = 0; i < output.events.Length; ++i)
+        {
+            var profEvent = output.events[i];
+            minEventTime = math.min(minEventTime, profEvent.startTime);
+            maxEventTime = math.max(maxEventTime, profEvent.startTime + profEvent.time);
+        }
+
         output.info[0] = new FrameInfo
         {
             startTime = mainThread.frameStartTimeMs,
             frameTime = frameTime,
             frameIndex = m_frameIndex,
+            minEventTime = minEventTime,
+            maxEventTime = maxEventTime,
         };
 
     }
@@ -1078,6 +1186,16 @@ internal struct CacheFixupJob : IJob
             ulong jobHandleId = info.handle.ToUlong();
             m_eventHandleLookup.TryAdd(info.eventIndex, jobHandleId);
             m_handleIndexLookup.TryAdd(jobHandleId, info.eventIndex);
+        }
+
+        for (int i = 0; i < m_jobFlows.Length; ++i)
+        {
+            var flow = m_jobFlows[i];
+            if (!flow.hasRunEvent && m_handleIndexLookup.ContainsKey(flow.handle.ToUlong()))
+            {
+                flow.hasRunEvent = true;
+                m_jobFlows[i] = flow;
+            }
         }
 
         // Build handle to schedule index lookup for O(1) FindJobScheduleIndex

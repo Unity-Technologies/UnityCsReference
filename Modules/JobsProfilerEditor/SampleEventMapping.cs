@@ -24,7 +24,8 @@ internal static class SampleEventMapping
 
             for (int eventIndex = thread.eventStart; eventIndex < thread.eventEnd; ++eventIndex)
             {
-                if (frameData.events[eventIndex].rawSampleIndex == rawSampleIndex)
+                ProfilingEvent profilingEvent = frameData.events[eventIndex];
+                if (profilingEvent.rawSampleIndex == rawSampleIndex || profilingEvent.mergedRawSampleIndex == rawSampleIndex)
                     return eventIndex;
             }
 

@@ -64,7 +64,7 @@ namespace UnityEditor
             return paths;
         }
 
-        public static extern void PrepareObjectContextMenu(UnityEngine.Object c, int contextUserData);
+        public static extern void PrepareObjectContextMenu([NotNull] UnityEngine.Object c, int contextUserData);
 
         public static bool IsDeveloperBuild()
         {

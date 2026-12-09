@@ -15,12 +15,14 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
         public override bool OnlyCriticalIssues() { return m_OnlyCriticalIssues; }
         public override bool OnlyPerfCriticalIssues() { return m_OnlyPerfCriticalIssues; }
         public override bool OnlyFixableIssues() { return m_OnlyFixableIssues; }
+        public override bool IncludeGeneratedSource() { return m_IncludeGeneratedSource; }
 
         Vector2 m_RecommendationScrollPos;
 
         bool m_OnlyCriticalIssues;
         bool m_OnlyPerfCriticalIssues;
         bool m_OnlyFixableIssues;
+        bool m_IncludeGeneratedSource = true;
 
         public DiagnosticView(ViewManager viewManager) : base(viewManager)
         {
@@ -166,8 +168,7 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                         DrawActionButton(multipleSelectedIDs ? Contents.UnsuppressAll : Contents.Unsuppress, () =>
                         {
                             setIgnoredForSelectedDescriptors(false);
-                            foreach (var id in descriptorIdSet)
-                                UserPreferences.RemoveSuppressedDiagnostic(id, suppressedDiagnostics);
+                            UserPreferences.RemoveSuppressedDiagnostics(descriptorIdSet);
 
                             saveChanges.Invoke();
                         });
@@ -182,12 +183,15 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                                 + "\n\n"
                                 + Contents.SuppressReview;
 
-                            if (!EditorUtility.DisplayDialog(title, message, Contents.SuppressConfirm, Contents.SuppressCancel))
+                            var choice = EditorUtility.DisplayDialogComplex(title, message, Contents.SuppressConfirm, Contents.SuppressCancel, Contents.SuppressOpenSettings);
+                            if (choice == 2)
+                                EditorInterop.OpenProjectAuditorProjectSettings();
+
+                            if (choice != 0)
                                 return;
 
                             setIgnoredForSelectedDescriptors(true);
-                            foreach (var id in descriptorIdSet)
-                                UserPreferences.AddSuppressedDiagnostic(id, suppressedDiagnostics);
+                            UserPreferences.AddSuppressedDiagnostics(descriptorIdSet);
 
                             saveChanges.Invoke();
                         });
@@ -214,6 +218,8 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
                     m_OnlyFixableIssues = EditorGUILayout.ToggleLeft(Contents.OnlyQuickFixes, m_OnlyFixableIssues, GUILayout.Width(180));
                 if (m_Desc.ShowPerformanceCritical)
                     m_OnlyPerfCriticalIssues = EditorGUILayout.ToggleLeft(Contents.OnlyPerformanceCritical, m_OnlyPerfCriticalIssues, GUILayout.Width(180));
+                if (m_Desc.ShowGeneratedSource)
+                    m_IncludeGeneratedSource = EditorGUILayout.ToggleLeft(Contents.GeneratedSource, m_IncludeGeneratedSource, GUILayout.Width(180));
 
                 EditorGUI.BeginChangeCheck();
                 m_Table.showIgnoredIssues = EditorGUILayout.ToggleLeft(SharedContents.ShowIgnoredIssues, m_Table.showIgnoredIssues, GUILayout.Width(180));
@@ -224,10 +230,12 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             }
 
             if (EditorGUI.EndChangeCheck())
-            {
-                MarkDirty();
-                ClearSelection();
-            }
+                OnFiltersChanged();
+        }
+
+        internal void OnFiltersChanged()
+        {
+            MarkDirty();
         }
 
         // Draws the Unity target-version selector shared by the Upgrade pages, narrowing displayed
@@ -307,15 +315,17 @@ namespace Unity.ProjectAuditor.Editor.UI.Framework
             public static readonly GUIContent OnlyMajor = L10n.TextContent("Only Major/Critical", "Only display the most important issues", null, null);
             public static readonly GUIContent OnlyQuickFixes = L10n.TextContent("Only Quick Fixes", "Only show issues where a Quick Fix is available", null, null);
             public static readonly GUIContent OnlyPerformanceCritical = L10n.TextContent("Only Performance Critical", "Only show issues occurring in frequently executed code, such as per-frame Update loops", null, null);
+            public static readonly GUIContent GeneratedSource = L10n.TextContent("Generated Source", "Show issues in code created by source generators", null, null);
             public static readonly GUIContent UpgradeTargetVersion = L10n.TextContent("Upgrade Target Version:", null, null, null);
 
             public static readonly string SuppressTitle = L10n.Tr("Suppress Issue Type", null);
             public static readonly string SuppressAllTitle = L10n.Tr("Suppress Issue Types", null);
             public static readonly string SuppressBody = L10n.Tr("Suppressing this issue type will ignore it in the current report, and exclude it from all future reports.", null);
             public static readonly string SuppressAllBody = L10n.Tr("Suppressing these {0} issue types will ignore them in the current report, and exclude them from all future reports.", null);
-            public static readonly string SuppressReview = L10n.Tr("You can review and manage suppressed issue types by navigating to " + ProjectAuditor.k_PreferencesPath + " > Suppressed Issues.", null);
+            public static readonly string SuppressReview = L10n.Tr("You can review and manage suppressed issue types by navigating to " + ProjectAuditor.k_ProjectSettingsPath + " > Suppressed Issues.", null);
             public static readonly string SuppressConfirm = L10n.Tr("Suppress", null);
             public static readonly string SuppressCancel = L10n.Tr("Cancel", null);
+            public static readonly string SuppressOpenSettings = L10n.Tr("Open Project Settings", null);
         }
     }
 }

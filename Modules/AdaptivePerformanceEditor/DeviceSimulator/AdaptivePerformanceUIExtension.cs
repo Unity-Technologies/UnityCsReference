@@ -56,6 +56,14 @@ namespace UnityEditor.AdaptivePerformance.Editor
             m_GpuLevelField = m_ExtensionFoldout.Q<IntegerField>("performance-gpu-level-field");
             m_CpuBoost = m_ExtensionFoldout.Q<Toggle>("performance-control-cpu-boost");
             m_GpuBoost = m_ExtensionFoldout.Q<Toggle>("performance-control-gpu-boost");
+            m_CpuUtilizationAvailable = m_ExtensionFoldout.Q<Toggle>("performance-cpu-utilization-available");
+            m_CpuUtilizationContainer = m_ExtensionFoldout.Q<VisualElement>("performance-cpu-utilization-container");
+            m_CpuUtilization = m_ExtensionFoldout.Q<Slider>("performance-cpu-utilization");
+            m_CpuUtilizationField = m_ExtensionFoldout.Q<FloatField>("performance-cpu-utilization-field");
+            m_GpuUtilizationAvailable = m_ExtensionFoldout.Q<Toggle>("performance-gpu-utilization-available");
+            m_GpuUtilizationContainer = m_ExtensionFoldout.Q<VisualElement>("performance-gpu-utilization-container");
+            m_GpuUtilization = m_ExtensionFoldout.Q<Slider>("performance-gpu-utilization");
+            m_GpuUtilizationField = m_ExtensionFoldout.Q<FloatField>("performance-gpu-utilization-field");
             m_Bottleneck = m_ExtensionFoldout.Q<EnumField>("performance-bottleneck");
             m_PerformanceMode = m_ExtensionFoldout.Q<EnumField>("performance-mode");
             m_DevLogging = m_ExtensionFoldout.Q<Toggle>("developer-logging");
@@ -66,6 +74,8 @@ namespace UnityEditor.AdaptivePerformance.Editor
             m_IndexerFoldout.value = m_SerializationStates.indexerFoldout;
             m_ThermalAction = m_IndexerFoldout.Q<EnumField>("indexer-thermal-action");
             m_PerformanceAction = m_IndexerFoldout.Q<EnumField>("indexer-performance-action");
+            m_CpuUtilizationAction = m_IndexerFoldout.Q<EnumField>("indexer-cpu-utilization-action");
+            m_GpuUtilizationAction = m_IndexerFoldout.Q<EnumField>("indexer-gpu-utilization-action");
             m_ScalersFoldout = m_ExtensionFoldout.Q<Foldout>("scalers");
             m_ScalersFoldout.value = m_SerializationStates.scalersFoldout;
             m_DeviceSettingsFoldout = m_ExtensionFoldout.Q<Foldout>("device-settings");
@@ -289,6 +299,46 @@ namespace UnityEditor.AdaptivePerformance.Editor
                     return;
 
                 subsystem.TemperatureTrend = newTemperatureTrend;
+            });
+            m_CpuUtilization.RegisterCallback<ChangeEvent<float>>(evt =>
+            {
+                m_CpuUtilizationField.SetValueWithoutNotify(evt.newValue);
+                UpdateCpuUtilizationFromUI();
+            });
+            m_CpuUtilizationField.RegisterCallback<ChangeEvent<float>>(evt =>
+            {
+                var newCpuUtilization = Mathf.Clamp(evt.newValue, m_CpuUtilization.lowValue, m_CpuUtilization.highValue);
+                if (newCpuUtilization != evt.newValue)
+                    m_CpuUtilizationField.SetValueWithoutNotify(newCpuUtilization);
+
+                m_CpuUtilization.SetValueWithoutNotify(newCpuUtilization);
+                UpdateCpuUtilizationFromUI();
+            });
+            m_CpuUtilizationContainer.SetEnabled(m_CpuUtilizationAvailable.value);
+            m_CpuUtilizationAvailable.RegisterCallback<ChangeEvent<bool>>(evt =>
+            {
+                m_CpuUtilizationContainer.SetEnabled(evt.newValue);
+                UpdateCpuUtilizationFromUI();
+            });
+            m_GpuUtilization.RegisterCallback<ChangeEvent<float>>(evt =>
+            {
+                m_GpuUtilizationField.SetValueWithoutNotify(evt.newValue);
+                UpdateGpuUtilizationFromUI();
+            });
+            m_GpuUtilizationField.RegisterCallback<ChangeEvent<float>>(evt =>
+            {
+                var newGpuUtilization = Mathf.Clamp(evt.newValue, m_GpuUtilization.lowValue, m_GpuUtilization.highValue);
+                if (newGpuUtilization != evt.newValue)
+                    m_GpuUtilizationField.SetValueWithoutNotify(newGpuUtilization);
+
+                m_GpuUtilization.SetValueWithoutNotify(newGpuUtilization);
+                UpdateGpuUtilizationFromUI();
+            });
+            m_GpuUtilizationContainer.SetEnabled(m_GpuUtilizationAvailable.value);
+            m_GpuUtilizationAvailable.RegisterCallback<ChangeEvent<bool>>(evt =>
+            {
+                m_GpuUtilizationContainer.SetEnabled(evt.newValue);
+                UpdateGpuUtilizationFromUI();
             });
             m_TargetFPS.RegisterCallback<ChangeEvent<int>>(evt =>
             {
@@ -566,6 +616,25 @@ namespace UnityEditor.AdaptivePerformance.Editor
                 Application.targetFrameRate = targetFrameRate;
             });
 
+            m_CpuUtilizationAction.RegisterCallback<ChangeEvent<Enum>>(evt =>
+            {
+                var utilization = UtilizationForAction((StateAction)evt.newValue);
+                m_CpuUtilizationAvailable.SetValueWithoutNotify(true);
+                m_CpuUtilizationContainer.SetEnabled(true);
+                m_CpuUtilization.SetValueWithoutNotify(utilization);
+                m_CpuUtilizationField.SetValueWithoutNotify(utilization);
+                UpdateCpuUtilizationFromUI();
+            });
+            m_GpuUtilizationAction.RegisterCallback<ChangeEvent<Enum>>(evt =>
+            {
+                var utilization = UtilizationForAction((StateAction)evt.newValue);
+                m_GpuUtilizationAvailable.SetValueWithoutNotify(true);
+                m_GpuUtilizationContainer.SetEnabled(true);
+                m_GpuUtilization.SetValueWithoutNotify(utilization);
+                m_GpuUtilizationField.SetValueWithoutNotify(utilization);
+                UpdateGpuUtilizationFromUI();
+            });
+
             m_BigCores.RegisterCallback<ChangeEvent<int>>(evt =>
             {
                 SimulatorAdaptivePerformanceSubsystem subsystem = Subsystem();
@@ -631,6 +700,14 @@ namespace UnityEditor.AdaptivePerformance.Editor
         IntegerField m_GpuLevelField;
         Toggle m_CpuBoost;
         Toggle m_GpuBoost;
+        Toggle m_CpuUtilizationAvailable;
+        VisualElement m_CpuUtilizationContainer;
+        Slider m_CpuUtilization;
+        FloatField m_CpuUtilizationField;
+        Toggle m_GpuUtilizationAvailable;
+        VisualElement m_GpuUtilizationContainer;
+        Slider m_GpuUtilization;
+        FloatField m_GpuUtilizationField;
         EnumField m_Bottleneck;
         EnumField m_PerformanceMode;
         Foldout m_DeveloperFoldout;
@@ -639,6 +716,8 @@ namespace UnityEditor.AdaptivePerformance.Editor
         Foldout m_IndexerFoldout;
         EnumField m_ThermalAction;
         EnumField m_PerformanceAction;
+        EnumField m_CpuUtilizationAction;
+        EnumField m_GpuUtilizationAction;
         Foldout m_ScalersFoldout;
         Foldout m_DeviceSettingsFoldout;
         IntegerField m_BigCores;
@@ -711,6 +790,8 @@ namespace UnityEditor.AdaptivePerformance.Editor
                 UnsubscribeToAPEvents();
 
                 EditorApplication.update -= Update;
+                m_CpuUtilizationAction.SetEnabled(true);
+                m_GpuUtilizationAction.SetEnabled(true);
             }
         }
 
@@ -753,6 +834,40 @@ namespace UnityEditor.AdaptivePerformance.Editor
 
             subsystem.SetClusterInfo(m_ClusterInfo);
             UpdateEnergyUsageFromUI();
+        }
+
+        internal static float UtilizationForAction(StateAction action)
+        {
+            switch (action)
+            {
+                case StateAction.Increase:
+                    return 0.2f;
+                case StateAction.Decrease:
+                    return 0.8f;
+                case StateAction.FastDecrease:
+                    return 0.95f;
+                default:
+                    return 0.5f;
+            }
+        }
+
+        // CPU and GPU are written separately because another Device Simulator window can hold a different value for the other one
+        void UpdateCpuUtilizationFromUI()
+        {
+            SimulatorAdaptivePerformanceSubsystem subsystem = Subsystem();
+            if (subsystem == null)
+                return;
+
+            subsystem.CpuUtilization = m_CpuUtilizationAvailable.value ? m_CpuUtilization.value : -1f;
+        }
+
+        void UpdateGpuUtilizationFromUI()
+        {
+            SimulatorAdaptivePerformanceSubsystem subsystem = Subsystem();
+            if (subsystem == null)
+                return;
+
+            subsystem.GpuUtilization = m_GpuUtilizationAvailable.value ? m_GpuUtilization.value : -1f;
         }
 
         // The UI values are multiplied by 1000 to convert them to the platform units the readings use, so
@@ -883,8 +998,32 @@ namespace UnityEditor.AdaptivePerformance.Editor
             m_PerformanceMode.value = ap.PerformanceModeStatus.PerformanceMode;
             m_DevLogging.value = devSettings.Logging;
             m_DevLoggingFrequency.value = devSettings.LoggingFrequencyInFrames;
+            // The unavailable value (-1) is shown by the toggle, so the numeric controls get the same in-range value
+            var cpuUtilization = Mathf.Clamp(perfMetrics.CpuUtilization, m_CpuUtilization.lowValue, m_CpuUtilization.highValue);
+            m_CpuUtilization.SetValueWithoutNotify(cpuUtilization);
+            m_CpuUtilizationField.SetValueWithoutNotify(cpuUtilization);
+            m_CpuUtilizationAvailable.value = perfMetrics.CpuUtilization >= 0f;
+            m_CpuUtilizationContainer.SetEnabled(m_CpuUtilizationAvailable.value);
+            var gpuUtilization = Mathf.Clamp(perfMetrics.GpuUtilization, m_GpuUtilization.lowValue, m_GpuUtilization.highValue);
+            m_GpuUtilization.SetValueWithoutNotify(gpuUtilization);
+            m_GpuUtilizationField.SetValueWithoutNotify(gpuUtilization);
+            m_GpuUtilizationAvailable.value = perfMetrics.GpuUtilization >= 0f;
+            m_GpuUtilizationContainer.SetEnabled(m_GpuUtilizationAvailable.value);
             m_ThermalAction.value = ap.Indexer.ThermalAction;
             m_PerformanceAction.value = ap.Indexer.PerformanceAction;
+            // SetValueWithoutNotify avoids the action callbacks, which would set new utilization values on the simulator
+            m_CpuUtilizationAction.SetValueWithoutNotify(ap.Indexer.CpuUtilizationAction);
+            m_GpuUtilizationAction.SetValueWithoutNotify(ap.Indexer.GpuUtilizationAction);
+            UpdateUtilizationActionsEnabled(ap);
+        }
+
+        // The built-in Battery mode always reports Stale for utilization, so selecting an action there has no effect
+        void UpdateUtilizationActionsEnabled(IAdaptivePerformance ap)
+        {
+            var modeProvider = ap.OperationModeStatus?.CurrentOperationalModeProvider;
+            var usesUtilization = !(modeProvider is AdaptivePerformanceBatteryModeProvider);
+            m_CpuUtilizationAction.SetEnabled(usesUtilization);
+            m_GpuUtilizationAction.SetEnabled(usesUtilization);
         }
 
         void SetBottleneck(PerformanceBottleneck performanceBottleneck, SimulatorAdaptivePerformanceSubsystem subsystem)
@@ -1000,6 +1139,14 @@ namespace UnityEditor.AdaptivePerformance.Editor
             m_CpuBoost.SetValueWithoutNotify(ap.PerformanceStatus.PerformanceMetrics.CpuPerformanceBoost);
             m_GpuBoost.SetEnabled(!ap.PerformanceStatus.PerformanceMetrics.GpuPerformanceBoost);
             m_GpuBoost.SetValueWithoutNotify(ap.PerformanceStatus.PerformanceMetrics.GpuPerformanceBoost);
+
+            if (ap.Indexer == null)
+                return;
+
+            UpdateUtilizationActionsEnabled(ap);
+            // Keeps the fields current so selecting the previous action again still raises a change event
+            m_CpuUtilizationAction.SetValueWithoutNotify(ap.Indexer.CpuUtilizationAction);
+            m_GpuUtilizationAction.SetValueWithoutNotify(ap.Indexer.GpuUtilizationAction);
         }
     }
 }

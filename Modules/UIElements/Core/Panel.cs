@@ -1734,7 +1734,7 @@ namespace UnityEngine.UIElements
             // See for instance VisualContainerTests.ElementUnderPointWithScrolledElementUnderReturnsTrue
             var localPoint = root.WorldToLocal3D(point);
 
-            var handle = NativeTransformUtils.PerformPick(root.layoutNode.Handle, localPoint, includeIgnoredElement, &buffer);
+            var handle = NativeTransformUtils.PerformPick(root.layoutNode.Handle, localPoint, includeIgnoredElement, true, &buffer);
             if (handle.IsUndefined)
                 return null;
 

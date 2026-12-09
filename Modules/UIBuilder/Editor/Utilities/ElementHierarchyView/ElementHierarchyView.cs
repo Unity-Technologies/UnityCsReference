@@ -14,7 +14,6 @@ using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.Pool;
 using UnityEngine.UIElements;
-using Unity.Scripting.LifecycleManagement;
 
 using TreeViewItem = UnityEngine.UIElements.TreeViewItemData<UnityEngine.UIElements.VisualElement>;
 
@@ -29,18 +28,7 @@ namespace Unity.UI.Builder
 
     internal partial class ElementHierarchyView : VisualElement
     {
-        readonly UnityEngine.Pool.ObjectPool<ClassPill> m_ClassPillsPool = new (
-            () =>
-            {
-                var pill = new ClassPill();
-                pill.AddToClassList(k_TreeItemPillClass);
-                m_ClassDragger.RegisterCallbacksOnTarget(pill);
-                return pill;
-            },
-            null,
-            null,
-            pill => pill.RegisterCallback<DetachFromPanelEvent>(m_ClassDragger.UnregisterCallbacksFromTarget)
-        );
+        readonly UnityEngine.Pool.ObjectPool<ClassPill> m_ClassPillsPool;
 
         public const string k_PillName = "unity-builder-tree-class-pill";
         const string k_TreeItemPillClass = "unity-debugger-tree-item-pill";
@@ -87,11 +75,7 @@ namespace Unity.UI.Builder
         BuilderPaneWindow m_PaneWindow;
         VisualElement m_DocumentRootElement;
         BuilderSelection m_Selection;
-        [AutoStaticsCleanupOnCodeReload]
-        // Set from the ElementHierarchyView constructor, so it is reassigned when the Builder rebuilds its
-        // hierarchy view after a code reload.
-        [IgnoreForUAL0015("Assigned by the ElementHierarchyView constructor when the hierarchy view is rebuilt")]
-        static BuilderClassDragger m_ClassDragger;
+        BuilderClassDragger m_ClassDragger;
         BuilderExplorerDragger m_ExplorerDragger;
         BuilderElementContextMenu m_ContextMenuManipulator;
         bool m_AllowMouseUpRenaming;
@@ -126,9 +110,8 @@ namespace Unity.UI.Builder
             m_RebuildMarker = new ProfilerMarker($"ElementHierarchyView.Rebuild.{profilerMarkerName}");
             m_DocumentRootElement = documentRootElement;
             m_Selection = selection;
-            #pragma warning disable UAL0015 // rebuilt/resubscribed wholesale on the next reload via this object's own lifecycle; a stale value in the interim is never observed
             m_ClassDragger = classDragger;
-            #pragma warning restore UAL0015
+            m_ClassPillsPool = new UnityEngine.Pool.ObjectPool<ClassPill>(CreateClassPill, null, null, OnDestroyClassPill);
             m_ExplorerDragger = explorerDragger;
             m_ContextMenuManipulator = contextMenuManipulator;
 
@@ -237,6 +220,19 @@ namespace Unity.UI.Builder
                         break;
                 }
             }, TrickleDown.TrickleDown);
+        }
+
+        ClassPill CreateClassPill()
+        {
+            var pill = new ClassPill();
+            pill.AddToClassList(k_TreeItemPillClass);
+            m_ClassDragger.RegisterCallbacksOnTarget(pill);
+            return pill;
+        }
+
+        void OnDestroyClassPill(ClassPill pill)
+        {
+            pill.RegisterCallback<DetachFromPanelEvent>(m_ClassDragger.UnregisterCallbacksFromTarget);
         }
 
         private void UnbindItem(VisualElement element, int index)

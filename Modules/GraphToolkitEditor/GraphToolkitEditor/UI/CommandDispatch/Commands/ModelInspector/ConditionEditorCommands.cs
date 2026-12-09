@@ -119,7 +119,7 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class AddTransitionCommand : ModelCommand<TransitionSupportModel>
     {
-        const string k_UndoStringSingular = "Add Transition";
+        const string k_UndoStringSingular = "Add Transition Rule";
 
         /// <summary>
         /// Creates a new instance of <see cref="AddTransitionCommand"/>.

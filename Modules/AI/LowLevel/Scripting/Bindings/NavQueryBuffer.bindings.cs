@@ -12,8 +12,27 @@ using UnityEngine.Bindings;
 
 namespace Unity.AI.Navigation.LowLevel;
 
-///<summary>Object used for doing navigation operations in a <see cref="NavWorld" />.</summary>
-
+///<summary>A buffer that stores intermediate node data during NavMesh pathfinding operations in a NavWorld.</summary>
+///<remarks>You need a `NavQueryBuffer` to use the pathfinding methods of <see cref="NavWorld" />. These methods store their intermediate state in the buffer. To find a path between two locations on the NavMesh:
+///
+///1. Create a `NavQueryBuffer` with the <see cref="NavQueryBuffer.NavQueryBuffer(NavWorld, Allocator, int)" /> constructor, and set `maxNodesToVisit` to a value from 1 to 65,535.
+///2. Call <see cref="NavWorld.BeginFindPath" />.
+///3. Call <see cref="NavWorld.ContinueFindPath" /> until the search completes.
+///4. Call <see cref="NavWorld.EndFindPath" />.
+///5. Call <see cref="NavWorld.GetResultFromFindPath" /> to copy the path out of the buffer.
+///
+///You can call `NavWorld` pathfinding methods that use a `NavQueryBuffer` inside jobs, such as <see cref="Unity.Jobs.IJob" /> and <see cref="Unity.Jobs.IJobFor" />.
+///
+///Copying this object produces only a new reference to the same underlying buffer. It doesn't duplicate the buffer in memory.
+///
+///In the Editor, `NavWorld` pathfinding methods throw an exception if the `NavQueryBuffer` you pass isn't valid, for example after you dispose it.</remarks>
+///<example><code lang="cs"><![CDATA[{code Modules/AI/Tests/UTFTests/Playmode/LowLevelQueries/LowLevel/CodeExamples/NavQueryBufferExample.cs}]]></code></example>
+///<seealso cref="NavWorld" />
+///<seealso cref="NavQueryStatus" />
+///<seealso cref="NavWorld.BeginFindPath" />
+///<seealso cref="NavWorld.ContinueFindPath" />
+///<seealso cref="NavWorld.EndFindPath" />
+///<seealso cref="NavWorld.GetResultFromFindPath" />
 [NativeContainer]
 [StructLayout(LayoutKind.Sequential)]
 [NativeHeader("Modules/AI/LowLevel/NavWorld.bindings.h")]
@@ -46,7 +65,16 @@ public struct NavQueryBuffer : IDisposable, IEquatable<NavQueryBuffer>
     // Keep in sync with kMaxNavMeshNodePoolSize = USHRT_MAX from NavMeshNode.h
     const int k_MaxNavMeshNodePoolSize = ushort.MaxValue;
 
-    ///<exclude />
+    ///<summary>Creates a new buffer and allocates memory to store the intermediate NavMesh node data used by pathfinding operations.</summary>
+    ///<remarks>Use the <paramref name="maxNodesToVisit" /> parameter to size the buffer for the pathfinding methods that use it, such as <see cref="NavWorld.BeginFindPath" />, <see cref="NavWorld.ContinueFindPath" />, <see cref="NavWorld.EndFindPath" />, and <see cref="NavWorld.GetResultFromFindPath" />. If the buffer is too small for the search, the pathfinding method returns a <see cref="NavQueryStatus.MaxNodesToVisitExceeded" /> status. Unity clamps <paramref name="maxNodesToVisit" /> to the range from 1 to 65,535. A value outside that range doesn't prevent Unity from creating the buffer: Unity logs a warning in the Editor and allocates the nearest allowed size instead.
+    ///
+    ///In the Editor, the constructor throws an <see cref="ArgumentException" /> if <paramref name="world" /> isn't valid, and an <see cref="OutOfMemoryException" /> if Unity can't allocate the buffer.
+    ///
+    ///For more information about the container type that this buffer follows, refer to [[wiki:job-system-native-container|Introduction to NativeContainer]].</remarks>
+    ///<param name="world">The <see cref="NavWorld" /> for which this buffer is used. The buffer can be passed only to methods of the same `NavWorld` it was created with.</param>
+    ///<param name="allocator">The allocator type that sets the lifetime of the buffer's safety handle. Unity always allocates the native buffer memory as persistent. With collections checks enabled, a buffer created with <see cref="Allocator.Temp" /> becomes invalid at the end of the scope where you create it.</param>
+    ///<param name="maxNodesToVisit">The maximum number of nodes that can be stored in the buffer during a search operation. Unity clamps this value to the range from 1 to 65,535. The default value is 1024.</param>
+    ///<example><code lang="cs"><![CDATA[{code Modules/AI/Tests/UTFTests/Playmode/LowLevelQueries/LowLevel/CodeExamples/NavQueryBufferConstructorExample.cs}]]></code></example>
     public NavQueryBuffer(NavWorld world, Allocator allocator, int maxNodesToVisit = 1024)
     {
         if (!world.IsValid())
@@ -89,7 +117,9 @@ public struct NavQueryBuffer : IDisposable, IEquatable<NavQueryBuffer>
             m_SafetyUniqueId = uint.MaxValue;
     }
 
-    ///<exclude />
+    ///<summary>Destroys the NavQueryBuffer and frees the memory it uses.</summary>
+    ///<remarks>Call this method when the buffer is no longer needed. After you dispose it, the `NavQueryBuffer` can't be reused, and any subsequent <see cref="NavWorld" /> pathfinding call that receives it throws an exception when executed in the Editor. Call `Dispose` exactly once for each <see cref="NavQueryBuffer" /> you create.</remarks>
+    ///<example><code lang="cs"><![CDATA[{code Modules/AI/Tests/UTFTests/Playmode/LowLevelQueries/LowLevel/CodeExamples/NavQueryBufferDisposeExample.cs}]]></code></example>
     [WriteAccessRequired]
     public void Dispose()
     {
@@ -126,21 +156,35 @@ public struct NavQueryBuffer : IDisposable, IEquatable<NavQueryBuffer>
 
     static extern void Destroy(IntPtr navMeshQuery);
 
-    ///<exclude />
+    ///<summary>Checks whether two NavQueryBuffer values refer to the same underlying pathfinding buffer.</summary>
+    ///<remarks>This operator is a syntactic shortcut equivalent to calling <see cref="NavQueryBuffer.Equals(NavQueryBuffer)" />. Use it inside expressions where the `==` syntax is more concise than an explicit method call. The comparison only succeeds when both values point to the same allocation in memory.</remarks>
+    ///<param name="left">The first <see cref="NavQueryBuffer" /> to compare.</param>
+    ///<param name="right">The second `NavQueryBuffer` to compare.</param>
+    ///<returns>`true` if the two `NavQueryBuffer` values point to the same allocation. Otherwise, `false`.</returns>
+    ///<example><code lang="cs"><![CDATA[{code Modules/AI/Tests/UTFTests/Playmode/LowLevelQueries/LowLevel/CodeExamples/NavQueryBufferEqualOperatorExample.cs}]]></code></example>
     [MethodImpl(MethodImplOptionsEx.AggressiveInlining)]
     public static bool operator ==(NavQueryBuffer left, NavQueryBuffer right)
     {
         return left.Equals(right);
     }
 
-    ///<exclude />
+    ///<summary>Checks whether two NavQueryBuffer values refer to different underlying pathfinding buffers.</summary>
+    ///<remarks>This operator is a syntactic shortcut equivalent to negating the result of <see cref="NavQueryBuffer.Equals(NavQueryBuffer)" />. Use it inside expressions where the `!=` syntax is more concise than an explicit method call. Two buffers created by separate calls to the <see cref="NavQueryBuffer.NavQueryBuffer(NavWorld, Allocator, int)" /> constructor are always considered different.</remarks>
+    ///<param name="left">The first <see cref="NavQueryBuffer" /> to compare.</param>
+    ///<param name="right">The second `NavQueryBuffer` to compare.</param>
+    ///<returns>`true` if the two `NavQueryBuffer` values point to different allocations. Otherwise, `false`.</returns>
+    ///<example><code lang="cs"><![CDATA[{code Modules/AI/Tests/UTFTests/Playmode/LowLevelQueries/LowLevel/CodeExamples/NavQueryBufferNotEqualOperatorExample.cs}]]></code></example>
     [MethodImpl(MethodImplOptionsEx.AggressiveInlining)]
     public static bool operator !=(NavQueryBuffer left, NavQueryBuffer right)
     {
         return !left.Equals(right);
     }
 
-    ///<exclude />
+    ///<summary>Checks whether two NavQueryBuffer values refer to the same underlying pathfinding buffer.</summary>
+    ///<remarks>The comparison checks whether both values point to the same allocation in memory. Two <see cref="NavQueryBuffer" /> instances that were created by separate calls to the <see cref="NavQueryBuffer.NavQueryBuffer(NavWorld, Allocator, int)" /> constructor are never equal, even if their `maxNodesToVisit` values are identical.</remarks>
+    ///<param name="other">A `NavQueryBuffer` to compare this one with.</param>
+    ///<returns>`true` if the two `NavQueryBuffer` values refer to the same underlying pathfinding buffer. Otherwise, `false`.</returns>
+    ///<example><code lang="cs"><![CDATA[{code Modules/AI/Tests/UTFTests/Playmode/LowLevelQueries/LowLevel/CodeExamples/NavQueryBufferEqualsExample.cs}]]></code></example>
     [MethodImpl(MethodImplOptionsEx.AggressiveInlining)]
     public readonly bool Equals(NavQueryBuffer other)
     {
@@ -150,14 +194,21 @@ public struct NavQueryBuffer : IDisposable, IEquatable<NavQueryBuffer>
         return pointersEqual;
     }
 
-    ///<exclude />
+    ///<summary>Checks whether an object is a NavQueryBuffer that refers to the same underlying pathfinding buffer.</summary>
+    ///<remarks>The comparison checks whether both values point to the same allocation in memory. Two <see cref="NavQueryBuffer" /> instances that were created by separate calls to the <see cref="NavQueryBuffer.NavQueryBuffer(NavWorld, Allocator, int)" /> constructor are never equal, even if their `maxNodesToVisit` values are identical. If <paramref name="obj" /> isn't a `NavQueryBuffer`, the method returns `false`.</remarks>
+    ///<param name="obj">An object to interpret as a `NavQueryBuffer` and compare this one with.</param>
+    ///<returns>`true` if <paramref name="obj" /> is a `NavQueryBuffer` that refers to the same underlying pathfinding buffer. Otherwise, `false`.</returns>
+    ///<example><code lang="cs"><![CDATA[{code Modules/AI/Tests/UTFTests/Playmode/LowLevelQueries/LowLevel/CodeExamples/NavQueryBufferEqualsExample.cs}]]></code></example>
     [MethodImpl(MethodImplOptionsEx.AggressiveInlining)]
     public readonly override bool Equals(object obj)
     {
         return obj is NavQueryBuffer other && Equals(other);
     }
 
-    ///<exclude />
+    ///<summary>Computes a hash code for identifying this NavQueryBuffer in hash-based collections.</summary>
+    ///<remarks>The returned value is suitable for storing the <see cref="NavQueryBuffer" /> in hash-based collections such as <see cref="System.Collections.Generic.Dictionary{TKey,TValue}" /> or <see cref="System.Collections.Generic.HashSet{T}" />. Two `NavQueryBuffer` values that compare equal through <see cref="NavQueryBuffer.Equals(NavQueryBuffer)" /> also produce the same hash code. Disposing a buffer changes its hash code, so remove the buffer from any hash-based collection before you dispose it.</remarks>
+    ///<returns>A hash code derived from the buffer's internal allocation identifier.</returns>
+    ///<example><code lang="cs"><![CDATA[{code Modules/AI/Tests/UTFTests/Playmode/LowLevelQueries/LowLevel/CodeExamples/NavQueryBufferHashExample.cs}]]></code></example>
     [MethodImpl(MethodImplOptionsEx.AggressiveInlining)]
     public readonly override int GetHashCode()
     {

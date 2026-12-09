@@ -363,6 +363,8 @@ namespace Unity.ProjectAuditor.Editor.UI
                 return false;
             if (activeView.OnlyFixableIssues() && issue.Id.GetDescriptor().Fixer == null)
                 return false;
+            if (!activeView.IncludeGeneratedSource() && issue.IsGeneratedSource())
+                return false;
 
             return true;
         }
@@ -397,15 +399,6 @@ namespace Unity.ProjectAuditor.Editor.UI
             // e.g. after a domain reload, or from a previous editor session via the window layout.
             if (m_Report != null && m_Report.ReportVersion != Report.k_CurrentVersion)
                 m_Report = null;
-
-            if (m_Report != null && !m_Report.IsValid())
-            {
-                IssueCategory[] categories = (IssueCategory[])Enum.GetValues(typeof(IssueCategory));
-                #pragma warning disable UAC2001 // Avoid Linq
-                var requestedModules = categories.SelectMany(m_ProjectAuditor.GetModules).Distinct().ToArray();
-#pragma warning restore UAC2001
-                m_Report.PostSerializeLayoutUpdate(requestedModules);
-            }
 
             var currentState = m_AnalysisState;
             m_AnalysisState = AnalysisState.Initializing;
@@ -606,23 +599,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         void RefreshViewsAfterIssuesRemoved(Report report, IReadOnlyList<ReportItem> removedIssues)
         {
-            var categories = new HashSet<IssueCategory>(removedIssues.Count);
-            foreach (var issue in removedIssues)
-            {
-                categories.Add(issue.Category);
-            }
-
-            foreach (var category in categories)
-            {
-                var view = m_ViewManager.GetView(category);
-                if (view == null)
-                    continue;
-
-                view.Clear();
-                view.AddIssues(report.FindByCategory(category));
-            }
-
-            m_ViewManager.MarkViewsAsDirty();
+            m_ViewManager.ReloadIssues(report, removedIssues);
         }
 
         // Invoked whenever a module finishes during analysis. Updates the set of pending
@@ -1267,6 +1244,7 @@ namespace Unity.ProjectAuditor.Editor.UI
                 ShowDetails = true,
                 ShowQuickFixes = false, // Remove this if we add support for quick-fixing code issues
                 ShowPerformanceCritical = true,
+                ShowGeneratedSource = true,
                 DependencyViewGuiContent = new GUIContent("Inverted Call Hierarchy", "Expand the tree to see all of the methods which lead to the call site of a selected issue."),
                 GetAssemblyName = issue => issue.GetCustomProperty(CodeProperty.Assembly),
                 OnOpenIssue = EditorInterop.OpenTextFile<TextAsset>,
@@ -1540,7 +1518,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
         public void ClearShaderVariants()
         {
-            m_Report.ClearIssues(IssueCategory.ShaderVariant);
+            m_Report.RemoveCategory(IssueCategory.ShaderVariant);
 
             m_ViewManager.ClearView(IssueCategory.ShaderVariant);
 
@@ -2306,6 +2284,7 @@ namespace Unity.ProjectAuditor.Editor.UI
         public void AddItemsToMenu(GenericMenu menu)
         {
             menu.AddItem(Contents.PreferencesMenuItem, false, OpenPreferences);
+            menu.AddItem(Contents.ProjectSettingsMenuItem, false, () => EditorInterop.OpenProjectAuditorProjectSettings());
         }
 
         static void OpenPreferences()
@@ -2407,6 +2386,7 @@ namespace Unity.ProjectAuditor.Editor.UI
 
             public static readonly GUIContent HelpButton = Utility.GetIcon(Utility.IconType.Help, "Open Manual (in a web browser)");
             public static readonly GUIContent PreferencesMenuItem = L10n.TextContent("Preferences", $"Open User Preferences for {ProjectAuditor.DisplayName}", null, null);
+            public static readonly GUIContent ProjectSettingsMenuItem = L10n.TextContent("Project Settings", $"Open Project Settings for {ProjectAuditor.DisplayName}", null, null);
 
             public static readonly GUIContent AssemblyFilter = L10n.TextContent("Assembly:", "Select assemblies to examine", null, null);
             public static readonly GUIContent AssemblyFilterSelect = L10n.TextContent("Select", "Select assemblies to examine", null, null);

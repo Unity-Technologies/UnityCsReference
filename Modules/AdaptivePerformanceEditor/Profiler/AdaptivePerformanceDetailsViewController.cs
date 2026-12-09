@@ -141,6 +141,9 @@ namespace UnityEditor.AdaptivePerformance
                     $"CPU performance level: {ExtractAdaptivePerformanceCounterValueInt(frameData, "CPU performance level")} \n" +
                     $"GPU performance level: {ExtractAdaptivePerformanceCounterValueInt(frameData, "GPU performance level")} \n" +
                     $"\n" +
+                    $"CPU Utilization: {ExtractAdaptivePerformanceCounterValueFloat(frameData, "CPU Utilization")} \n" +
+                    $"GPU Utilization: {ExtractAdaptivePerformanceCounterValueFloat(frameData, "GPU Utilization")} \n" +
+                    $"\n" +
                     $"Temperature Level: {ExtractAdaptivePerformanceCounterValueFloat(frameData, "Temperature Level")} \n" +
                     $"Temperature Trend: {ExtractAdaptivePerformanceCounterValueFloat(frameData, "Temperature Trend")} \n" +
                     $"\n" +

@@ -48,12 +48,14 @@ namespace Unity.GraphToolkit.Editor
             /// <param name="attributes">The attributes used to convey information about the port, if any.</param>
             /// <param name="initializationCallback">An initialization method for the associated constant (if one is needed for the port) to be called right after the port is created.</param>
             /// <param name="setterAction">A callback method called after a node option's constant has been set.</param>
+            /// <param name="allowedTypes">The set of types the user may select for a polymorphic port, or null for a fixed-type port.</param>
             /// <returns>The newly created input port.</returns>
             public virtual PortModel AddInputPort(string portName, TypeHandle dataType, PortType portType = null,
                 string portId = null, PortOrientation orientation = PortOrientation.Horizontal,
-                PortModelOptions options = PortModelOptions.Default, Attribute[] attributes = null, Action<Constant> initializationCallback = null, Action<object> setterAction = null)
+                PortModelOptions options = PortModelOptions.Default, Attribute[] attributes = null, Action<Constant> initializationCallback = null, Action<object> setterAction = null,
+                TypeHandle[] allowedTypes = null)
             {
-                return m_NodeModel.AddInputPort(portName, dataType, portType, portId, orientation, options, attributes, initializationCallback, setterAction);
+                return m_NodeModel.AddInputPort(portName, dataType, portType, portId, orientation, options, attributes, initializationCallback, setterAction, allowedTypes);
             }
 
             /// <summary>
@@ -223,12 +225,12 @@ namespace Unity.GraphToolkit.Editor
                 return m_NodeModel.AddMissingPort(direction, portId, orientation, portName);
             }
 
-            IPort IPortsDefinition.AddInputPort(string portName, Type dataType, string portId, PortOrientation orientation, Attribute[] attributes, object defaultValue)
+            IPort IPortsDefinition.AddInputPort(string portName, Type dataType, string portId, PortOrientation orientation, Attribute[] attributes, object defaultValue, TypeHandle[] allowedTypes)
             {
                 Action<Constant> initializationCallback = null;
                 if (defaultValue != null)
                     initializationCallback = c => c.ObjectValue = defaultValue;
-                return AddInputPort(portName, dataType?.GenerateTypeHandle() ?? TypeHandle.Untyped, null, portId, orientation, PortModelOptions.Default, attributes, initializationCallback);
+                return AddInputPort(portName, dataType?.GenerateTypeHandle() ?? TypeHandle.Untyped, null, portId, orientation, PortModelOptions.Default, attributes, initializationCallback, allowedTypes: allowedTypes);
             }
 
             IPort IPortsDefinition.AddOutputPort(string portName, Type dataType, string portId, PortOrientation orientation, Attribute[] attributes)
@@ -399,6 +401,10 @@ namespace Unity.GraphToolkit.Editor
         // indicates whether we have migrated node option constants to have the correct id (with the NodeOption.k_OptionIdPrefix prefix).
         [NonSerialized]
         bool m_NodeOptionConstantsMigrated;
+
+        // Reused ports whose orientation changed during DefineNode.
+        [NonSerialized]
+        List<PortModel> m_PortsWithChangedOrientation;
 
         internal bool IsInDefineNode { get; private set; }
 
@@ -723,6 +729,7 @@ namespace Unity.GraphToolkit.Editor
             RemoveObsoleteNodeOptionPorts();
             RemoveObsoleteWiresAndConstants();
             PrunePolymorphicPortSelections();
+            NotifyPortOrientationChanges();
             IsInDefineNode = false;
         }
 
@@ -1071,12 +1078,43 @@ namespace Unity.GraphToolkit.Editor
             }
         }
 
+        /// <summary>
+        /// Returns the orientation a port of this node can have, given the requested orientation.
+        /// </summary>
+        internal virtual PortOrientation ValidatePortOrientation(PortDirection direction, PortOrientation orientation, string portId) => orientation;
+
+        void NotifyPortOrientationChanges()
+        {
+            if (m_PortsWithChangedOrientation == null || m_PortsWithChangedOrientation.Count == 0)
+                return;
+
+            if (GraphModel != null)
+            {
+                // The ports move between the horizontal and vertical port containers, and their wires change shape.
+                // Wires are looked up once the port lists are complete, as GetWiresForPort may reindex from them.
+                // Wires save the orientation of their ports, to recreate a missing port with it, so it is refreshed too.
+                GraphModel.CurrentGraphChangeDescription.AddChangedModel(this, ChangeHint.GraphTopology);
+                foreach (var port in m_PortsWithChangedOrientation)
+                {
+                    foreach (var wire in GraphModel.GetWiresForPort(port))
+                    {
+                        wire.RefreshPortReference(port);
+                        GraphModel.CurrentGraphChangeDescription.AddChangedModel(wire, ChangeHint.Layout);
+                    }
+                }
+            }
+
+            m_PortsWithChangedOrientation.Clear();
+        }
+
         PortModel ReuseOrCreatePortModel(PortDirection direction, PortOrientation orientation, string portName, PortType portType,
             TypeHandle dataType, string portId, PortModelOptions options, Attribute[] attributes, IReadOnlyDictionary<string, PortModel> previousPorts, OrderedPorts newPorts, PortModel parentPort)
         {
             // If a port is added outside OnDefineNode, clear the visible ports list to force a rebuild. ( Case of missing ports )
             if (!IsInDefineNode)
                 GetPortInfos(direction).orderedVisiblePorts.Clear();
+
+            orientation = ValidatePortOrientation(direction, orientation, portId);
 
             // reuse existing ports when ids match, otherwise add port
 
@@ -1087,6 +1125,15 @@ namespace Unity.GraphToolkit.Editor
                 portModelToAdd.SetAttributes(attributes);
 
                 portModelToAdd.Options = options;
+
+                if (portModelToAdd.Orientation != orientation)
+                {
+                    portModelToAdd.Orientation = orientation;
+                    m_PortsWithChangedOrientation ??= new List<PortModel>();
+                    m_PortsWithChangedOrientation.Add(portModelToAdd);
+                    if (!IsInDefineNode)
+                        NotifyPortOrientationChanges();
+                }
             }
             else
             {
@@ -1143,13 +1190,18 @@ namespace Unity.GraphToolkit.Editor
         /// <remarks>CreatePort will be called only if <see cref="GetReusablePort"/> returns null.</remarks>
         internal PortModel AddInputPort(string portName, TypeHandle dataType, PortType portType = null,
             string portId = null, PortOrientation orientation = PortOrientation.Horizontal,
-            PortModelOptions options = PortModelOptions.Default, Attribute[] attributes = null, Action<Constant> initializationCallback = null, Action<object> setterAction = null)
+            PortModelOptions options = PortModelOptions.Default, Attribute[] attributes = null, Action<Constant> initializationCallback = null, Action<object> setterAction = null,
+            TypeHandle[] allowedTypes = null)
         {
             if (!options.HasFlag(PortModelOptions.IsNodeOption) && (portId ?? portName)?.StartsWith(NodeOption.k_OptionIdPrefix) == true)
             {
                 throw new ArgumentException($"Input port {portName ?? portId} cannot have an id that starts with the reserved prefix {NodeOption.k_OptionIdPrefix} unless it is a node option.");
             }
             var portModel = ReuseOrCreatePortModel(PortDirection.Input, orientation, portName, portType ?? PortType.Default, dataType, portId, options, attributes, m_InputPortInfos.previousPorts, m_InputPortInfos.portsById, null);
+            // SetAllowedTypes before UpdateConstantForInput so the constant compatibility check uses the user's persisted
+            // type selection rather than the default type, preventing saved non-default constants from being discarded.
+            if (allowedTypes != null)
+                portModel.SetAllowedTypes(allowedTypes);
             UpdateConstantForInput(portModel, initializationCallback, setterAction);
 
             // When the port is hidden but still has connections, we change it to a missing port:

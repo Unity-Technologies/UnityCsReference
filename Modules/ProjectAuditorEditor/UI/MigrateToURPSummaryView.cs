@@ -105,6 +105,8 @@ namespace Unity.ProjectAuditor.Editor.UI
             bool reportIsCompatible = DrawWizardNotice();
             if (reportIsCompatible)
             {
+                ConversionOutcomeState.DrawOutcome(m_ViewManager.Report);
+
                 EditorGUILayout.Space();
                 DrawIncompleteCodeAnalysisNotice();
                 DrawCategoryBreakdown();
@@ -148,6 +150,22 @@ namespace Unity.ProjectAuditor.Editor.UI
                 return true;
 
             return item.Id == MigrationToURPModule.k_ConverterItemDescriptor.Id;
+        }
+
+        protected override void DrawRowActionButtons(Descriptor descriptor, float buttonWidth)
+        {
+            if (descriptor.Id != MigrationToURPModule.PAA7000 || m_ViewManager.Report.SessionInfo.URPConverterRan)
+                return;
+
+            using (new EditorGUI.DisabledScope(ConversionOutcomeState.Running))
+            {
+                var content = ConversionOutcomeState.Running ? Contents.ConvertingNow : Contents.ConvertNow;
+                if (GUILayout.Button(content, EditorStyles.miniButton, GUILayout.Width(buttonWidth)))
+                {
+                    ConversionOutcomeState.Run(MigrationWorkflowView.SelectedTargetPipeline);
+                    GUIUtility.ExitGUI();
+                }
+            }
         }
 
         // Pointing back to the wizard takes priority over re-running the analysis.
@@ -274,6 +292,8 @@ namespace Unity.ProjectAuditor.Editor.UI
             public static readonly string NoIssuesText = L10n.Tr("No URP migration issues found.", null);
             public static readonly string NoMajorIssuesText = L10n.Tr("No major URP migration issues found.", null);
             public static readonly string IssuesByArea = L10n.Tr("Issues by Area", null);
+            public static readonly GUIContent ConvertNow = L10n.TextContent("Convert Now", "Run the Render Pipeline Converter in the background and apply the results to this report.", null, null);
+            public static readonly GUIContent ConvertingNow = L10n.TextContent("Converting...", null, null, null);
         }
     }
 }

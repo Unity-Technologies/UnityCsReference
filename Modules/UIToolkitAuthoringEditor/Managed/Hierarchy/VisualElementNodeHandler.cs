@@ -222,6 +222,9 @@ internal partial class VisualElementNodeHandler :
     // then, UpdateBegin forces the panel's authoring update to trigger it synchronously (see UpdateBegin).
     private readonly HashSet<Panel> m_BegunPanels = new();
 
+    // Mapped document roots hosted by a GameObject, at any nesting depth
+    readonly HashSet<VisualElement> m_HostedDocuments = new();
+
     private readonly QueryEngine<VisualElement> m_QueryEngine;
     readonly HashSet<HierarchyNode> m_HighlightedNodes = new();
     VisualElement m_HoveredElement;
@@ -1337,7 +1340,7 @@ internal partial class VisualElementNodeHandler :
     /// <returns>The <see cref="HierarchyNode"/> of the parent of the <paramref name="element"/> or the root node.</returns>
     /// <exception cref="ArgumentNullException">If the <paramref name="element"/> is null.</exception>
     protected virtual bool TryGetParentNode(VisualElement element, out HierarchyNode parentNode)
-        => TryGetParentNode(element, out parentNode, out _);
+        => TryGetParentNode(element, out parentNode, out _, out _);
 
     /// <summary>
     /// Attempts to find the parent <see cref="HierarchyNode"/> for a given <see cref="VisualElement"/>.
@@ -1349,9 +1352,10 @@ internal partial class VisualElementNodeHandler :
     /// the batch is processed (<see langword="true"/>), as opposed to <paramref name="element"/> having no
     /// legitimate parent at all (<see langword="false"/>).
     /// </param>
+    /// <param name="hostGameObject">The <see cref="GameObject"/> that renders <paramref name="element"/> as a document, or <see langword="null"/>.</param>
     /// <returns>The <see cref="HierarchyNode"/> of the parent of the <paramref name="element"/> or the root node.</returns>
     /// <exception cref="ArgumentNullException">If the <paramref name="element"/> is null.</exception>
-    bool TryGetParentNode(VisualElement element, out HierarchyNode parentNode, out bool parentPending)
+    bool TryGetParentNode(VisualElement element, out HierarchyNode parentNode, out bool parentPending, out GameObject hostGameObject)
     {
         parentPending = true;
 
@@ -1362,15 +1366,19 @@ internal partial class VisualElementNodeHandler :
         // edits a single document, under the GameObject that renders it when it shows several at once.
         if (StageStrategy.IsEditedDocumentRootElement(element))
         {
+            hostGameObject = null;
             parentNode = Hierarchy.Root;
             return true;
         }
 
-        var hostGameObject = StageStrategy.GetDocumentHostGameObject(element);
+        hostGameObject = StageStrategy.GetDocumentHostGameObject(element);
+
+        // The host's node belongs to the GameObject handler: until its scan adds it, the document waits for it.
         if (hostGameObject != null)
         {
             var gameObjectHandler = GameObjectHandler;
-            parentNode = gameObjectHandler != null ? gameObjectHandler.GetOrCreateNode(hostGameObject) : HierarchyNode.Null;
+            parentNode = gameObjectHandler != null ? gameObjectHandler.GetNodeFromEntityId(hostGameObject.GetEntityId()) : HierarchyNode.Null;
+            parentPending = gameObjectHandler != null;
             return parentNode != HierarchyNode.Null;
         }
 
@@ -1720,6 +1728,49 @@ internal partial class VisualElementNodeHandler :
             if (registry.IsTracked(panel))
                 panel.UpdateAuthoring();
         }
+
+        // After the authoring updates, so documents they just added are seen
+        ReparentDocumentsUnderHosts();
+    }
+
+    // Moves each document hosted by a GameObject under that GameObject's node, detaching it while the node is missing.
+    void ReparentDocumentsUnderHosts()
+    {
+        var gameObjectHandler = GameObjectHandler;
+        if (gameObjectHandler == null)
+            return;
+
+        foreach (var element in m_HostedDocuments)
+        {
+            if (!m_Mappings.TryGetValue(element, out var node))
+                continue;
+
+            var hostGameObject = StageStrategy.GetDocumentHostGameObject(element);
+            if (hostGameObject == null)
+                continue;
+
+            // Added by commands that have not executed yet, check again once they have
+            if (!Hierarchy.Exists(node))
+            {
+                CommandList.SetDirty();
+                continue;
+            }
+
+            var hostNode = gameObjectHandler.GetNodeFromEntityId(hostGameObject.GetEntityId());
+            var parentNode = Hierarchy.GetParent(node);
+            if (hostNode == HierarchyNode.Null)
+            {
+                if (parentNode != HierarchyNode.Null)
+                {
+                    CommandList.Detach(in node);
+                    CommandList.SetDirty();
+                }
+            }
+            else if (parentNode != hostNode)
+            {
+                CommandList.SetParent(in node, in hostNode);
+            }
+        }
     }
 
     #region IVisualElementChangeProcessor
@@ -1745,7 +1796,16 @@ internal partial class VisualElementNodeHandler :
         // objects. We only need to keep our node map stable by reusing nodes for reclaimed elements.
         var remappings = VisualElementSelectionRegistry.Instance?.GetFrameRemaps(panel as Panel);
         if (remappings is { Count: > 0 })
+        {
             m_Mappings.Remap(remappings);
+
+            // Remap skips pairs it cannot apply, so only move documents whose previous element lost its node
+            foreach (var remap in remappings)
+            {
+                if (!m_Mappings.TryGetValue(remap.Previous, out _) && m_HostedDocuments.Remove(remap.Previous))
+                    m_HostedDocuments.Add(remap.Remapped);
+            }
+        }
 
         // We process the elements that were added or moved before the elements that were removed
         // because when the Hierarchy will remove a node, it will also remove its children, which
@@ -1767,7 +1827,7 @@ internal partial class VisualElementNodeHandler :
                 if (m_Mappings.TryGetValue(element, out var elementNode))
                 {
                     // Parent is already mapped
-                    if (TryGetParentNode(element, out var parentNode, out var parentPending))
+                    if (TryGetParentNode(element, out var parentNode, out var parentPending, out _))
                     {
                         CommandList.SetParent(elementNode, parentNode);
                         parentsToSort.Add(parentNode);
@@ -1884,18 +1944,31 @@ internal partial class VisualElementNodeHandler :
 
     private void RebuildSingle(VisualElement element, int siblingIndex)
     {
-        if (!TryGetParentNode(element, out var parentNode))
+        var hasParent = TryGetParentNode(element, out var parentNode, out var parentPending, out var hostGameObject);
+        var isHostedDocument = hostGameObject != null;
+        if (!hasParent && !(parentPending && isHostedDocument))
             return;
+
+        if (isHostedDocument)
+            m_HostedDocuments.Add(element);
 
         if (!m_Mappings.TryGetValue(element, out var elementNode))
         {
-            CommandList.Add(in parentNode, out elementNode);
+            if (hasParent)
+                CommandList.Add(in parentNode, out elementNode);
+            else
+                CommandList.AddDetached(out elementNode);
+
             var instanceID = VisualElementSelectionRegistry.Instance?.GetOrCreateEntityId(element) ?? EntityId.None;
             m_Mappings.TryAdd(in elementNode, element, instanceID);
         }
-        else
+        else if (hasParent)
         {
             CommandList.SetParent(in elementNode, in parentNode);
+        }
+        else
+        {
+            CommandList.Detach(in elementNode);
         }
 
         CommandList.SetName(in elementNode, GetSearchName(element));
@@ -1939,6 +2012,7 @@ internal partial class VisualElementNodeHandler :
 
         CommandList.Remove(removedNode);
         m_Mappings.TryRemove(removedNode);
+        m_HostedDocuments.Remove(element);
     }
 
     private void RefreshChildrenSortingIndices(HierarchyNode node)

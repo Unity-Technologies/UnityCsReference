@@ -24,6 +24,8 @@ namespace Unity.ProjectAuditor.Editor
         // The DiagnosticParams object which defines the customizable thresholds for reporting certain diagnostics.
         [SerializeField] internal DiagnosticParams DiagnosticParams;
 
+        [SerializeField] internal string SuppressedDiagnostics = "";
+
         // Default constructor.
         internal ProjectAuditorSettings()
         {

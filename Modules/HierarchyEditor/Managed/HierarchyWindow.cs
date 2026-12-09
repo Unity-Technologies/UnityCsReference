@@ -51,6 +51,8 @@ namespace Unity.Hierarchy.Editor
 
         const float k_BatchTime = 50f;
         const string k_HierarchyProgress = "hierarchy-progress";
+        // Toolbar (30) + column header (20) + room for the list's vertical scrollbar arrows (29).
+        const float k_MinHeight = 79f;
 
         internal static readonly string s_ProjectLocalSettingsFolder = Utils.CleanPath(new DirectoryInfo("UserSettings").FullName);
         [NoAutoStaticsCleanup] // referenced in tests
@@ -489,6 +491,7 @@ namespace Unity.Hierarchy.Editor
             HierarchyLogging.Log($"HierarchyWindow({GetHashCode():X}).OnEnable()");
 
             titleContent.image = EditorGUIUtility.LoadIconRequired(typeof(HierarchyWindow).ToString());
+            minSize = new Vector2(minSize.x, Mathf.Max(k_MinHeight, minSize.y));
 
             s_LastInteractedHierarchy = this;
             s_HierarchyWindows.Add(this);
@@ -975,21 +978,14 @@ namespace Unity.Hierarchy.Editor
             if (entityId == EntityId.None || m_LockTracker.isLocked)
                 return;
 
-            // HACK: Because the frame and rename is called too early, there is no commands in the
-            // hierarchy command list at this point. So we do this hack to ensure the node exists, but that
-            // is bad because we only force the creation of the node without doing its normal setup process.
-            var gameObjectHandler = m_Hierarchy.GetNodeTypeHandler<HierarchyGameObjectHandler>();
-            if (gameObjectHandler == null)
-                return; // Silent return, but this is an error, should never happen
-
-            var node = gameObjectHandler.GetOrCreateNode(entityId);
-            if (node == HierarchyNode.Null)
-                return; // Silent return, but this is an error, should never happen
-
-            // Update hierarchy to ensure the new entity node exists
+            // The new object's change events are not flushed yet, so force a scan to create its node
+            m_Hierarchy.SetDirty();
             m_HierarchyView.Update();
 
-            // Frame node and begin rename
+            var node = m_Hierarchy.GetNodeFromEntityId(entityId);
+            if (node == HierarchyNode.Null)
+                return;
+
             m_HierarchyView.Frame(in node);
             if (this == s_LastInteractedHierarchy)
                 m_HierarchyView.BeginRename(in node);
@@ -1420,10 +1416,10 @@ namespace Unity.Hierarchy.Editor
             if (viewState.ValidContent.HasFlag(HierarchyViewState.Content.SearchText))
                 RestoreSearchText(viewState.SearchText);
 
-            // Queue the rest to happen on next frame (all except the view model state)
+            // Queue the rest to happen on next frame; the search text is excluded, as a late copy would overwrite a search typed meanwhile
             m_HierarchyView.SetState(new HierarchyViewState
             {
-                ValidContent = viewState.ValidContent & ~HierarchyViewState.Content.ViewModelState,
+                ValidContent = viewState.ValidContent & ~(HierarchyViewState.Content.ViewModelState | HierarchyViewState.Content.SearchText),
                 SearchText = viewState.SearchText,
                 ScrollPositionX = viewState.ScrollPositionX,
                 ScrollPositionY = viewState.ScrollPositionY,

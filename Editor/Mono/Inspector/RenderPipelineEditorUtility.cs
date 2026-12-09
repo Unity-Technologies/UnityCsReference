@@ -13,7 +13,7 @@ using UnityEngine.Pool;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
-[assembly: InternalsVisibleTo("Unity.InternalAPIEngineBridge.RenderPipelines.Core.Runtime.Shared")]
+[assembly: InternalsVisibleTo("Unity.InternalAPIEngineBridge.RenderPipelines.Core.Runtime")]
 namespace UnityEditor.Rendering
 {
     public static partial class RenderPipelineEditorUtility

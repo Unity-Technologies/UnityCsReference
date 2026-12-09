@@ -29,10 +29,7 @@ namespace UnityEditor.UIElements
         {
             // Copy each selector individually to preserve multi-selector rules
             foreach (var complexSelector in fromRule.complexSelectors)
-            {
-                var selectorString = s_Exporter.ToUssString(fromStyleSheet, complexSelector);
-                toRule.AddSelector(selectorString);
-            }
+                toRule.AddComplexSelector(StyleSheetUtility.CreateCopy(complexSelector));
 
             // Copy all properties
             foreach (var fromProperty in fromRule.properties)
@@ -133,7 +130,9 @@ namespace UnityEditor.UIElements
                 return false;
 
             // A save writes the parsed selector, not the typed text.
-            return StyleSheetImporterImpl.IsSelectorSupported(s_Exporter.ToUssString(null, complexSelector), out errorMessage);
+            var options = StyleSheetExporter.UssExportOptions.Default;
+            options.keepIdentifiersUnescaped = true;
+            return StyleSheetImporterImpl.IsSelectorSupported(s_Exporter.ToUssString(null, complexSelector, options), out errorMessage);
         }
     }
 }

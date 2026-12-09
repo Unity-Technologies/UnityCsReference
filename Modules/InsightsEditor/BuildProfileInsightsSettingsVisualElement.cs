@@ -137,14 +137,29 @@ namespace UnityEditor.InsightsEditor
             m_DataReportingLevelDropdown.SetIndexWithoutNotify(StateToIndex(buildProfileEngineDiagnosticsState));
             m_DataReportingLevelDropdown.RegisterValueChangedCallback(_ => OnDropdownIndexChanged(m_DataReportingLevelDropdown.index));
 
-            ToggleSectionVisibility(!string.IsNullOrEmpty(CloudProjectSettings.projectId));
+            RefreshSectionVisibility();
 
-            UnityConnect.instance.ProjectStateChanged -= OnCloudProjectStateChanged;
-            UnityConnect.instance.ProjectStateChanged += OnCloudProjectStateChanged;
-
-            RegisterCallback<AttachToPanelEvent>(_ => EngineDiagnosticsSettings.buildProfileStateChanged += OnBuildProfileStateChanged);
-            RegisterCallback<DetachFromPanelEvent>(_ => EngineDiagnosticsSettings.buildProfileStateChanged -= OnBuildProfileStateChanged);
+            RegisterCallback<AttachToPanelEvent>(_ => OnAttachToPanel());
+            RegisterCallback<DetachFromPanelEvent>(_ => UnsubscribeFromGlobalEvents());
         }
+
+        void OnAttachToPanel()
+        {
+            UnsubscribeFromGlobalEvents();
+            RefreshSectionVisibility();
+            UnityConnect.instance.ProjectStateChanged += OnCloudProjectStateChanged;
+            EngineDiagnosticsSettings.buildProfileStateChanged += OnBuildProfileStateChanged;
+            m_DataReportingLevelDropdown.SetIndexWithoutNotify(StateToIndex(buildProfileEngineDiagnosticsState));
+        }
+
+        void UnsubscribeFromGlobalEvents()
+        {
+            UnityConnect.instance.ProjectStateChanged -= OnCloudProjectStateChanged;
+            EngineDiagnosticsSettings.buildProfileStateChanged -= OnBuildProfileStateChanged;
+        }
+
+        void RefreshSectionVisibility() =>
+            ToggleSectionVisibility(!string.IsNullOrEmpty(CloudProjectSettings.projectId));
 
         void OnBuildProfileStateChanged(BuildProfile profile)
         {
@@ -177,11 +192,7 @@ namespace UnityEditor.InsightsEditor
             SettingsService.OpenProjectSettings("Project/Services");
         }
 
-        void OnCloudProjectStateChanged(ProjectInfo _)
-        {
-            var canActivateInsights = !string.IsNullOrEmpty(CloudProjectSettings.projectId);
-            ToggleSectionVisibility(canActivateInsights);
-        }
+        void OnCloudProjectStateChanged(ProjectInfo _) => RefreshSectionVisibility();
 
         private void SendOnDataReportingLevelChangedEditorAnalytics(
             BuildProfileEngineDiagnosticsState oldState,

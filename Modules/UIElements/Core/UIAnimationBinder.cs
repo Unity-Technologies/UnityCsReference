@@ -66,7 +66,7 @@ namespace UnityEngine.UIElements
             for (int i = 0; i < m_Elements.Count; i++)
             {
                 var element = m_Elements[i].Value;
-                if (element == null)
+                if (element == null || element.resourcesReleased)
                     continue;
 
                 element.computedStyle.InvalidateMatchingRulesCache();
@@ -85,7 +85,7 @@ namespace UnityEngine.UIElements
             for (int i = 0; i < m_Elements.Count; i++)
             {
                 var element = m_Elements[i].Value;
-                if (element == null)
+                if (element == null || element.resourcesReleased)
                     continue;
 
                 element.IncrementVersion(VersionChangeType.Styles);
@@ -943,8 +943,19 @@ namespace UnityEngine.UIElements
                 case 1: s.color.g = value; break;
                 case 2: s.color.b = value; break;
                 case 3: s.color.a = value; break;
-                case kBackgroundGradientStopPositionSubChannel: s.position = value; break;
-                case kBackgroundGradientStopIsPercentSubChannel: s.positionIsPercent = BitConverter.SingleToInt32Bits(value) != 0 ? 1 : 0; break;
+                case kBackgroundGradientStopPositionSubChannel:
+                    // An animated position is explicit, so it clears the auto flag that the unit channel keeps.
+                    // Writing back the auto stop's own placeholder (as a bound default does) leaves it auto.
+                    if (value != s.position)
+                    {
+                        s.position = value;
+                        s.positionFlags &= UnmanagedBackgroundGradientStop.PercentFlag;
+                    }
+                    break;
+                case kBackgroundGradientStopIsPercentSubChannel:
+                    s.positionFlags = (s.positionFlags & UnmanagedBackgroundGradientStop.AutoFlag)
+                        | (BitConverter.SingleToInt32Bits(value) != 0 ? UnmanagedBackgroundGradientStop.PercentFlag : 0);
+                    break;
             }
             g.stops[stopIndex] = s;
         }
@@ -977,7 +988,7 @@ namespace UnityEngine.UIElements
                 2 => s.color.b,
                 3 => s.color.a,
                 kBackgroundGradientStopPositionSubChannel => s.position,
-                kBackgroundGradientStopIsPercentSubChannel => BitConverter.Int32BitsToSingle(s.positionIsPercent),
+                kBackgroundGradientStopIsPercentSubChannel => BitConverter.Int32BitsToSingle(s.positionFlags & UnmanagedBackgroundGradientStop.PercentFlag),
                 _ => 0f,
             };
         }

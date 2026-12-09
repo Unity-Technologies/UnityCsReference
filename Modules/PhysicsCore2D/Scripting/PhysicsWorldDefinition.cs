@@ -380,6 +380,9 @@ namespace Unity.U2D.Physics
         /// </remarks>
         public PhysicsWorld.WorldCapacity capacity { readonly get => m_Capacity; set => m_Capacity = value; }
 
+        /// <undoc/>
+        public override readonly string ToString() => $"gravity={m_Gravity}, simulationType={m_SimulationType}";
+
         #region Internal
 
         [SerializeField] Vector2 m_Gravity;

@@ -42,7 +42,7 @@ internal sealed partial class VisualElementSelectionRegistry : IVisualElementCha
         public UISelectionObject SelectionObject;
         public VisualElement Instance;
         public Panel Panel;
-        public object Scope;
+        public StableScope Scope;
         public AuthoringIdPath Path;
         public bool IsStable;
         public string NamedFrom;
@@ -51,20 +51,37 @@ internal sealed partial class VisualElementSelectionRegistry : IVisualElementCha
     // Identity scope: the owning panel component for scene documents (so multiple documents hosted in
     // one panel, or two instances of the same UXML, don't collide on the reserved root id / a shared
     // in-document path), or the panel itself for the editing stage's authoring clone (single document).
+    // Keyed by EntityId: entering or exiting Play Mode replaces the component's managed object, not its EntityId.
+    readonly struct StableScope : IEquatable<StableScope>
+    {
+        readonly EntityId m_ComponentId;
+        readonly Panel m_Panel;
+
+        public StableScope(EntityId componentId, Panel panel)
+        {
+            m_ComponentId = componentId;
+            m_Panel = panel;
+        }
+
+        public bool Equals(StableScope other) => m_ComponentId == other.m_ComponentId && ReferenceEquals(m_Panel, other.m_Panel);
+        public override bool Equals(object obj) => obj is StableScope other && Equals(other);
+        public override int GetHashCode() => HashCode.Combine(m_ComponentId, RuntimeHelpers.GetHashCode(m_Panel));
+    }
+
     readonly struct StableKey : IEquatable<StableKey>
     {
-        public readonly object Scope;
+        public readonly StableScope Scope;
         public readonly AuthoringIdPath Path;
 
-        public StableKey(object scope, AuthoringIdPath path)
+        public StableKey(StableScope scope, AuthoringIdPath path)
         {
             Scope = scope;
             Path = path;
         }
 
-        public bool Equals(StableKey other) => ReferenceEquals(Scope, other.Scope) && Path.Equals(other.Path);
+        public bool Equals(StableKey other) => Scope.Equals(other.Scope) && Path.Equals(other.Path);
         public override bool Equals(object obj) => obj is StableKey other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Scope), Path.GetHashCode());
+        public override int GetHashCode() => HashCode.Combine(Scope, Path.GetHashCode());
     }
 
     // Reverse lookup for every currently tracked element instance (stable and ephemeral). Required
@@ -667,9 +684,11 @@ internal sealed partial class VisualElementSelectionRegistry : IVisualElementCha
     }
 
     // The identity scope: the owning panel component for scene documents, else the panel itself.
-    object GetScope(VisualElement element, Panel panel)
+    StableScope GetScope(VisualElement element, Panel panel)
     {
-        return (object)GetRootComponent(element) ?? panel;
+        return GetRootComponent(element) is Object component
+            ? new StableScope(component.GetEntityId(), null)
+            : new StableScope(EntityId.None, panel);
     }
 
     static IPanelComponent GetRootComponent(VisualElement element)

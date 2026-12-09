@@ -477,7 +477,7 @@ namespace UnityEngine.UIElements
             [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
             get => renderData != null && renderData.headMesh != null && renderData.compositeOpacity > UIRUtility.k_Epsilon;
         }
-        internal RenderData nestedRenderData; // Non-null when rendering into a render texture
+        internal RenderData nestedRenderData; // Non-null when rendering into a render texture. It then draws the element, and renderData only draws the render texture quad.
         internal int insertionIndex = -1;
 
         // TODO: Do some validation to make sure all effects actually have a material

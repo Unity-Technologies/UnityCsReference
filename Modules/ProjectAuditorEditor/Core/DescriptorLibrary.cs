@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using Unity.ProjectAuditor.Editor.CodeAnalysis;
 using Unity.Scripting.LifecycleManagement;
 
 namespace Unity.ProjectAuditor.Editor.Core
@@ -100,9 +101,18 @@ namespace Unity.ProjectAuditor.Editor.Core
         }
 
         // For testing purposes only
-        internal static void Reset()
+        internal static void ResetForTests()
         {
+			// Rebuilt when the next test fixture creates the Project Auditor instance.
             s_Descriptors?.Clear();
+
+			// Never re-registered, so do it manually here.
+            var roslynDiagnostics = RoslynDiagnosticsLibrary.Diagnostics;
+            if (roslynDiagnostics != null)
+            {
+                foreach (var descriptor in roslynDiagnostics)
+                    RegisterDescriptor(descriptor.Id, descriptor);
+            }
         }
     }
 }

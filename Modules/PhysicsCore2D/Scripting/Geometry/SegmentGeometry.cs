@@ -311,6 +311,9 @@ namespace Unity.U2D.Physics
         /// <undoc/>
         public static implicit operator PhysicsShape.ShapeProxy(SegmentGeometry geometry) => geometry.CreateShapeProxy();
 
+        /// <undoc/>
+        public override readonly string ToString() => $"point1={m_Point1}, point2={m_Point2}";
+
         #region Internal
 
         [SerializeField] Vector2 m_Point1;

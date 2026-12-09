@@ -118,6 +118,24 @@ namespace UnityEditor.AdaptivePerformance.Simulator.Editor
         }
 
         /// <summary>
+        /// This property is a wrapper around an internal PerformanceDataRecord object. For more details, see <see cref="PerformanceDataRecord.CpuUtilization"/>.
+        /// </summary>
+        public float CpuUtilization
+        {
+            get { return ((SimulatorProvider)provider).CpuUtilization; }
+            set { ((SimulatorProvider)provider).CpuUtilization = value; }
+        }
+
+        /// <summary>
+        /// This property is a wrapper around an internal PerformanceDataRecord object. For more details, see <see cref="PerformanceDataRecord.GpuUtilization"/>.
+        /// </summary>
+        public float GpuUtilization
+        {
+            get { return ((SimulatorProvider)provider).GpuUtilization; }
+            set { ((SimulatorProvider)provider).GpuUtilization = value; }
+        }
+
+        /// <summary>
         /// Required to simulate performance changes. To change AutomaticPerformanceControl, you have to set AcceptsPerformanceLevel to `true`. See <see cref="PerformanceDataRecord.PerformanceLevelControlAvailable"/>.
         /// </summary>
         public bool AcceptsPerformanceLevel
@@ -170,8 +188,10 @@ namespace UnityEditor.AdaptivePerformance.Simulator.Editor
                 Capabilities = Feature.CpuPerformanceLevel | Feature.GpuPerformanceLevel | Feature.PerformanceLevelControl |
                     Feature.TemperatureLevel | Feature.WarningLevel | Feature.TemperatureTrend | Feature.CpuFrameTime | Feature.GpuFrameTime |
                     Feature.OverallFrameTime | Feature.CpuPerformanceBoost | Feature.GpuPerformanceBoost | Feature.ClusterInfo | Feature.PerformanceMode |
-                    Feature.EnergyUsage;
+                    Feature.EnergyUsage | Feature.CpuUtilization | Feature.GpuUtilization;
                 updateResult.PerformanceLevelControlAvailable = true;
+                updateResult.CpuUtilization = -1f;
+                updateResult.GpuUtilization = -1f;
                 updateResult.ClusterInfo = new ClusterInfo { BigCore = 1, MediumCore = 3, LittleCore = 4 }; // define as useful numbers for the device simulator (and to not throw off tests)
                 updateResult.ChangeFlags |= Provider.Feature.ClusterInfo;
                 // Useful default energy readings for the device simulator (µWs over a ~20s interval).
@@ -466,6 +486,32 @@ namespace UnityEditor.AdaptivePerformance.Simulator.Editor
                 {
                     updateResult.OverallFrameTime = value;
                     updateResult.ChangeFlags |= Provider.Feature.OverallFrameTime;
+                }
+            }
+
+            /// <summary>
+            /// This property is a wrapper around an internal PerformanceDataRecord object. For more details, see <see cref="PerformanceDataRecord.CpuUtilization"/>.
+            /// </summary>
+            public virtual float CpuUtilization
+            {
+                get { return updateResult.CpuUtilization; }
+                set
+                {
+                    updateResult.CpuUtilization = value;
+                    updateResult.ChangeFlags |= Provider.Feature.CpuUtilization;
+                }
+            }
+
+            /// <summary>
+            /// This property is a wrapper around an internal PerformanceDataRecord object. For more details, see <see cref="PerformanceDataRecord.GpuUtilization"/>.
+            /// </summary>
+            public virtual float GpuUtilization
+            {
+                get { return updateResult.GpuUtilization; }
+                set
+                {
+                    updateResult.GpuUtilization = value;
+                    updateResult.ChangeFlags |= Provider.Feature.GpuUtilization;
                 }
             }
 

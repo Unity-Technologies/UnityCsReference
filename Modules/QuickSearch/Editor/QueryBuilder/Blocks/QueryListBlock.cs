@@ -130,6 +130,7 @@ namespace UnityEditor.Search
         private QueryMarker m_Marker;
         Color? m_BackgroundColor;
         string m_IconName;
+        string m_DisplayName;
         string[] m_Choices;
 
         public QueryListMarkerBlock(IQuerySource source, string id, string name, string op, QueryMarker value)
@@ -166,7 +167,7 @@ namespace UnityEditor.Search
 
         public override string ToString()
         {
-            var markerReplacement = SearchUtils.GetListMarkerReplacementText(value, m_Choices, m_IconName, m_BackgroundColor);
+            var markerReplacement = SearchUtils.GetListMarkerReplacementText(value, m_Choices, m_IconName, m_BackgroundColor, m_DisplayName);
             return $"{id}{op}{markerReplacement}";
         }
 
@@ -199,7 +200,12 @@ namespace UnityEditor.Search
                     continue;
 
                 var argStr = (string)array[0];
-                if (argStr.StartsWith("#"))
+                if (TryExtractDisplayName(argStr, out var displayName))
+                {
+                    m_DisplayName = displayName;
+                    name = displayName;
+                }
+                else if (argStr.StartsWith("#"))
                 {
                     m_BackgroundColor = ExtractBackgroundColor(argStr);
                 }
@@ -210,6 +216,23 @@ namespace UnityEditor.Search
                         m_IconName = argStr;
                 }
             }
+        }
+
+        // Display name argument: name="Display Name" (the quotes are optional).
+        static bool TryExtractDisplayName(string arg, out string displayName)
+        {
+            displayName = null;
+            if (!arg.StartsWith(SearchUtils.listMarkerNameArgumentPrefix, StringComparison.Ordinal))
+                return false;
+
+            var nameValue = arg.Substring(SearchUtils.listMarkerNameArgumentPrefix.Length).Trim();
+            if (nameValue.Length >= 2 && nameValue[0] == '"' && nameValue[nameValue.Length - 1] == '"')
+                nameValue = nameValue.Substring(1, nameValue.Length - 2);
+            if (string.IsNullOrEmpty(nameValue))
+                return false;
+
+            displayName = nameValue;
+            return true;
         }
 
         static Color? ExtractBackgroundColor(string colorArg)

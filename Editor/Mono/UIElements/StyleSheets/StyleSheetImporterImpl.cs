@@ -1619,6 +1619,10 @@ namespace UnityEditor.UIElements.StyleSheets
                         parts[i] = new StyleSelectorPart { type = StyleSelectorType.RecursivePseudoClass };
                         break;
 
+                    case PseudoElementSelector:
+                        m_Errors.AddSemanticWarning(StyleSheetImportErrorCode.UnsupportedSelectorFormat, string.Format(glossary.unsupportedSelectorFormat, selectors.Text), m_CurrentLine);
+                        return false;
+
                     default:
                         parts[i] = new StyleSelectorPart { type = StyleSelectorType.Unknown };
                         break;

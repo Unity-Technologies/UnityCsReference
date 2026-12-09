@@ -54,6 +54,7 @@ internal class JobsProfiler : VisualElement
     VisualElement m_filterSpacer;
     long m_currentFrame = 0;
     bool m_disposed = false;
+    bool m_subscribed;
 
     internal event Action<int, int, int> sampleSelected;
     internal event Action sampleSelectionCleared;
@@ -149,6 +150,11 @@ internal class JobsProfiler : VisualElement
         UpdateSearchBarPosition();
     }
 
+    internal int cachedFrameCount
+    {
+        get { return m_frameCache.GetNumberOfFrames(); }
+    }
+
     internal void ClearCaches()
     {
         if (m_disposed)
@@ -198,19 +204,47 @@ internal class JobsProfiler : VisualElement
 
         Add(tree);
 
-        EditorApplication.update += Update;
         RegisterCallback<GeometryChangedEvent>(OnGeometryChangedEvent);
-
-        ProfilerDriver.profileCleared += ClearedProfile;
-
-        // Subscribe to color blind mode changes to refresh the view
-        JobsProfilerSettings.ColorBlindModeChanged += OnColorBlindModeChanged;
+        RegisterCallback<AttachToPanelEvent>(OnAttachToPanel);
         RegisterCallback<DetachFromPanelEvent>(OnDetachFromPanel);
+        ProfilerDriver.profileCleared += ClearedProfile;
+        Subscribe();
+    }
+
+    void Subscribe()
+    {
+        if (m_subscribed)
+            return;
+        m_subscribed = true;
+
+        EditorApplication.update += Update;
+        JobsProfilerSettings.ColorBlindModeChanged += OnColorBlindModeChanged;
+    }
+
+    void Unsubscribe()
+    {
+        if (!m_subscribed)
+            return;
+        m_subscribed = false;
+
+        EditorApplication.update -= Update;
+        JobsProfilerSettings.ColorBlindModeChanged -= OnColorBlindModeChanged;
+    }
+
+    void OnAttachToPanel(AttachToPanelEvent evt)
+    {
+        if (m_disposed)
+            return;
+
+        Subscribe();
+        m_timelineView.SetCurrentFrame((int)m_currentFrame);
+        m_timelineView.Update();
+        m_timelineView.MarkDirtyRepaint();
     }
 
     void OnDetachFromPanel(DetachFromPanelEvent evt)
     {
-        Cleanup();
+        Unsubscribe();
     }
 
     internal void Cleanup()
@@ -219,10 +253,10 @@ internal class JobsProfiler : VisualElement
             return;
         m_disposed = true;
 
-        EditorApplication.update -= Update;
+        Unsubscribe();
         ProfilerDriver.profileCleared -= ClearedProfile;
-        JobsProfilerSettings.ColorBlindModeChanged -= OnColorBlindModeChanged;
         UnregisterCallback<GeometryChangedEvent>(OnGeometryChangedEvent);
+        UnregisterCallback<AttachToPanelEvent>(OnAttachToPanel);
         UnregisterCallback<DetachFromPanelEvent>(OnDetachFromPanel);
         if (m_timelineView != null)
         {
@@ -274,6 +308,12 @@ internal class JobsProfilerViewController : ProfilerModuleViewController, IProfi
 
     void OnSampleSelected(int frameIndex, int threadIndex, int rawSampleIndex)
     {
+        if (frameIndex != (int)ProfilerWindow.selectedFrameIndex)
+        {
+            OnSampleSelectionCleared();
+            return;
+        }
+
         using (var frameData = ProfilerDriver.GetRawFrameDataView(frameIndex, threadIndex))
         {
             if (m_cpuModule == null || frameData == null || !frameData.valid)

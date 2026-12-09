@@ -49,6 +49,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
         Assembly = 0,
         CodeLocation,
         PerformanceCritical,
+        GeneratedSource,
         Num
     }
 
@@ -112,7 +113,8 @@ namespace Unity.ProjectAuditor.Editor.Modules
                 new PropertyDefinition { Type = PropertyType.Filename, Name = "Filename", LongName = "Filename and line number"},
                 new PropertyDefinition { Type = PropertyTypeUtil.FromCustom(CodeProperty.Assembly), Format = PropertyFormat.String, Name = "Assembly", LongName = "Managed Assembly name" },
                 new PropertyDefinition { Type = PropertyType.Descriptor, Name = "Descriptor", IsDefaultGroup = true},
-                new PropertyDefinition { Type = PropertyType.IsIgnored, Name = "Ignored"},
+                new PropertyDefinition { Type = PropertyType.IsIgnored, Name = "Ignored", IsHidden = true},
+                new PropertyDefinition { Type = PropertyTypeUtil.FromCustom(CodeProperty.GeneratedSource), Format = PropertyFormat.Bool, Name = "Generated", IsHidden = true},
             }
         };
 
@@ -494,6 +496,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
             // issues are merged and only reported once all builds are done.
             var issuesByKey = new Dictionary<string, ReportItem>();
             var mergedIssues = new List<ReportItem>();
+            var compiledAssemblies = new Dictionary<string, (MsBuildCompilation.CompilationAssembly Assembly, bool EditorAssembly)>();
 
             using (var cancellationSource = new CancellationTokenSource())
             {
@@ -560,6 +563,9 @@ namespace Unity.ProjectAuditor.Editor.Modules
                     if (errorCount > 0)
                         Debug.LogError($"Project Auditor: '{configuration}' compilation had {errorCount} error(s). See the Project Auditor report for details.");
 
+                    foreach (var compiledAssembly in compilationTask.Result.Assemblies)
+                        compiledAssemblies.TryAdd(compiledAssembly.OutputPath, (compiledAssembly, editorAssemblies));
+
                     var issues = new List<ReportItem>(compilationTask.Result.Assemblies.Length);
                     yield return AnalyzeCompilerMessages(context, compilationTask.Result, editorAssemblies, issues.Add);
 
@@ -582,10 +588,223 @@ namespace Unity.ProjectAuditor.Editor.Modules
                 }
             }
 
+            yield return AttachCallTrees(analysisParams, compiledAssemblies, mergedIssues, progress);
+
             if (mergedIssues.Count > 0)
                 analysisParams.OnIncomingIssues(mergedIssues);
 
             analysisParams.OnModuleCompleted?.Invoke(Name, analysisSucceeded ? AnalysisResult.Success : AnalysisResult.Failure, threadExecutionTimeMs);
+        }
+
+        // Roslyn diagnostics only have a file and a line, so the call graph comes from the published assemblies.
+        // Each code issue gets the call tree of the innermost method whose sequence points cover its line.
+        IEnumerator AttachCallTrees(AnalysisParams analysisParams, Dictionary<string, (MsBuildCompilation.CompilationAssembly Assembly, bool EditorAssembly)> compiledAssemblies, List<ReportItem> issues, IProgress progress)
+        {
+            AsyncProgressState progressState = progress?.Start($"Building Call Trees", compiledAssemblies.Values.Count);
+
+            // The traversal runs on a worker, so everything it needs from Unity or from report items is read here
+            var issuesByPath = new Dictionary<string, List<(ReportItem Issue, int Line, int Column)>>();
+            foreach (var issue in issues)
+            {
+                if (issue.Category != IssueCategory.Code || issue.Line <= 0 || string.IsNullOrEmpty(issue.RelativePath))
+                    continue;
+
+                if (!issuesByPath.TryGetValue(issue.RelativePath, out var pathIssues))
+                    issuesByPath.Add(issue.RelativePath, pathIssues = new List<(ReportItem, int, int)>());
+                pathIssues.Add((issue, issue.Line, issue.Location.Column));
+            }
+
+            if (issuesByPath.Count == 0)
+            {
+                progress?.Clear(progressState);
+                yield break;
+            }
+
+            var assemblyDirectories = new List<string>(AssemblyInfoProvider.GetPrecompiledAssemblyDirectories(PrecompiledAssemblyTypes.UserAssembly | PrecompiledAssemblyTypes.UnityEngine | PrecompiledAssemblyTypes.SystemAssembly | PrecompiledAssemblyTypes.UnityEditor));
+
+            // An assembly shared by the Editor and Player builds is compiled once per build, with different defines
+            var recordedCallsByAssembly = new Dictionary<string, HashSet<string>>();
+            foreach (var (assembly, _) in compiledAssemblies.Values)
+            {
+                if (!recordedCallsByAssembly.TryAdd(assembly.Name, null))
+                    recordedCallsByAssembly[assembly.Name] = new HashSet<string>();
+            }
+
+            var assembliesToScan = new List<(string Path, AssemblyInfo Info, HashSet<string> RecordedCalls)>();
+            foreach (var (assembly, editorAssembly) in compiledAssemblies.Values)
+            {
+                // The MSBuild entry point project references every assembly but has no code of its own
+                if (assembly.Name == "Main.EntryPoint" || !File.Exists(assembly.OutputPath))
+                    continue;
+
+                var assemblyInfo = AssemblyInfoProvider.GetAssemblyInfoFromAssemblyName(assembly.Name, editorAssembly, reportErrors: false);
+                // Resolving symlinks is only safe on the main thread
+                if (!string.IsNullOrEmpty(assemblyInfo.PackageResolvedPath))
+                    assemblyInfo.PackageSymlinkResolvedPath ??= PathUtils.ReplaceSeparators(Unsupported.ResolveSymlinks(assemblyInfo.PackageResolvedPath));
+
+                assemblyDirectories.Add(Path.GetDirectoryName(assembly.OutputPath));
+                assembliesToScan.Add((assembly.OutputPath, assemblyInfo, recordedCallsByAssembly[assembly.Name]));
+            }
+
+            var innermostMethods = new Dictionary<ReportItem, ((int Lines, int Columns) Span, CallTreeNode Node)>();
+            m_AssemblyAnalysisThread = new Thread(() =>
+            {
+                try
+                {
+                    using (var assemblyResolver = new DefaultAssemblyResolver())
+                    {
+                        foreach (var directory in assemblyDirectories)
+                            assemblyResolver.AddSearchDirectory(directory);
+
+                        foreach (var (assemblyPath, assemblyInfo, recordedCalls) in assembliesToScan)
+                        {
+                            if (AdvanceAsyncProgress(progress, progressState, assemblyInfo.Name) == false)
+                                break;
+
+                            RecordCalls(assemblyPath, assemblyInfo, analysisParams, assemblyResolver, progress, issuesByPath, innermostMethods, recordedCalls);
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    innermostMethods.Clear();
+                    Debug.LogError($"[{ProjectAuditor.DisplayName}] Call tree analysis failed: {e}");
+                }
+            });
+            m_AssemblyAnalysisThread.Name = "Call Tree Analysis";
+            m_AssemblyAnalysisThread.Priority = ThreadPriority.BelowNormal;
+            m_AssemblyAnalysisThread.Start();
+
+            while (m_AssemblyAnalysisThread.IsAlive)
+                yield return new WaitForEndOfFrame();
+            m_AssemblyAnalysisThread.Join();
+
+            if (!(progress?.IsCancelled ?? false))
+            {
+                foreach (var (issue, (_, node)) in innermostMethods)
+                    issue.Dependencies = node;
+            }
+
+            progress?.Clear(progressState);
+        }
+
+        // Sequence point ends are exclusive. A diagnostic without a column is matched by line alone.
+        static bool SequencePointContains(SequencePoint sequencePoint, int line, int column)
+        {
+            if (line < sequencePoint.StartLine || line > sequencePoint.EndLine)
+                return false;
+
+            if (column <= 0)
+                return true;
+
+            if (line == sequencePoint.StartLine && column < sequencePoint.StartColumn)
+                return false;
+
+            return line != sequencePoint.EndLine || column < sequencePoint.EndColumn;
+        }
+
+        // Runs on a worker thread: it must not call Unity APIs or read report items
+        void RecordCalls(string assemblyPath, AssemblyInfo assemblyInfo, AnalysisParams analysisParams, IAssemblyResolver assemblyResolver, IProgress progress, Dictionary<string, List<(ReportItem Issue, int Line, int Column)>> issuesByPath, Dictionary<ReportItem, ((int Lines, int Columns) Span, CallTreeNode Node)> innermostMethods, HashSet<string> recordedCalls)
+        {
+            try
+            {
+                using (var assembly = AssemblyDefinition.ReadAssembly(assemblyPath,
+                    new ReaderParameters { ReadSymbols = true, AssemblyResolver = assemblyResolver, MetadataResolver = new MetadataResolverWithCache(assemblyResolver) }))
+                {
+                    var resolvedPaths = new Dictionary<string, string>();
+                    foreach (var typeDefinition in CodeAnalysis.MonoCecilHelper.AggregateAllTypeDefinitions(assembly.MainModule.Types))
+                    {
+                        var isPerformanceCriticalType = IsPerformanceCriticalType(typeDefinition);
+                        foreach (var methodDefinition in typeDefinition.Methods)
+                        {
+                            if (progress?.IsCancelled ?? false)
+                                return;
+
+                            if (!methodDefinition.HasBody || !methodDefinition.DebugInformation.HasSequencePoints)
+                                continue;
+
+                            if (methodDefinition.DeclaringType.FullName.StartsWith("Unity.Burst.Editor.BurstDisassembler"))
+                                continue;
+
+                            var sequencePoints = methodDefinition.DebugInformation.SequencePoints;
+                            if (!GeneratedCodePathFilter(sequencePoints[0].Document.Url, analysisParams.OwnerFlags))
+                                continue;
+
+                            var isPerformanceCriticalContext = isPerformanceCriticalType && IsPerformanceCriticalMethod(methodDefinition);
+
+                            CallTreeNode node = null;
+                            foreach (var sequencePoint in sequencePoints)
+                            {
+                                if (sequencePoint.IsHidden)
+                                    continue;
+
+                                var url = sequencePoint.Document.Url;
+                                if (!resolvedPaths.TryGetValue(url, out var relativePath))
+                                    resolvedPaths.Add(url, relativePath = AssemblyInfoProvider.ResolveAssetPath(assemblyInfo, url));
+
+                                if (!issuesByPath.TryGetValue(relativePath, out var pathIssues))
+                                    continue;
+
+                                foreach (var (issue, line, column) in pathIssues)
+                                {
+                                    if (!SequencePointContains(sequencePoint, line, column))
+                                        continue;
+
+                                    // A lambda on the same line as its enclosing statement is only told apart by its columns
+                                    var span = (Lines: sequencePoint.EndLine - sequencePoint.StartLine, Columns: sequencePoint.EndLine == sequencePoint.StartLine ? sequencePoint.EndColumn - sequencePoint.StartColumn : 0);
+                                    if (innermostMethods.TryGetValue(issue, out var innermost) && innermost.Span.CompareTo(span) <= 0)
+                                        continue;
+
+                                    node ??= new CallTreeNode(methodDefinition)
+                                    {
+                                        PerfCriticalContext = isPerformanceCriticalContext,
+                                        Location = new Location(() => AssemblyInfoProvider.ResolveAssetPath(assemblyInfo, url), sequencePoint.StartLine)
+                                    };
+                                    innermostMethods[issue] = (span, node);
+                                }
+                            }
+
+                            var lastSequencePointIndex = 0;
+                            foreach (var instruction in methodDefinition.Body.Instructions)
+                            {
+                                if (instruction.OpCode != OpCodes.Call && instruction.OpCode != OpCodes.Callvirt)
+                                    continue;
+
+                                var callee = (MethodReference)instruction.Operand;
+
+                                // A variant of the assembly that was already scanned recorded this call site
+                                if (recordedCalls != null && !recordedCalls.Add($"{methodDefinition.FastFullName()}|{instruction.Offset}|{callee.FastFullName()}"))
+                                    continue;
+
+                                // instructions and sequence points are in offset order
+                                SequencePoint sequencePoint = null;
+                                for (var i = lastSequencePointIndex; i < sequencePoints.Count; i++)
+                                {
+                                    if (instruction.Offset < sequencePoints[i].Offset)
+                                        break;
+                                    sequencePoint = sequencePoints[i];
+                                    lastSequencePointIndex = i;
+                                }
+
+                                Location location = null;
+                                if (sequencePoint != null)
+                                {
+                                    var documentUrl = sequencePoint.Document.Url;
+                                    location = new Location(() => AssemblyInfoProvider.ResolveAssetPath(assemblyInfo, documentUrl), sequencePoint.IsHidden ? 0 : sequencePoint.StartLine);
+                                }
+
+                                analysisParams.DependencyCrawler.AddToCodeCache(callee, methodDefinition, location, isPerformanceCriticalContext);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (FileNotFoundException ex)
+            {
+                // Failed to find the PDB file, log it and move on
+                if (!assemblyInfo.IsUnityInternalAssembly)
+                    Debug.LogWarning(ex.Message);
+            }
         }
 
         static void MergeIssues(ReportItem existingIssue, ReportItem otherIssue)
@@ -1013,20 +1232,29 @@ namespace Unity.ProjectAuditor.Editor.Modules
 
                 bool handled = false;
                 var relativePath = ResolveCompilerMessagePath(assemblyInfo, message.File);
+                var isGeneratedFile = GetGeneratedCodeOwner(message.File) != OwnerFlags.None;
+                var isExcludedGeneratedFile = !GeneratedCodePathFilter(message.File, context.Params.OwnerFlags);
 
                 foreach (var analyzer in m_CompilerMessageAnalyzers)
                 {
+					if (handled && isExcludedGeneratedFile)
+                        break;
+						
                     foreach (var issue in analyzer.Analyze(messageContext))
                     {
                         handled = true;
+
+                        if (isExcludedGeneratedFile)
+                            break;
+
                         onAddIssue.Invoke(issue
-                            .WithLocation(relativePath, message.Line)
-                            .WithCustomProperties([assemblyInfo.Name, assemblyInfo.GetTypeString(), false]));
+                            .WithLocation(relativePath, message.Line, logMessage.ColumnNumber)
+                            .WithCustomProperties([assemblyInfo.Name, assemblyInfo.GetTypeString(), false, isGeneratedFile]));
                     }
                 }
 
                 // If no analyzer handled the message, add it to the list of code compiler messages
-                if (!handled)
+                if (!handled && !isExcludedGeneratedFile)
                 {
                     onAddIssue.Invoke(context.CreateInsight(IssueCategory.CodeCompilerMessage, message.Message)
                         .WithLocation(relativePath, message.Line)
@@ -1157,15 +1385,79 @@ namespace Unity.ProjectAuditor.Editor.Modules
             return true;
         }
 
-        internal static bool IsGeneratedCodePath(string path)
+        // True unless the path is generated code whose owner isn't selected in ownerFlags
+        internal static bool GeneratedCodePathFilter(string path, OwnerFlags ownerFlags)
         {
-            if (path.IndexOf("Unity.SourceGenerator", StringComparison.OrdinalIgnoreCase) >= 0)
-                return true;
+            var owner = GetGeneratedCodeOwner(path);
+            return owner == OwnerFlags.None || (ownerFlags & owner) != 0;
+        }
 
-            // Source generators run during compilation emit their output under the Bee build artifacts
+        // Returns None for code that isn't generated, otherwise the owner of the generator that emitted it.
+        // Bee names generated files <hash>.dag/<generatorAssembly>/<generatorType>/<file>, and MSBuild
+        // Temp/GeneratedCode/<assembly>/<generatorAssembly>/<generatorType>/<file>. Without an output folder,
+        // Roslyn names generated files <generatorAssembly>/<generatorType>/<hintName>, which is only recognized
+        // when the generator is a known analyzer DLL or Unity's.
+        internal static OwnerFlags GetGeneratedCodeOwner(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return OwnerFlags.None;
+
+            if (path.IndexOf("Unity.SourceGenerator", StringComparison.OrdinalIgnoreCase) >= 0)
+                return OwnerFlags.Unity;
+
             var normalizedPath = PathUtils.ReplaceSeparators(path);
-            return normalizedPath.Contains("Library/Bee/artifacts/", StringComparison.OrdinalIgnoreCase) ||
-                normalizedPath.Contains("Library/BeeAssemblyBuilder/artifacts/", StringComparison.OrdinalIgnoreCase);
+            string generatorAssembly;
+            if (normalizedPath.Contains("Library/Bee/artifacts/", StringComparison.OrdinalIgnoreCase) ||
+                normalizedPath.Contains("Library/BeeAssemblyBuilder/artifacts/", StringComparison.OrdinalIgnoreCase))
+            {
+                generatorAssembly = GetPathSegmentAfter(normalizedPath, ".dag/", 0);
+            }
+            else if (normalizedPath.Contains("Temp/GeneratedCode/", StringComparison.OrdinalIgnoreCase))
+            {
+                generatorAssembly = GetPathSegmentAfter(normalizedPath, "Temp/GeneratedCode/", 1);
+            }
+            else if (!Path.IsPathRooted(normalizedPath) && GetPathSegmentAfter(normalizedPath, string.Empty, 1) != null)
+            {
+                generatorAssembly = GetPathSegmentAfter(normalizedPath, string.Empty, 0);
+                if (!IsGeneratorAssembly(generatorAssembly))
+                    return OwnerFlags.None;
+            }
+            else
+            {
+                return OwnerFlags.None;
+            }
+
+            // Generated code we can't attribute is treated as Unity's, as all generated code was before
+            if (string.IsNullOrEmpty(generatorAssembly))
+                return OwnerFlags.Unity;
+
+            // A generator is Unity's if it ships in a Unity package, or is built into the editor
+            if (RoslynAnalyzerAssetWatcher.TryGetAnalyzerDllPath(generatorAssembly, out var generatorDllPath))
+                return generatorDllPath.Contains("com.unity.", StringComparison.Ordinal) ? OwnerFlags.Unity : OwnerFlags.User;
+
+            return generatorAssembly.StartsWith("Unity.", StringComparison.Ordinal) ? OwnerFlags.Unity : OwnerFlags.User;
+        }
+
+        static bool IsGeneratorAssembly(string assemblyName) =>
+            RoslynAnalyzerAssetWatcher.TryGetAnalyzerDllPath(assemblyName, out _) || assemblyName.StartsWith("Unity.", StringComparison.Ordinal);
+
+        static string GetPathSegmentAfter(string path, string marker, int segmentsToSkip)
+        {
+            var markerIndex = path.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (markerIndex < 0)
+                return null;
+
+            var start = markerIndex + marker.Length;
+            for (var i = 0; i < segmentsToSkip; ++i)
+            {
+                var separatorIndex = path.IndexOf('/', start);
+                if (separatorIndex < 0)
+                    return null;
+                start = separatorIndex + 1;
+            }
+
+            var end = path.IndexOf('/', start);
+            return end < 0 ? null : path.Substring(start, end - start);
         }
 
         void AnalyzePrecompiledAssemblies(AnalysisParams analysisParams, List<string> precompiledAssemblyPaths, Action<ReportItem> onIssueFound, IProgress progress, AsyncProgressState progressState)
@@ -1255,9 +1547,9 @@ namespace Unity.ProjectAuditor.Editor.Modules
                             if (!methodDefinition.DebugInformation.HasSequencePoints)
                                 continue;
 
-                            // skip generated code (we could add a CodeAnalysisFlag for these if we wanted to include them)
+                            // skip generated code from owners that weren't selected
                             var path = methodDefinition.DebugInformation.SequencePoints[0].Document.Url;
-                            if (IsGeneratedCodePath(path))
+                            if (!GeneratedCodePathFilter(path, analysisParams.OwnerFlags))
                                 continue;
 
                             // Unity forwards some package types to the default assemblies during compilation. Filter those separately from AssemblyPackageFilter.
@@ -1269,7 +1561,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
 
                             var isPerformanceCriticalContext = isPerformanceCriticalType && IsPerformanceCriticalMethod(methodDefinition);
 
-                            AnalyzeMethodBody(assemblyInfo, methodDefinition, assemblyUserData, isPerformanceCriticalContext, analysisParams.DependencyCrawler, onIssueFound);
+                            AnalyzeMethodBody(assemblyInfo, methodDefinition, assemblyUserData, isPerformanceCriticalContext, analysisParams.OwnerFlags, analysisParams.DependencyCrawler, onIssueFound);
                         }
                     }
                 }
@@ -1282,7 +1574,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
             }
         }
 
-        void AnalyzeMethodBody(AssemblyInfo assemblyInfo, MethodDefinition caller, object[] assemblyUserData, bool perfCriticalContext, DependencyCrawler callCrawler, Action<ReportItem> onIssueFound)
+        void AnalyzeMethodBody(AssemblyInfo assemblyInfo, MethodDefinition caller, object[] assemblyUserData, bool perfCriticalContext, OwnerFlags ownerFlags, DependencyCrawler callCrawler, Action<ReportItem> onIssueFound)
         {
             var callerNode = new CallTreeNode(caller)
             {
@@ -1306,7 +1598,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
 
                     reportItemBuilder.WithDependencies(callerNode);
                     reportItemBuilder.WithLocation(new Location(() => AssemblyInfoProvider.ResolveAssetPath(assemblyInfo, s.Document.Url), s.IsHidden ? 0 : s.StartLine));
-                    reportItemBuilder.WithCustomProperties([assemblyInfo.Name, assemblyInfo.GetTypeString(), perfCriticalContext]);
+                    reportItemBuilder.WithCustomProperties([assemblyInfo.Name, assemblyInfo.GetTypeString(), perfCriticalContext, GetGeneratedCodeOwner(s.Document.Url) != OwnerFlags.None]);
 
                     onIssueFound(reportItemBuilder);
                 }
@@ -1315,6 +1607,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
             var lastSequencePointIndex = 0;
             Document lastDocument = null;
             var isGeneratedDocument = false;
+            var isExcludedDocument = false;
             var instructions = caller.Body.Instructions;
             for (var i = 0; i < instructions.Count; i++)
             {
@@ -1371,11 +1664,12 @@ namespace Unity.ProjectAuditor.Editor.Modules
                 if (s != null && s.Document != lastDocument)
                 {
                     lastDocument = s.Document;
-                    isGeneratedDocument = IsGeneratedCodePath(lastDocument.Url);
+                    isGeneratedDocument = GetGeneratedCodeOwner(lastDocument.Url) != OwnerFlags.None;
+                    isExcludedDocument = !GeneratedCodePathFilter(lastDocument.Url, ownerFlags);
                 }
 
                 // skip analyzers if we are not interested in reporting issues, or have no analyzers
-                if (onIssueFound == null || analyzers == null || isGeneratedDocument)
+                if (onIssueFound == null || analyzers == null || isExcludedDocument)
                     continue;
 
                 var context = new InstructionAnalysisContext
@@ -1393,7 +1687,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
                         onIssueFound(reportItemBuilder
                             .WithDependencies(callerNode)
                             .WithLocation(location)
-                            .WithCustomProperties([assemblyInfo.Name, assemblyInfo.GetTypeString(), perfCriticalContext]));
+                            .WithCustomProperties([assemblyInfo.Name, assemblyInfo.GetTypeString(), perfCriticalContext, isGeneratedDocument]));
                     }
                 }
             }

@@ -904,7 +904,11 @@ namespace UnityEditor.UIElements
 
                 // Check type is compatible
                 var expectedObjectType = uxmlObjectDescription.isList ? uxmlObjectDescription.type.GetArrayOrListElementType() : uxmlObjectDescription.type;
-                if (uxmlObjectType == null || expectedObjectType.IsAssignableFrom(uxmlObjectType))
+                if (uxmlObjectType == null)
+                    return uxmlObjectDescription;
+
+                var memberType = uxmlObjectDescription.uxmlObjectMemberType;
+                if (expectedObjectType.IsAssignableFrom(uxmlObjectType) && (memberType == null || uxmlObjectType.DeclaringType != null && memberType.IsAssignableFrom(uxmlObjectType.DeclaringType)))
                     return uxmlObjectDescription;
             }
             return null;

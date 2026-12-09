@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 
 using Unity.Collections;
 using UnityEngine;
@@ -74,7 +75,7 @@ namespace Unity.U2D.Physics
         public readonly PhysicsHandle physicsHandle => m_PhysicsHandle;
 
         /// <undoc/>
-        public override readonly string ToString() => m_PhysicsHandle.ToString();
+        public override readonly string ToString() => $"{m_PhysicsHandle}, isValid={isValid}";
 
         #endregion
 
@@ -245,6 +246,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public Color32 customColor { readonly get => m_CustomColor; set => m_CustomColor = value; }
 
+            /// <undoc/>
+            public override readonly string ToString() => $"friction={m_Friction}, bounciness={m_Bounciness}";
+
             #region Internal
 
             [SerializeField] [Min(0.0f)] float m_Friction;
@@ -389,6 +393,9 @@ namespace Unity.U2D.Physics
                 /// </summary>
                 public readonly bool speculative => totalNormalImpulse == 0.0f;
 
+                /// <undoc/>
+                public override readonly string ToString() => $"point={m_PointA}, separation={m_Separation}";
+
                 #region Internal
 
                 // Field order mirrors the native b2ManifoldPoint memory layout exactly and must change with it.
@@ -470,6 +477,9 @@ namespace Unity.U2D.Physics
                 /// </summary>
                 public readonly int speculativePointCount => (m_ContactInfo0.speculative ? 1 : 0) + (m_ContactInfo1.speculative ? 1 : 0);
 
+                /// <undoc/>
+                public override readonly string ToString() => base.ToString();
+
                 #region Internal
 
                 ManifoldPoint m_ContactInfo0;
@@ -510,6 +520,9 @@ namespace Unity.U2D.Physics
                     throw new IndexOutOfRangeException($"{index} must be in the range [0, 1]");
                 }
             }
+
+            /// <undoc/>
+            public override readonly string ToString() => $"pointCount={m_PointCount}, normal={m_Normal}";
 
             #region Internal
 
@@ -591,6 +604,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public readonly ContactManifold manifold => m_Manifold;
 
+            /// <undoc/>
+            public override string ToString() => $"shapeA=({m_ShapeA}), shapeB=({m_ShapeB})";
+
             #region Internal
 
             readonly ContactId m_ContactId;
@@ -616,7 +632,7 @@ namespace Unity.U2D.Physics
             private readonly Int32 m_GenerationId;
 
             /// <undoc/>
-            public override readonly string ToString() => $"index={m_IndexId}, world={m_WorldId}, generation={m_GenerationId}";
+            public override readonly string ToString() => $"index={m_IndexId}, world={m_WorldId}, generation={m_GenerationId}, isValid={isValid}";
 
             #endregion
 
@@ -949,6 +965,9 @@ namespace Unity.U2D.Physics
             /// </remarks>
             public readonly bool CanContact(ContactFilter filter) => PhysicsShape_ContactFilter_CanContact(this, filter);
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField] internal PhysicsMask m_Categories;
@@ -1070,6 +1089,26 @@ namespace Unity.U2D.Physics
                 throw new IndexOutOfRangeException($"{count} must be in the range [1, {PhysicsConstants.MaxPolygonVertices}]");
             }
 
+            /// <undoc/>
+            public override readonly string ToString() => ToString(PhysicsConstants.MaxPolygonVertices);
+
+            // Formats the first vertices up to the specified count, clamped to the array size so it never throws.
+            internal readonly string ToString(int count)
+            {
+                var vertices = MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in m_Vertex0), Mathf.Clamp(count, 0, PhysicsConstants.MaxPolygonVertices));
+                var builder = new StringBuilder("[");
+
+                for (var i = 0; i < vertices.Length; ++i)
+                {
+                    if (i > 0)
+                        builder.Append(", ");
+
+                    builder.Append(vertices[i]);
+                }
+
+                return builder.Append(']').ToString();
+            }
+
             #region Internal
 
             [SerializeField] internal Vector2 m_Vertex0;
@@ -1112,6 +1151,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public bool clipVelocity { readonly get => m_ClipVelocity; set => m_ClipVelocity = value; }
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField][Min(0f)] float m_PushLimit;
@@ -1140,6 +1182,9 @@ namespace Unity.U2D.Physics
             /// The collision normal at the collision point on the shape.
             /// </summary>
             public readonly Vector2 normal => m_Normal;
+
+            /// <undoc/>
+            public override string ToString() => base.ToString();
 
             #region Internal
 
@@ -1372,6 +1417,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             /// <returns>The span representing the vertices in the convex-hull.</returns>
             public readonly Span<Vector2> AsSpan() => vertices.AsSpan(m_Count);
+
+            /// <undoc/>
+            public override readonly string ToString() => $"shapeType={m_ShapeType}, count={m_Count}, vertices={m_Vertices.ToString(m_Count)}, radius={m_Radius}";
 
             #region Internal
 
@@ -1963,7 +2011,7 @@ namespace Unity.U2D.Physics
         public readonly float tangentSpeed { get => PhysicsShape_GetTangentSpeed(this); set => PhysicsShape_SetTangentSpeed(this, value); }
 
         /// <summary>
-        /// Custom debug draw color. Any color value other than <see cref="UnityEngine.Color.clear"/> (RGBA=0) will be used to render the shape..
+        /// Custom debug draw color. Any color value other than <see cref="UnityEngine.Color.clear"/> (RGBA=0) will be used to render the shape.
         /// This value is passed back when using the <see cref="PhysicsWorld"/> drawing.
         /// The alpha value here is always ignored.
         /// This is assigned to the current <see cref="PhysicsShape.surfaceMaterial"/>.

@@ -16,7 +16,7 @@ namespace UnityEngine.TextCore.Text
 
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         [NativeMethod(Name = "TextEditingService::SetText")]
-        internal static extern bool SetText(IntPtr textGenerationInfo, string text);
+        internal static extern bool SetText(IntPtr textGenerationInfo, ReadOnlySpan<char> text);
 
         [NativeMethod(Name = "TextEditingService::DeleteSelection")]
         internal static extern int DeleteSelection(IntPtr textGenerationInfo);
@@ -37,7 +37,7 @@ namespace UnityEngine.TextCore.Text
         internal static extern int DeleteLineBack(IntPtr textGenerationInfo);
 
         [NativeMethod(Name = "TextEditingService::ReplaceSelection")]
-        internal static extern int ReplaceSelection(IntPtr textGenerationInfo, string replace);
+        internal static extern int ReplaceSelection(IntPtr textGenerationInfo, ReadOnlySpan<char> replace);
 
         [NativeMethod(Name = "TextEditingService::RestoreCursorState")]
         internal static extern void RestoreCursorState(IntPtr textGenerationInfo);

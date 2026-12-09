@@ -135,7 +135,7 @@ namespace UnityEditor
 
         internal static AnalyticsResult SendEventBuildPackageList(object parameters)
         {
-            return EditorAnalytics.SendEvent("buildPackageList", parameters, SendEventOptions.kAppendBuildGuid | SendEventOptions.kAppendBuildTarget);
+            return EditorAnalytics.SendEventWithVersion("buildPackageList", parameters, 2, SendEventOptions.kAppendBuildGuid | SendEventOptions.kAppendBuildTarget);
         }
 
         internal static AnalyticsResult SendEventBuildTargetPermissions(object parameters)

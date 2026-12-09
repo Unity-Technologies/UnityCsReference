@@ -395,6 +395,7 @@ namespace UnityEditor
 
         internal const int kNavMeshLodFirst = -1;
         internal const int kNavMeshLodLast = int.MaxValue;
+        internal const string kNotAppliedHelp = "Not applied to the Terrain yet. Press Apply to use this tree.";
 
         public GameObject   m_Tree;
         public float        m_BendFactor;
@@ -410,11 +411,10 @@ namespace UnityEditor
             minSize = new Vector2(400, 150);
         }
 
-        private static bool IsValidTree(GameObject tree, int prototypeIndex, Terrain terrain)
+        private static bool IsValidTree(GameObject tree, int prototypeIndex, TreePrototype[] prototypes)
         {
             if (tree == null)
                 return false;
-            var prototypes = terrain.terrainData.treePrototypes;
             for (int i = 0; i < prototypes.Length; ++i)
             {
                 if (i != prototypeIndex && prototypes[i].m_Prefab == tree)
@@ -447,20 +447,48 @@ namespace UnityEditor
                 m_PrototypeCount =  treePrototypes.Length;
             }
 
-            m_IsValidTree = IsValidTree(m_Tree, m_PrototypeIndex, terrain);
+            m_IsValidTree = IsValidTree(m_Tree, m_PrototypeIndex, base.terrain.terrainData.treePrototypes);
 
             OnWizardUpdate();
         }
 
+        // Returns true if the edited tree moved or went missing, or if adding or removing other trees changed whether
+        // the chosen prefab is already used by another prototype.
         private bool UpdatePrototypeIndex()
         {
-            if (m_PrototypeIndex == -1 || terrainData == null)
+            if (terrainData == null)
                 return false;
-            if (!UpdateEditedPrototype(terrainData.treePrototypes, ref m_EditedPrototype, ref m_PrototypeIndex, ref m_PrototypeCount, ref m_EditedPrototypeMissing, (a, b) => a.Equals(b)))
-                return false;
+            TreePrototype[] prototypes = terrainData.treePrototypes;
+            bool moved = m_PrototypeIndex != -1
+                && UpdateEditedPrototype(prototypes, ref m_EditedPrototype, ref m_PrototypeIndex, ref m_PrototypeCount, ref m_EditedPrototypeMissing, (a, b) => a.Equals(b));
 
-            m_IsValidTree = IsValidTree(m_Tree, m_PrototypeIndex, terrain);
-            return true;
+            bool wasValidTree = m_IsValidTree;
+            m_IsValidTree = IsValidTree(m_Tree, m_PrototypeIndex, prototypes);
+            return moved || m_IsValidTree != wasValidTree;
+        }
+
+        // The window applies edits as they happen. Writing an unchanged prototype would still mark the scene as modified.
+        // Call after UpdatePrototypeIndex has found the edited prototype, which then matches the one on the terrain.
+        private bool DiffersFromEditedPrototype()
+        {
+            return m_EditedPrototype.prefab != m_Tree || m_EditedPrototype.bendFactor != m_BendFactor || m_EditedPrototype.navMeshLod != m_NavMeshLod;
+        }
+
+        // Called on every redraw, so changes made to the prototypes outside this window show up in its error state.
+        internal void RefreshFromTerrain()
+        {
+            if (UpdatePrototypeIndex())
+            {
+                UpdateErrorState();
+                UpdateNotAppliedHelp();
+            }
+        }
+
+        // Edits apply as they happen, except a prefab chosen while another tree used it. Once that tree is removed the
+        // choice becomes valid but stays unapplied until Apply, so say so instead of letting a close discard it silently.
+        void UpdateNotAppliedHelp()
+        {
+            helpString = isValid && m_PrototypeIndex != -1 && DiffersFromEditedPrototype() ? kNotAppliedHelp : "";
         }
 
         void DoApply()
@@ -514,8 +542,7 @@ namespace UnityEditor
 
         protected override bool DrawWizardGUI()
         {
-            if (UpdatePrototypeIndex())
-                UpdateErrorState();
+            RefreshFromTerrain();
 
             EditorGUI.BeginChangeCheck();
 
@@ -562,7 +589,7 @@ namespace UnityEditor
             bool changed = EditorGUI.EndChangeCheck();
 
             if (changed)
-                m_IsValidTree = IsValidTree(m_Tree, m_PrototypeIndex, terrain);
+                m_IsValidTree = IsValidTree(m_Tree, m_PrototypeIndex, terrainData.treePrototypes);
             return changed;
         }
 
@@ -592,8 +619,9 @@ namespace UnityEditor
             UpdatePrototypeIndex();
             UpdateErrorState();
 
-            if (isValid && m_PrototypeIndex != -1)
+            if (isValid && m_PrototypeIndex != -1 && DiffersFromEditedPrototype())
                 DoApply();
+            UpdateNotAppliedHelp();
         }
     }
 

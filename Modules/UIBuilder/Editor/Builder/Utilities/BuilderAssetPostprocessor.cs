@@ -111,9 +111,20 @@ namespace Unity.UI.Builder
             if (!importedAssetsContainBuilderFile)
                 return;
 
+            // Style sheets go first: processing a document clears the backups its style sheets are compared against.
+            DispatchPerFile(importedAssets, styleSheets: true);
+            DispatchPerFile(importedAssets, styleSheets: false);
+        }
+
+        static void DispatchPerFile(string[] importedAssets, bool styleSheets)
+        {
             foreach (string assetPath in importedAssets)
             {
                 if (!IsBuilderFile(assetPath))
+                    continue;
+
+                var isStyleSheet = !assetPath.EndsWith(BuilderConstants.UxmlExtension, StringComparison.OrdinalIgnoreCase);
+                if (isStyleSheet != styleSheets)
                     continue;
 
                 foreach (var processor in m_PerFileProcessors)

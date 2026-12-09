@@ -161,7 +161,12 @@ namespace UnityEditor.UIElements.Debugger
             if (target == null)
                 return;
 
-            var value = attribute.GetSerializedValue(m_Host.data);
+            if (!attribute.TryConvertFromSerializedFieldValue(attribute.GetSerializedValue(m_Host.data), out var value))
+            {
+                Debug.LogWarning($"Invalid type for '{attribute.name}'.");
+                return;
+            }
+
             if (attribute.TryGetValueFromObject(target, out var liveValue) && UxmlAttributeComparison.ObjectEquals(value, liveValue))
                 return;
 

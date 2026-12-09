@@ -26,6 +26,8 @@ namespace UnityEditor.UIElements
         string m_BindingPath;
         bool? m_IsUnityObject;
         bool? m_IsList;
+        Type m_UxmlObjectMemberType;
+        bool m_HasUxmlObjectMemberType;
         bool? m_IsUxmlObject;
         bool m_DefaultValueSet;
 
@@ -181,6 +183,27 @@ namespace UnityEditor.UIElements
         /// </summary>
         public Type elementType { get; set; }
 
+        internal Type uxmlObjectMemberType
+        {
+            get
+            {
+                if (!m_HasUxmlObjectMemberType)
+                {
+                    // The serialized field type loses interfaces, so query the source member.
+                    Type memberType = null;
+                    if (objectField is PropertyInfo propertyField)
+                        memberType = propertyField.PropertyType;
+                    else if (objectField is FieldInfo fieldInfo)
+                        memberType = fieldInfo.FieldType;
+
+                    m_UxmlObjectMemberType = isList ? memberType?.GetArrayOrListElementType() : memberType;
+                    m_HasUxmlObjectMemberType = true;
+                }
+
+                return m_UxmlObjectMemberType;
+            }
+        }
+
         /// <summary>
         /// The UxmlObject types that can be applied to this attribute.
         /// </summary>
@@ -216,15 +239,7 @@ namespace UnityEditor.UIElements
                         acceptedTypes.Add(uxmlSerializedDataType);
                     }
 
-                    // We need to query the source data as the type may be an interface which we dont store in the serialized data.
-                    Type uxmlObjectType = null;
-                    if (objectField is PropertyInfo propertyField)
-                        uxmlObjectType = propertyField.PropertyType;
-                    else if (objectField is FieldInfo fieldInfo)
-                        uxmlObjectType = fieldInfo.FieldType;
-
-                    if (isList)
-                        uxmlObjectType = uxmlObjectType.GetArrayOrListElementType();
+                    var uxmlObjectType = uxmlObjectMemberType;
 
                     var foundTypes = TypeCache.GetTypesDerivedFrom(uxmlObjectType);
 
@@ -418,6 +433,30 @@ namespace UnityEditor.UIElements
                 return stringValue;
 
             return value;
+        }
+
+        public bool TryConvertFromSerializedFieldValue(object value, out object result)
+        {
+            result = value;
+            if (type != typeof(Type) || serializedField.FieldType != typeof(string) || value is not string stringValue)
+                return true;
+
+            if (stringValue.Length == 0)
+            {
+                result = null;
+                return true;
+            }
+
+            var conversion = UxmlAttributeConverter.TryConvertFromString(typeof(Type), stringValue, default, out var converted);
+            if (!conversion.success)
+                return false;
+
+            var baseType = serializedField.GetCustomAttribute<UxmlTypeReferenceAttribute>()?.baseType;
+            if (baseType != null && converted is Type convertedType && !baseType.IsAssignableFrom(convertedType))
+                return false;
+
+            result = converted;
+            return true;
         }
 
         public void SetSerializedValue(object uxmlSerializedData, object value)

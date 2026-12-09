@@ -331,6 +331,9 @@ namespace Unity.U2D.Physics
                 collisionResults = false
             };
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField] CapsuleGeometry m_Geometry;
@@ -374,6 +377,9 @@ namespace Unity.U2D.Physics
             /// Dispose of any allocated memory for the collision results.
             /// </summary>
             public void Dispose() => m_CollisionResults.Dispose();
+
+            /// <undoc/>
+            public override string ToString() => base.ToString();
 
             #region Internal
 
@@ -451,6 +457,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public static readonly QueryFilter defaultFilter = Everything;
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField] internal PhysicsMask m_Categories;
@@ -475,6 +484,9 @@ namespace Unity.U2D.Physics
             /// Check if the result is valid.
             /// </summary>
             public readonly bool isValid => m_Shape.isValid;
+
+            /// <undoc/>
+            public override string ToString() => $"shape=({m_Shape})";
 
             #region Internal
 
@@ -573,6 +585,9 @@ namespace Unity.U2D.Physics
                 /// <undoc/>
                 readonly int IComparer<WorldCastResult>.Compare(WorldCastResult x, WorldCastResult y) => x.fraction.CompareTo(y.fraction);
             }
+
+            /// <undoc/>
+            public override string ToString() => $"shape=({m_Shape}), point={m_Point}, normal={m_Normal}, fraction={m_Fraction}";
 
             #region Internal
 
@@ -680,6 +695,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public float maxFraction { readonly get => m_MaxFraction; set => m_MaxFraction = Mathf.Clamp01(value); }
 
+            /// <undoc/>
+            public override readonly string ToString() => $"origin={m_Origin}, translation={m_Translation}";
+
             #region Internal
 
 	        [SerializeField] Vector2 m_Origin;
@@ -731,6 +749,9 @@ namespace Unity.U2D.Physics
 	        /// Allow cast shape proxies to encroach when initially touching. This only works if the radius is greater than zero.
             /// </summary>
 	        public bool canEncroach { readonly get => m_CanEncroach; set => m_CanEncroach = value; }
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 
@@ -880,6 +901,9 @@ namespace Unity.U2D.Physics
             /// </summary>
 	        public bool canEncroach { readonly get => m_CanEncroach; set => m_CanEncroach = value; }
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField] PhysicsShape.ShapeProxy m_ShapeProxy;
@@ -938,6 +962,9 @@ namespace Unity.U2D.Physics
                 readonly int IComparer<CastResult>.Compare(CastResult x, CastResult y) => x.m_Fraction.CompareTo(y.m_Fraction);
             }
 
+            /// <undoc/>
+            public override string ToString() => $"point={m_Point}, normal={m_Normal}, fraction={m_Fraction}, isValid={m_IsValid}";
+
             #region Internal
 
             readonly Vector2 m_Normal;
@@ -980,6 +1007,9 @@ namespace Unity.U2D.Physics
             /// Should the proxy radius be considered?
             /// </summary>                	
 	        public bool useRadii { readonly get => m_UseRadii; set => m_UseRadii = value; }
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 
@@ -1032,6 +1062,9 @@ namespace Unity.U2D.Physics
                 /// <undoc/>
                 readonly int IComparer<DistanceResult>.Compare(DistanceResult x, DistanceResult y) => x.m_Distance.CompareTo(y.m_Distance);
             }
+
+            /// <undoc/>
+            public override string ToString() => $"pointA={m_PointA}, pointB={m_PointB}, distance={m_Distance}";
 
             #region Internal
 
@@ -1092,6 +1125,9 @@ namespace Unity.U2D.Physics
                 readonly int IComparer<SegmentDistanceResult>.Compare(SegmentDistanceResult x, SegmentDistanceResult y) => x.m_SqrDistance.CompareTo(y.m_SqrDistance);
             }
 
+            /// <undoc/>
+            public override string ToString() => $"closest1={m_Closest1}, closest2={m_Closest2}, distance={Mathf.Sqrt(m_SqrDistance)}";
+
             #region Internal
 
             readonly Vector2 m_Closest1;
@@ -1136,6 +1172,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public PhysicsRotate rotationEnd { readonly get => m_RotationEnd; set => m_RotationEnd = value; }
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField] Vector2 m_LocalCOM;
@@ -1178,6 +1217,9 @@ namespace Unity.U2D.Physics
             /// The sweep interval in the range [0, maxFraction].
             /// </summary>
             public float maxFraction { readonly get => m_MaxFraction; set => m_MaxFraction = value; }
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 
@@ -1257,6 +1299,9 @@ namespace Unity.U2D.Physics
                 /// <undoc/>
                 readonly int IComparer<TimeOfImpactResult>.Compare(TimeOfImpactResult x, TimeOfImpactResult y) => x.fraction.CompareTo(y.fraction);
             }
+
+            /// <undoc/>
+            public override string ToString() => base.ToString();
 
             #region Internal
 

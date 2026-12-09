@@ -39,6 +39,8 @@ namespace Unity.ProjectAuditor.Editor.UI
         [SerializeField]
         Tab m_SelectedTab;
         int m_TabButtonControlID;
+        Vector2 m_ScrollPosition;
+        Vector2 m_LastViewportSize;
 
         MigrationWorkflowView m_MigrationToURP = new MigrationWorkflowView();
 
@@ -56,6 +58,10 @@ namespace Unity.ProjectAuditor.Editor.UI
 
             // Darkish grey box filling the window
             EditorGUILayout.BeginVertical(GUI.skin.box, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            m_ScrollPosition = EditorGUILayout.BeginScrollView(m_ScrollPosition);
+            var draw2D = ProjectAuditorWindow.Instance.Draw2D;
+            if (m_LastViewportSize != Vector2.zero)
+                draw2D.SetClipRect(new Rect(m_ScrollPosition, m_LastViewportSize));
 
             // Draw centered in the window, with equal space to the left and right
             using (new EditorGUILayout.HorizontalScope())
@@ -77,6 +83,21 @@ namespace Unity.ProjectAuditor.Editor.UI
                 }
 
                 GUILayout.FlexibleSpace();
+            }
+
+            var contentSize = GUILayoutUtility.GetLastRect().size;
+            EditorGUILayout.EndScrollView();
+            draw2D.ClearClipRect();
+
+            if (Event.current.type == EventType.Repaint)
+            {
+                // Draw2D bypasses the GUI clip, so exclude any visible scrollbars from its clip rect
+                var viewSize = GUILayoutUtility.GetLastRect().size;
+                if (contentSize.y > viewSize.y)
+                    viewSize.x -= GUI.skin.verticalScrollbar.fixedWidth;
+                if (contentSize.x > viewSize.x)
+                    viewSize.y -= GUI.skin.horizontalScrollbar.fixedHeight;
+                m_LastViewportSize = viewSize;
             }
 
             EditorGUILayout.EndVertical();
@@ -249,7 +270,7 @@ namespace Unity.ProjectAuditor.Editor.UI
                 using (new EditorGUILayout.VerticalScope(GUILayout.Width(k_ButtonWidth)))
                 {
                     DrawAnalyzeButton(targetSummaryPage);
-                    DrawPreferencesButton();
+                    DrawSettingsButtons();
                 }
 
                 GUILayout.FlexibleSpace();
@@ -370,7 +391,7 @@ namespace Unity.ProjectAuditor.Editor.UI
             return response != DialogResult.Cancel;
         }
 
-        static void DrawPreferencesButton()
+        static void DrawSettingsButtons()
         {
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -378,6 +399,11 @@ namespace Unity.ProjectAuditor.Editor.UI
                 if (GUILayout.Button(Contents.AllPreferences, SharedStyles.LinkLabel, GUILayout.Height(k_ButtonHeight)))
                 {
                     EditorInterop.OpenProjectAuditorPreferences();
+                }
+                GUILayout.Space(8);
+                if (GUILayout.Button(Contents.ProjectSettings, SharedStyles.LinkLabel, GUILayout.Height(k_ButtonHeight)))
+                {
+                    EditorInterop.OpenProjectAuditorProjectSettings();
                 }
                 GUILayout.FlexibleSpace();
             }
@@ -445,6 +471,7 @@ null, null, null);
 null, null, null);
 
             public static readonly GUIContent AllPreferences = L10n.TextContent("All Preferences", null, null, null);
+            public static readonly GUIContent ProjectSettings = L10n.TextContent("Project Settings", null, null, null);
 
             public static readonly GUIContent AnalyzeButton = L10n.TextContent("Start Analysis", "Analyze Project and list all issues found.", null, null);
             public static readonly GUIContent AnalyzeButtonDisabled = L10n.TextContent("Start Analysis", $"Please install the rules package to analyze your project ({ProjectAuditorRulesPackage.Name}).", null, null);

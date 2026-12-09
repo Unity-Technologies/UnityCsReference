@@ -18,6 +18,9 @@ namespace Unity.ProjectAuditor.Editor
         [SerializeField] string path; // path relative to the project folder, in JSON format (with UNITY_PATH instead of applicationContentsPath)
         Func<string> m_PathGenerator;
 
+        // Not serialized: it is only needed to match a diagnostic to a sequence point while the report is being built
+        internal int Column { get; }
+		
         /// <summary>
         /// File extension
         /// </summary>
@@ -152,6 +155,11 @@ namespace Unity.ProjectAuditor.Editor
             if (path != null)
                 Path = path.Replace($"{ProjectAuditor.ProjectPath}/", string.Empty);
             this.line = line;
+        }
+
+        internal Location(string path, int line, int column) : this(path, line)
+        {
+            Column = column;
         }
 
         internal Location(Func<string> pathGenerator, int line)

@@ -73,12 +73,22 @@ namespace UnityEngine.UIElements
                 return false;
             }
 
-            selector = new StyleComplexSelector { selectors = selectors, specificity = specificity };
+            selector = AddComplexSelector(selectors, specificity);
+            return true;
+        }
+
+        internal StyleComplexSelector AddComplexSelector(StyleComplexSelector selector)
+        {
             Unity.Collections.CollectionExtensions.AddToArray(ref m_ComplexSelectors, selector);
             selector.rule = this;
 
             styleSheet.RequestRebuild();
-            return true;
+            return selector;
+        }
+
+        StyleComplexSelector AddComplexSelector(StyleSelector[] selectors, Specificity specificity)
+        {
+            return AddComplexSelector(new StyleComplexSelector { selectors = selectors, specificity = specificity });
         }
 
         public StyleComplexSelector AddSelector(string selectorStr)

@@ -232,7 +232,7 @@ namespace UnityEngine.UIElements
         /// <inheritdoc />
         public override object GetItemForIndex(int index)
         {
-            return treeDataController.GetDataForNode(GetHierarchyNodeByIndex(index));
+            return GetDataForIndex(index);
         }
     }
 }

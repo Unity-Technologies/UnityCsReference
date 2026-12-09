@@ -4,9 +4,12 @@
 
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using UnityEngine.Bindings;
 using UnityEngine.Rendering;
 using UnityEngine.Experimental.Rendering;
+
+[assembly: InternalsVisibleTo("Unity.InternalAPIEngineBridge.RenderPipelines.Core.Runtime")]
 
 namespace UnityEngine
 {

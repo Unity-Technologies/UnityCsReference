@@ -5,9 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Unity.ProjectAuditor.Editor.CodeAnalysis;
 using Unity.ProjectAuditor.Editor.Core;
-using Unity.ProjectAuditor.Editor.UI.Framework;
 using Unity.ProjectAuditor.Editor.Utils;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
@@ -36,6 +34,7 @@ namespace Unity.ProjectAuditor.Editor
         const string k_PreferencesKey = "Preferences/Analysis/Project Auditor";
 
         const string k_EditorPrefsPrefix = "ProjectAuditor";
+        internal const string k_LegacySuppressedDiagnosticsKey = k_EditorPrefsPrefix + ".SuppressedDiagnostics";
 
         private class Styles
         {
@@ -51,9 +50,6 @@ namespace Unity.ProjectAuditor.Editor
             public static readonly GUIContent Report = L10n.TextContent("Report", null, null, null);
             public static readonly GUIContent PrettifyJSONOutput = L10n.TextContent("Prettify saved .projectauditor files", null, null, null);
             public static readonly GUIContent UseBuildSettings = L10n.TextContent("Use Build Settings", null, null, null);
-            public static readonly GUIContent SuppressedDiagnostics = L10n.TextContent("Suppressed Issues", "A comma-, semicolon- or space-delimited list of issue IDs to exclude from analysis. Use the search button to add/browse IDs from the list of known issues.", null, null);
-            public static readonly GUIContent Manage = L10n.TextContent("Manage", "Open in Search", null, null);
-            public static readonly GUIContent ManageDisabled = L10n.TextContent("Manage", "Open the Project Auditor window to enable browsing.", null, null);
 
             public static readonly string CodeAnalysisEditorAndPlayerWarning = L10n.Tr("Setting Code Analysis Areas to include both Editor and Player code compiles the project twice, so analysis will take longer.", null);
         }
@@ -62,7 +58,6 @@ namespace Unity.ProjectAuditor.Editor
         const bool k_AnalyzeAfterBuildDefault = false;
         const bool k_FailBuildOnIssuesDefault = false;
         const bool k_PrettifyJSONOutputDefault = false;
-        const string k_SuppressedDiagnosticsDefault = "";
 
         // Characters accepted as delimiters between issue IDs in the suppressed-issues list.
         // Same set the C# compiler accepts in its /nowarn list, so both suppression lists behave alike.
@@ -124,21 +119,6 @@ namespace Unity.ProjectAuditor.Editor
             }
         }
 
-        public class StringPref : Pref<string>
-        {
-            public StringPref(string name, string value = "") : base(name, value)
-            {
-                Value = EditorPrefs.GetString(MakeKey(name), value);
-            }
-
-            public override void Set(string value)
-            {
-                if (value != Value)
-                    EditorPrefs.SetString(MakeKey(Name), value);
-                base.Set(value);
-            }
-        }
-
         /// <summary>
         /// If enabled, ProjectAuditor will re-run the BuildReport analysis every time the project is built.
         /// </summary>
@@ -159,12 +139,6 @@ namespace Unity.ProjectAuditor.Editor
 
         [NoAutoStaticsCleanup]
         public static BoolPref LogTimingsInfo = new BoolPref(nameof(LogTimingsInfo), k_LogTimingsInfoDefault);
-
-        /// <summary>
-        /// A delimited list of issue IDs to exclude from analysis. See <see cref="BuildSuppressedDiagnosticsSet"/>.
-        /// </summary>
-        [NoAutoStaticsCleanup]
-        public static StringPref SuppressedDiagnostics = new StringPref(nameof(SuppressedDiagnostics), k_SuppressedDiagnosticsDefault);
 
         static readonly ProjectAreaFlags k_ProjectAreasToAnalyzeDefault = ProjectAreaFlags.All;
         static readonly BuildTarget k_AnalysisTargetPlatformDefault = BuildTarget.NoTarget;
@@ -191,6 +165,9 @@ namespace Unity.ProjectAuditor.Editor
         [OnCodeLoaded]
         static void Initialize()
         {
+            if (EditorPrefs.HasKey(k_LegacySuppressedDiagnosticsKey))
+                EditorPrefs.DeleteKey(k_LegacySuppressedDiagnosticsKey);
+
             var buildTargets = Enum.GetValues(typeof(BuildTarget));
 
             var supportedBuildTargets = new List<BuildTarget>(buildTargets.Length + 1)
@@ -261,7 +238,6 @@ namespace Unity.ProjectAuditor.Editor
 
             GUILayout.Space(10f);
 
-            SuppressedDiagnosticsGUI();
             LogTimingsInfo.Set(EditorGUILayout.Toggle(Styles.LogTimingsInfo, LogTimingsInfo));
 
             EditorGUI.indentLevel--;
@@ -343,12 +319,24 @@ namespace Unity.ProjectAuditor.Editor
             return new HashSet<string>(ParseSuppressedDiagnostics(), StringComparer.OrdinalIgnoreCase);
         }
 
+        internal static string SuppressedDiagnostics => ProjectAuditorSettings.instance.SuppressedDiagnostics;
+
+        internal static void SetSuppressedDiagnostics(string value)
+        {
+            var settings = ProjectAuditorSettings.instance;
+            if (value == settings.SuppressedDiagnostics)
+                return;
+
+            settings.SuppressedDiagnostics = value;
+            settings.Save();
+        }
+
         // Every write to SuppressedDiagnostics must be re-joined from this list, or malformed input survives.
         static List<string> ParseSuppressedDiagnostics()
         {
             var ids = new List<string>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var token in ((string)SuppressedDiagnostics).Split(k_SuppressedDiagnosticsSeparators, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var token in SuppressedDiagnostics.Split(k_SuppressedDiagnosticsSeparators, StringSplitOptions.RemoveEmptyEntries))
             {
                 var id = token.Trim();
                 if (id.Length > 0 && seen.Add(id))
@@ -376,35 +364,14 @@ namespace Unity.ProjectAuditor.Editor
             }
 
             if (sb.Length > 0)
-                Debug.LogWarning("Some suppressed diagnostics are invalid. Fix them by navigating to " + ProjectAuditor.k_PreferencesPath + " > Suppressed Issues:\n" + sb.ToString());
-        }
-
-        // A text field listing the suppressed issue IDs, plus a search button (populated from the DescriptorLibrary) to browse the known issues.
-        static void SuppressedDiagnosticsGUI()
-        {
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                // A unique control name plus DelayedTextField prevents IMGUI from sharing this field's recycled text
-                // editor with the SettingsWindow search box (which otherwise copies this field's value into itself).
-                GUI.SetNextControlName("ProjectAuditor.SuppressedDiagnostics");
-
-                RoslynDiagnosticsLibrary.EnsureLoaded();
-                var hasLoadedDescriptors = (DescriptorLibrary.GetAllDescriptors().Count > 0);
-                SuppressedDiagnostics.Set(EditorGUILayout.DelayedTextField(Styles.SuppressedDiagnostics, SuppressedDiagnostics, GUILayout.ExpandWidth(true)));
-                using (new EditorGUI.DisabledScope(!hasLoadedDescriptors))
-                {
-                    var content = hasLoadedDescriptors ? Styles.Manage : Styles.ManageDisabled;
-                    if (GUILayout.Button(content, GUILayout.ExpandWidth(false)))
-                        Utility.SearchWindow(DescriptorSearchProvider.kProviderId, "Project Auditor Issue Types");
-                }
-            }
+                Debug.LogWarning("Some suppressed diagnostics are invalid. Fix them by navigating to " + ProjectAuditor.k_ProjectSettingsPath + " > Suppressed Issues:\n" + sb.ToString());
         }
 
         // Adds or removes the given issue ID from the suppressed-issues list, depending on its current state.
         internal static void ToggleSuppressedDiagnostic(string id, HashSet<string> suppressedDiagnostics)
         {
-            if (!AddSuppressedDiagnostic(id, suppressedDiagnostics))
-                RemoveSuppressedDiagnostic(id, suppressedDiagnostics);
+            if (!AddSuppressedDiagnostics(new[] { id }, suppressedDiagnostics))
+                RemoveSuppressedDiagnostics(new[] { id }, suppressedDiagnostics);
         }
 
         // Repaints any open Preferences/Settings windows so changes made elsewhere (e.g. from the Search window)
@@ -415,32 +382,46 @@ namespace Unity.ProjectAuditor.Editor
                 window.Repaint();
         }
 
-        // Appends an ID to the suppressed-issues list.
-        internal static bool AddSuppressedDiagnostic(string id, HashSet<string> suppressedDiagnostics)
+        internal static bool AddSuppressedDiagnostics(IEnumerable<string> idsToAdd, HashSet<string> suppressedDiagnostics = null)
         {
-            if (suppressedDiagnostics.Contains(id))
-                return false; // already suppressed
+            suppressedDiagnostics = suppressedDiagnostics ?? BuildSuppressedDiagnosticsSet();
 
             var ids = ParseSuppressedDiagnostics();
-            ids.Add(id);
+            var added = false;
+            foreach (var id in idsToAdd)
+            {
+                if (!suppressedDiagnostics.Add(id))
+                    continue;
 
-            SuppressedDiagnostics.Set(string.Join(", ", ids));
-            suppressedDiagnostics.Add(id);
-            return true;
+                ids.Add(id);
+                added = true;
+            }
+
+            if (added)
+                SetSuppressedDiagnostics(string.Join(", ", ids));
+
+            return added;
         }
 
-        // Removes an ID from the suppressed-issues list, preserving the order of the remaining IDs.
-        internal static bool RemoveSuppressedDiagnostic(string id, HashSet<string> suppressedDiagnostics)
+        internal static bool RemoveSuppressedDiagnostics(IEnumerable<string> idsToRemove, HashSet<string> suppressedDiagnostics = null)
         {
-            if (!suppressedDiagnostics.Contains(id))
-                return false; // not suppressed
+            suppressedDiagnostics = suppressedDiagnostics ?? BuildSuppressedDiagnosticsSet();
 
             var kept = ParseSuppressedDiagnostics();
-            kept.RemoveAll(existing => string.Equals(existing, id, StringComparison.OrdinalIgnoreCase));
+            var removed = false;
+            foreach (var id in idsToRemove)
+            {
+                if (!suppressedDiagnostics.Remove(id))
+                    continue;
 
-            SuppressedDiagnostics.Set(string.Join(", ", kept));
-            suppressedDiagnostics.Remove(id);
-            return true;
+                kept.RemoveAll(existing => string.Equals(existing, id, StringComparison.OrdinalIgnoreCase));
+                removed = true;
+            }
+
+            if (removed)
+                SetSuppressedDiagnostics(string.Join(", ", kept));
+
+            return removed;
         }
     }
 }

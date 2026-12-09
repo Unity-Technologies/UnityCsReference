@@ -11,7 +11,7 @@ namespace Unity.UIToolkit.Editor;
 
 internal static class FieldAffordanceController
 {
-    public static void UpdateFieldAffordanceData<TInline, TComputedValue>(in FieldAffordanceData fieldAffordanceData, VisualElement element, StyleDiff.ContextType contextType, StylePropertyData<TInline, TComputedValue> value, StyleSheet owningSheet = null)
+    public static void UpdateFieldAffordanceData<TInline, TComputedValue>(in FieldAffordanceData fieldAffordanceData, VisualElement element, StyleDiff.ContextType contextType, StylePropertyData<TInline, TComputedValue> value, StyleSheet owningSheet = null, int rowIndex = -1, bool definesRowCount = false)
     {
         fieldAffordanceData.Reset();
         fieldAffordanceData.type = FieldAffordanceDataType.USSProperty;
@@ -42,7 +42,7 @@ internal static class FieldAffordanceController
                 fieldAffordanceData.sourceTypeInfo = FieldAffordanceSourceInfoType.UnresolvedBinding;
             }
         }
-        else if (value.uxmlValue.requireVariableResolve)
+        else if (value.uxmlValue.requireVariableResolve && TryGetVariableName(value, owningSheet, rowIndex, definesRowCount, out var variableName))
         {
             fieldAffordanceData.sourceTypeInfo = FieldAffordanceSourceInfoType.USSVariable;
 
@@ -51,7 +51,7 @@ internal static class FieldAffordanceController
 
             // If a variable needs resolution when selecting a visual element, the style comes from the inline sheet.
             // We use the inline sheet to resolve the variable reference, but keep the variable sheet as the selector stylesheet.
-            if (owningSheet != null && value.uxmlValue.inlineProperty.TryGetVariableReference(owningSheet, out var variableName))
+            if (owningSheet != null && variableName != null)
             {
                 var varInfo = StyleVariableUtility.FindVariable(element, variableName, false);
                 if (varInfo.IsValid())
@@ -78,6 +78,27 @@ internal static class FieldAffordanceController
         {
             fieldAffordanceData.sourceTypeInfo = FieldAffordanceSourceInfoType.Default;
         }
+    }
+
+    static bool TryGetVariableName<TInline, TComputedValue>(StylePropertyData<TInline, TComputedValue> value, StyleSheet owningSheet, int rowIndex, bool definesRowCount, out string variableName)
+    {
+        variableName = null;
+        if (rowIndex < 0)
+        {
+            if (owningSheet != null)
+                value.uxmlValue.inlineProperty.TryGetVariableReference(owningSheet, out variableName);
+            return true;
+        }
+
+        if (owningSheet == null || value.uxmlValue.inlineProperty == null || value.uxmlValue.inlineProperty.id != value.id)
+            return false;
+
+        var manipulator = value.uxmlValue.inlineProperty.GetManipulator(owningSheet);
+        var count = manipulator.GetValueCount();
+        if (count == 0 || definesRowCount && rowIndex >= count)
+            return false;
+
+        return manipulator.TryGetVariableReference(rowIndex % count, out variableName);
     }
 
     // True when the property is currently driven

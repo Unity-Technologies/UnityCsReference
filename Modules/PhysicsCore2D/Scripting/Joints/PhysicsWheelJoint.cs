@@ -367,7 +367,7 @@ namespace Unity.U2D.Physics
         public readonly float currentSpringForce { get => WheelJoint_GetCurrentSpringForce(this); }
 
         /// <summary>
-        /// Enable/disable the joint limit.
+        /// Enable/Disable the joint limit.
         /// </summary>
         public readonly bool enableLimit { get => WheelJoint_GetEnableLimit(this); set => WheelJoint_SetEnableLimit(this, value); }
 

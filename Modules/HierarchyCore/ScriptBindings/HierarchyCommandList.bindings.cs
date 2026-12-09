@@ -165,6 +165,20 @@ namespace Unity.Hierarchy
         public bool Add(in HierarchyNode parent, Span<HierarchyNode> outNodes) => AddNodeSpan(in parent, outNodes);
 
         /// <summary>
+        /// Adds a new node that has no parent to the hierarchy.
+        /// </summary>
+        /// <remarks>
+        /// The new node is detached: it is not reachable from <see cref="Hierarchy.Root"/> until it is attached with
+        /// <see cref="SetParent(in HierarchyNode, in HierarchyNode)"/>. Nothing reclaims it: the caller must either attach
+        /// it or delete it with <see cref="Remove"/>.
+        /// </remarks>
+        /// <param name="node">The new node if the command succeeds.</param>
+        /// <returns><see langword="true"/> if the command was appended to the list, <see langword="false"/> otherwise.</returns>
+        [VisibleToOtherModules]
+        [FreeFunction("HierarchyCommandListBindings::AddDetachedNode", HasExplicitThis = true, IsThreadSafe = true, ThrowsException = true)]
+        internal extern bool AddDetached(out HierarchyNode node);
+
+        /// <summary>
         /// Removes a node from the hierarchy.
         /// </summary>
         /// <param name="node">The hierarchy node to remove.</param>

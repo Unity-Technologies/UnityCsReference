@@ -861,10 +861,12 @@ namespace UnityEngine.UIElements
             Callbacks.OnLabelOrDragPointerDownStartEditing.Register(labelElement);
             Callbacks.OnLabelOrDragPointerDownStartEditing.Register(dragContainer);
             Callbacks.OnDragPointerUpEndEditing.Register(dragContainer);
+            Callbacks.OnDragPointerCancelEndEditing.Register(dragContainer);
         }
 
         internal override void UnregisterEditingCallbacks()
         {
+            Callbacks.OnDragPointerCancelEndEditing.Unregister(dragContainer);
             Callbacks.OnDragPointerUpEndEditing.Unregister(dragContainer);
             Callbacks.OnLabelOrDragPointerDownStartEditing.Unregister(dragContainer);
             Callbacks.OnLabelOrDragPointerDownStartEditing.Unregister(labelElement);
@@ -892,6 +894,14 @@ namespace UnityEngine.UIElements
             public static readonly EventCallbackDefinition<VisualElement> OnDragPointerUpEndEditing =
                 EventCallback.Create<PointerUpEvent, VisualElement>(
                     static (e, dragContainer) => GetBaseSlider(dragContainer)?.EndEditing(e));
+
+            [NoAutoStaticsCleanup]
+            public static readonly EventCallbackDefinition<VisualElement> OnDragPointerCancelEndEditing =
+                EventCallback.Create<PointerCancelEvent, VisualElement>(static (e, dragContainer) =>
+                {
+                    if (dragContainer.HasPointerCapture(e.pointerId))
+                        GetBaseSlider(dragContainer)?.EndEditing(e);
+                }, CallbackOptions.TrickleDown);
 
             [NoAutoStaticsCleanup]
             public static readonly EventCallbackGroup<BaseSlider<TValueType>> OnKeyFocusNavigation = new(

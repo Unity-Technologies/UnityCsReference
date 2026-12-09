@@ -84,7 +84,7 @@ namespace Unity.U2D.Physics
         public readonly PhysicsHandle physicsHandle => m_PhysicsHandle;
 
         /// <undoc/>
-        public override readonly string ToString() => m_PhysicsHandle.ToString();
+        public override readonly string ToString() => $"{m_PhysicsHandle}, isValid={isValid}";
 
         #endregion
 
@@ -439,6 +439,9 @@ namespace Unity.U2D.Physics
                 transformPlaneCustom.PlaneProjection(in newTransform, out position, out rotation);
             }
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             PhysicsBody m_Body;
@@ -480,6 +483,9 @@ namespace Unity.U2D.Physics
             /// The rotational inertia of the shape about the shape center.
             /// </summary>
             public float rotationalInertia { readonly get => m_RotationalInertia; set => m_RotationalInertia = Mathf.Max(0f, value); }
+
+            /// <undoc/>
+            public override readonly string ToString() => $"mass={m_Mass}, center={m_Center}";
 
             #region Internal
 
@@ -572,6 +578,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public PhysicsMask mask { readonly get => m_Mask; set => m_Mask = value; }
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField] Vector2 m_SurfacePosition;
@@ -645,6 +654,9 @@ namespace Unity.U2D.Physics
             /// </summary>
             public PhysicsMask mask { readonly get => m_Mask; set => m_Mask = value; }
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField] Vector2 m_Force;
@@ -691,6 +703,9 @@ namespace Unity.U2D.Physics
             /// <see cref="PhysicsBody.angularVelocity"/>.
             /// </summary>
             public float angularVelocity { readonly get => m_AngularVelocity; set { m_AngularVelocity = value; m_UseAngularVelocity = true; } }
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 
@@ -777,6 +792,9 @@ namespace Unity.U2D.Physics
 
                 m_UseTorque = true;
             }
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 
@@ -875,6 +893,9 @@ namespace Unity.U2D.Physics
                 m_UseAngularImpulse = true;
             }
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             PhysicsBody m_PhysicsBody;
@@ -935,6 +956,9 @@ namespace Unity.U2D.Physics
             // The set flags, used when writing poses so only what the caller set is written.
             internal readonly bool usePosition => m_UsePosition;
             internal readonly bool useRotation => m_UseRotation;
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 
@@ -1819,14 +1843,14 @@ namespace Unity.U2D.Physics
         public readonly void WakeTouching() => PhysicsBody_WakeTouching(this);
 
         /// <summary>
-        /// Enable/disable contact events on all shapes attached to the body.
+        /// Enable/Disable contact events on all shapes attached to the body.
         /// See <see cref="PhysicsShape.contactEvents"/>.
         /// </summary>
         /// <param name="contactEvents">Whether contact events are allowed on all shapes attached to this body or not.</param>
         public readonly void SetContactEvents(bool contactEvents) => PhysicsBody_SetContactEvents(this, contactEvents);
 
         /// <summary>
-        /// Enable/disable hit events on all shapes attached to the body.
+        /// Enable/Disable hit events on all shapes attached to the body.
         /// See <see cref="PhysicsShape.hitEvents"/>.
         /// </summary>
         /// <param name="hitEvents">Whether hit events are allowed on all shapes attached to this body or not.</param>

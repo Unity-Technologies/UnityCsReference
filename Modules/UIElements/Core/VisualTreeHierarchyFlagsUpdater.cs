@@ -45,7 +45,7 @@ namespace UnityEngine.UIElements
 
             if ((versionChangeType & BoundingBoxChanged) != 0)
             {
-                DirtyBoundingBoxHierarchy(ve);
+                DirtyBoundingBoxHierarchy(ve, versionChangeType);
             }
 
             if ((versionChangeType & VersionChanged) != 0)
@@ -103,12 +103,16 @@ namespace UnityEngine.UIElements
             return childrenNeedIt;
         }
 
-        private static void DirtyBoundingBoxHierarchy(VisualElement ve)
+        private static void DirtyBoundingBoxHierarchy(VisualElement ve, VersionChangeType versionChangeType)
         {
+            // The local bounding box (own rect and children, in local space) doesn't depend on the element's own transform.
+            ve.transformFlags |= (versionChangeType & BoundingBoxChanged) == VersionChangeType.Transform
+                ? BoundingBoxDirtyFlags & ~VisualElementTransformFlags.BoundingBoxDirty
+                : BoundingBoxDirtyFlags;
+
             // Even if all the local bounding box flags are dirty already, we need to check the first parent too.
             // This is because other factors can impact the parent boundingBox besides our own boundingBox changing
             // (for instance, if our ShouldClip() method or resolvedStyle.display return a different value).
-            ve.transformFlags |= BoundingBoxDirtyFlags;
             DirtyParentHierarchy(ve.hierarchy.parent, BoundingBoxDirtyFlags);
         }
 
@@ -167,7 +171,7 @@ namespace UnityEngine.UIElements
 
             if ((versionChangeType & BoundingBoxChanged) != 0)
             {
-                DirtyBoundingBoxHierarchy(ve);
+                DirtyBoundingBoxHierarchy(ve, versionChangeType);
             }
         }
 
@@ -205,10 +209,16 @@ namespace UnityEngine.UIElements
             return mustDirty;
         }
 
-        private static void DirtyBoundingBoxHierarchy(VisualElement ve)
+        // The 3D local bounds stay dirty: a curved element's sag bounds depend on its own transform.
+        private const VisualElementTransformFlags LocalBoundingBox2DFlags =
+            VisualElementTransformFlags.BoundingBoxDirty | VisualElementTransformFlags.BoundingBoxWithoutNestedDirty;
+
+        private static void DirtyBoundingBoxHierarchy(VisualElement ve, VersionChangeType versionChangeType)
         {
             var flags = GetParentMustDirtyFlags(ve);
-            ve.transformFlags |= flags;
+            ve.transformFlags |= (versionChangeType & BoundingBoxChanged) == VersionChangeType.Transform
+                ? flags & ~LocalBoundingBox2DFlags
+                : flags;
 
             if (ve is IPanelComponentRootElement)
                 // We crossed a panel component boundary, don't dirty the "without nested" flags anymore

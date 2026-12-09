@@ -154,8 +154,12 @@ namespace UnityEditor.PackageManager.UI
         /// <returns>A list of samples in the given package</returns>
         public static IEnumerable<Sample> FindByPackage(string packageName, string packageVersion)
         {
-            var upmCache = ServicesContainer.instance.Resolve<IUpmCache>();
-            var packageInfo = upmCache.installedPackageInfosReady ? upmCache.GetInstalledPackageInfo(packageName) : PackageInfo.GetAllRegisteredPackages().FirstMatch(p => p.name == packageName);
+            if (string.IsNullOrEmpty(packageName))
+                return Array.Empty<Sample>();
+
+            // We read the registered packages rather than UpmCache so that callers always get fresh data.
+            // UpmCache can lag behind registration, which is fine for the UI as long as it matches what the UI shows.
+            var packageInfo = ServicesContainer.instance.Resolve<IClientProxy>().GetRegisteredPackageInfo(packageName);
             if (packageInfo != null && (packageInfo.version == packageVersion || string.IsNullOrEmpty(packageVersion)))
                 return FindByPackage(packageInfo);
             return Array.Empty<Sample>();

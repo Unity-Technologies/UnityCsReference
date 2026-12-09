@@ -231,6 +231,9 @@ namespace UnityEditor.UIElements
 
         public override void SetValueWithoutNotify(Color newValue)
         {
+            if (!isValidationIgnored)
+                newValue = ValidatedValue(newValue);
+
             rawValue = newValue;
             UpdateColorProperties(rawValue);
             IncrementVersion(VersionChangeType.Repaint);

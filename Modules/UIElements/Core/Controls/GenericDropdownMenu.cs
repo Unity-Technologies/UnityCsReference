@@ -70,6 +70,9 @@ namespace UnityEngine.UIElements
         /// <param name="targetElement">The element determines which root to use as the menu's parent.</param>
         /// <param name="dropdownMenuSizeMode">Indicates how to format the menu size.</param>
         public abstract void DropDown(Rect position, VisualElement targetElement, DropdownMenuSizeMode dropdownMenuSizeMode = DropdownMenuSizeMode.Auto);
+
+        // Only honored by menus that deduplicate item names, such as the Editor's OS menu
+        internal virtual bool allowDuplicateNames { get; set; }
     }
 
     /// <summary>
@@ -159,6 +162,10 @@ namespace UnityEngine.UIElements
         ScrollView m_ScrollView;
         VisualElement m_PanelRootVisualContainer;
         VisualElement m_TargetElement;
+        PanelRenderer m_ReloadPanelRenderer;
+        PanelRenderer.VersionedUIReloadCallback m_ReloadCallback;
+        Rect m_ReloadPosition;
+        bool m_ReloadAnchored;
         Rect m_DesiredRect;
         KeyboardNavigationManipulator m_NavigationManipulator;
         float m_PositionTop;
@@ -273,6 +280,12 @@ namespace UnityEngine.UIElements
 
             contentContainer.userData = null;
             m_TargetElement = null;
+
+            if (m_ReloadPanelRenderer != null)
+            {
+                m_ReloadPanelRenderer.UnregisterUIReloadCallback(m_ReloadCallback);
+                m_ReloadPanelRenderer = null;
+            }
         }
 
         void Apply(KeyboardNavigationOperation op, EventBase sourceEvent)
@@ -690,11 +703,11 @@ namespace UnityEngine.UIElements
                     }
                     else if (panelComponent is PanelRenderer panelRenderer)
                     {
-                        panelRenderer.RegisterUIReloadCallback((pr, root, version) =>
-                        {
-                            m_PanelRootVisualContainer = root;
-                            OnAttachToPanelInternal(position, anchored);
-                        });
+                        m_ReloadPanelRenderer = panelRenderer;
+                        m_ReloadPosition = position;
+                        m_ReloadAnchored = anchored;
+                        m_ReloadCallback ??= OnPanelRendererReload;
+                        panelRenderer.RegisterUIReloadCallback(m_ReloadCallback);
                         isAttachedRegistered = true;
                     }
                 }
@@ -710,6 +723,12 @@ namespace UnityEngine.UIElements
 
             if (!isAttachedRegistered)
                 OnAttachToPanelInternal(position, anchored);
+        }
+
+        void OnPanelRendererReload(PanelRenderer panelRenderer, VisualElement root, int version)
+        {
+            m_PanelRootVisualContainer = root;
+            OnAttachToPanelInternal(m_ReloadPosition, m_ReloadAnchored);
         }
 
         void OnAttachToPanelInternal(Rect position, bool anchored)

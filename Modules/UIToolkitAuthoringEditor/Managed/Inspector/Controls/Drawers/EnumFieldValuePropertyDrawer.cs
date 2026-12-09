@@ -152,6 +152,8 @@ namespace Unity.UIToolkit.Editor
             var wrapper = element as TFieldWrapper;
             var enumField = wrapper.EnumField;
             var enumType = UxmlUtility.ParseType(typeProperty.stringValue);
+            if (enumType != null && !enumType.IsEnum)
+                enumType = null;
 
             UpdateEnumField(enumField, enumType, obsoleteValuesProperty.boolValue, valueProperty.stringValue);
             enumField.SetEnabled(enumType != null);

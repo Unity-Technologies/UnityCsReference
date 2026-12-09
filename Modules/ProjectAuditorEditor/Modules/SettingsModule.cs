@@ -22,7 +22,7 @@ namespace Unity.ProjectAuditor.Editor.Modules
                 new PropertyDefinition { Type = PropertyType.Areas, Name = "Areas", LongName = "The areas the issue might have an impact on"},
                 new PropertyDefinition { Type = PropertyType.Filename, Name = "System", IsDefaultGroup = true},
                 new PropertyDefinition { Type = PropertyType.Platform, Name = "Platform"},
-                new PropertyDefinition { Type = PropertyType.IsIgnored, Name = "Ignored"},
+                new PropertyDefinition { Type = PropertyType.IsIgnored, Name = "Ignored", IsHidden = true},
             }
         };
 

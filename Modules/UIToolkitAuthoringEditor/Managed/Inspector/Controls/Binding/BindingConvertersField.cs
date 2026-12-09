@@ -357,22 +357,9 @@ namespace Unity.UIToolkit.Editor
                     sourcePropertyType = context.DataSourceType;
                 else
                 {
-                    using (ListPool<PropertyPathInfo>.Get(out var properties))
-                    {
-                        DataBindingUtility.GetPropertyPaths(context.DataSourceType, int.MaxValue, properties);
-
-                        var sourceProperty = new PropertyPathInfo();
-                        foreach (var p in properties)
-                        {
-                            if (p.propertyPath == propertyPath)
-                            {
-                                sourceProperty = p;
-                                break;
-                            }
-                        }
-
-                        sourcePropertyType = sourceProperty.type;
-                    }
+                    var result = DataBindingUtility.IsPathValid(context.DataSourceType, propertyPath);
+                    if (result.returnCode == VisitReturnCode.Ok)
+                        sourcePropertyType = result.type;
                 }
             }
 
