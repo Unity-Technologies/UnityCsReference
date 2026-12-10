@@ -724,13 +724,7 @@ namespace UnityEngine.TextCore.Text
                 return null;
             }
 
-            var fontAsset = CreateFontAssetInstance(null, atlasPadding, renderMode, atlasWidth, atlasHeight, atlasPopulationMode, enableMultiAtlasSupport);
-
-            // Set font file path
-            if (fontAsset)
-                fontAsset.m_SourceFontFilePath = fontFilePath;
-
-            return fontAsset;
+            return CreateFontAssetInstance(null, atlasPadding, renderMode, atlasWidth, atlasHeight, atlasPopulationMode, enableMultiAtlasSupport, fontFilePath);
         }
 
         /// <summary>
@@ -792,13 +786,15 @@ namespace UnityEngine.TextCore.Text
             return CreateFontAssetInstance(font, atlasPadding, renderMode, atlasWidth, atlasHeight, atlasPopulationMode, enableMultiAtlasSupport);
         }
 
-        static FontAsset CreateFontAssetInstance(Font font, int atlasPadding, GlyphRenderMode renderMode, int atlasWidth, int atlasHeight, AtlasPopulationMode atlasPopulationMode, bool enableMultiAtlasSupport)
+        static FontAsset CreateFontAssetInstance(Font font, int atlasPadding, GlyphRenderMode renderMode, int atlasWidth, int atlasHeight, AtlasPopulationMode atlasPopulationMode, bool enableMultiAtlasSupport, string sourceFontFilePath = null)
         {
             // Create new font asset
             FontAsset fontAsset = CreateInstance<FontAsset>();
 
             fontAsset.m_Version = "1.1.0";
             fontAsset.faceInfo = FontEngine.GetFaceInfo();
+
+            fontAsset.m_SourceFontFilePath = sourceFontFilePath;
 
             if (renderMode == GlyphRenderMode.DEFAULT)
             {
