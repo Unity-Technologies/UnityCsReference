@@ -45,6 +45,9 @@ namespace Unity.U2D.Physics
         /// </summary>
         public bool worldDrawing { readonly get => m_WorldDrawing; set => m_WorldDrawing = value; }
 
+        /// <undoc/>
+        public override readonly string ToString() => $"bodyA=({m_BodyA}), bodyB=({m_BodyB})";
+
         #region Internal
 
         PhysicsBody m_BodyA;

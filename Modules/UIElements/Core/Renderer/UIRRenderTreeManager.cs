@@ -56,6 +56,13 @@ namespace UnityEngine.UIElements.UIR
             : base(k_CreateAction, null, 100, 1000) { }
     }
 
+    enum PanelColorSpace
+    {
+        TrueLinear,   // project is linear, panel is linear
+        TrueGamma,    // project is gamma, panel is gamma
+        ForcedGamma,  // project is linear, but the panel is forced to gamma
+    }
+
     partial class RenderTreeManager : IDisposable, IPooledNativeStore
     {
         readonly ElementIdPool m_ElementIdPool = new();
@@ -328,19 +335,26 @@ namespace UnityEngine.UIElements.UIR
 
             ColorSpace activeColorSpace = QualitySettings.activeColorSpace;
             m_DefaultMat = Shaders.defaultMaterial;
+            bool forceGamma = false;
             if (panel.contextType == ContextType.Player)
             {
                 var runtimePanel = (BaseRuntimePanel)panel;
                 drawInCameras = runtimePanel.drawsInCameras;
 
                 if (!drawInCameras && activeColorSpace == ColorSpace.Linear)
-                    forceGammaRendering = panel.panelRenderer.forceGammaRendering;
+                    forceGamma = panel.panelRenderer.forceGammaRendering;
             }
             else // Editor
             {
                 if (activeColorSpace == ColorSpace.Linear)
-                    forceGammaRendering = true;
+                    forceGamma = true;
             }
+
+            if (activeColorSpace == ColorSpace.Gamma)
+                panelColorSpace = PanelColorSpace.TrueGamma;
+            else
+                panelColorSpace = forceGamma ? PanelColorSpace.ForcedGamma : PanelColorSpace.TrueLinear;
+
             isFlat = panel.isFlat;
 #pragma warning disable UAL0015 // the UIRenderDevice constructor's event subscriptions are reload-safe; see UIRenderDevice.OnCodeReloadCleanup
             device = new UIRenderDevice(panel.panelRenderer.vertexBudget, 0, isFlat, forceGammaRendering, panel.panelRenderer.extraVertexChannels);
@@ -1019,7 +1033,9 @@ namespace UnityEngine.UIElements.UIR
         internal bool drawStats { get; set; }
         internal bool drawInCameras { get; }
         internal bool isFlat { get; }
-        public bool forceGammaRendering { get; } // This indicates the effective state, unlike Panel.forceGammaRendering.
+        public PanelColorSpace panelColorSpace { get; }
+        public bool forceGammaRendering => panelColorSpace == PanelColorSpace.ForcedGamma; // This indicates the effective state, unlike Panel.forceGammaRendering.
+        public bool filtersReadGamma => panelColorSpace != PanelColorSpace.TrueLinear; // For `filter` and `backdrop-filter` alike.
 
         internal RenderChainCommand AllocCommand() => m_CommandPool.Get();
 

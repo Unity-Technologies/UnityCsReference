@@ -244,7 +244,7 @@ namespace UnityEngine.UIElements
                 };
             }
 
-            return new ToggleButtonGroupState((ulong) UnsafeUtility.As<T, int>(ref options), length);
+            return new ToggleButtonGroupState(ToUInt64(options), length);
         }
 
         /// <summary>
@@ -279,7 +279,7 @@ namespace UnityEngine.UIElements
             if (!acceptsLengthMismatch && options.m_Length != enumLength)
                 throw new ArgumentException($"Cannot sync to enum flag since the {nameof(ToggleButtonGroupState)} has a different amount of options.");
 
-            return (T) Enum.Parse(typeof(T), options.m_Data.ToString());
+            return (T) Enum.ToObject(typeof(T), options.m_Data);
         }
 
         /// <summary>
@@ -306,8 +306,19 @@ namespace UnityEngine.UIElements
             if (!TypeTraits.IsEnumFlags(typeof(T)))
                 throw new ArgumentException($"Enum type {typeof(T).Name} is not a flag enum type.");
 
-            var v = (ulong) UnsafeUtility.As<T, int>(ref value);
+            var v = ToUInt64(value);
             return options.m_Data == v;
+        }
+
+        private static ulong ToUInt64<T>(T value) where T : Enum
+        {
+            return Type.GetTypeCode(Enum.GetUnderlyingType(typeof(T))) switch
+            {
+                TypeCode.Byte or TypeCode.SByte => UnsafeUtility.As<T, byte>(ref value),
+                TypeCode.UInt16 or TypeCode.Int16 => UnsafeUtility.As<T, ushort>(ref value),
+                TypeCode.UInt32 or TypeCode.Int32 => UnsafeUtility.As<T, uint>(ref value),
+                _ => UnsafeUtility.As<T, ulong>(ref value)
+            };
         }
 
         private void ResetOptions(int startingIndex)

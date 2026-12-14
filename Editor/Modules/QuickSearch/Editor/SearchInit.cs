@@ -6,30 +6,60 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor.Profiling;
 using UnityEngine;
 
 namespace UnityEditor.Search
 {
-    static class SearchInit
+    static partial class SearchInit
     {
+        const string k_IndexingOnEditorStartupStartedKey = "IndexingOnEditorStartup_Started";
+
+        // A code reload schedules the startup indexing again.
+        [AutoStaticsCleanupOnCodeReload]
+        static bool s_IndexingOnStartupFailed;
+
         [InitializeOnLoadMethod]
         internal static void ScheduleIndexationOnStartup()
         {
             EditorApplication.wantsToQuit -= UnityQuit;
             EditorApplication.wantsToQuit += UnityQuit;
 
-            Console.WriteLine($"ScheduleIndexationOnStartup MainProcess:{Utils.IsMainProcess()} IndexOnStartup:{SearchSettings.indexOnEditorStartup}");
+            var indexOnStartup = IsIndexingOnStartupEnabled();
+            Console.WriteLine($"ScheduleIndexationOnStartup MainProcess:{Utils.IsMainProcess()} IndexOnStartup:{indexOnStartup}");
 
-            // IndexingOnEditorStartup_Started is Used to signal that we already have started indexing and that further code reload shouldn't restart it.
-            // Do not run indexing on startup if we are in a secondary process.
-            if (!Utils.IsMainProcess() || EditorUtility.isInSafeMode || !SearchSettings.indexOnEditorStartup || SessionState.GetBool("IndexingOnEditorStartup_Started", false))
+            // Further code reloads must not restart the indexing once it has started.
+            if (!indexOnStartup || HasIndexingOnStartupStarted())
             {
                 return;
             }
 
             EditorApplication.delayCall -= IndexationOnStartup;
             EditorApplication.delayCall += IndexationOnStartup;
+        }
+
+        // Do not run indexing on startup if we are in a secondary process. In artifact-service mode, only the
+        // -artifact-service-mode-indexing argument decides, whatever the Search settings say.
+        internal static bool IsIndexingOnStartupEnabled()
+        {
+            if (!Utils.IsMainProcess() || EditorUtility.isInSafeMode)
+                return false;
+
+            if (UnityEditor.SearchService.SearchService.ArtifactServiceModeEnabled())
+                return UnityEditor.SearchService.SearchService.ArtifactServiceModeIndexingEnabled();
+
+            return SearchSettings.indexOnEditorStartup;
+        }
+
+        internal static bool HasIndexingOnStartupStarted()
+        {
+            return SessionState.GetBool(k_IndexingOnEditorStartupStartedKey, false);
+        }
+
+        internal static bool HasIndexingOnStartupFailed()
+        {
+            return s_IndexingOnStartupFailed;
         }
 
         struct MarkerData
@@ -109,11 +139,21 @@ namespace UnityEditor.Search
         {
             Console.WriteLine("Start Indexing on Editor startup");
 
-            // Acessing the default DB will import it and start Indexing.
-            var db = SearchDatabase.GetDefaultSearchDatabase();
+            SearchDatabase db;
+            try
+            {
+                // Acessing the default DB will import it and start Indexing.
+                db = SearchDatabase.GetDefaultSearchDatabase();
+            }
+            catch (Exception e)
+            {
+                s_IndexingOnStartupFailed = true;
+                Debug.LogException(e);
+                return;
+            }
 
             // IndexingOnEditorStartup_Started is Used to signal that we already have started indexing and that further code reload shouldn't restart it.
-            SessionState.SetBool("IndexingOnEditorStartup_Started", true);
+            SessionState.SetBool(k_IndexingOnEditorStartupStartedKey, true);
             Console.WriteLine($"[Indexing] Starting Initial Indexing for {db.name}");
         }
     }

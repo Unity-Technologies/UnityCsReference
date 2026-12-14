@@ -12,16 +12,27 @@ namespace Unity.Entities
         [FreeFunction("EntitiesTransformDependencyBindings::CheckManagedLayout")]
         internal static extern int CheckManagedLayout(int* values, int count);
 
-        // Returns the byte that marks native transform access as possibly having to wait for Entities jobs, or null.
-        internal static byte* RegisterWorld(WorldUnmanaged owner) => RegisterWorld(&owner);
+        // Registers a World so native code can read the World's job dependencies and wait for the World's transform
+        // jobs. This also lets native write its own scheduled job handles to the World's dependencies.
+        // Returns the address of g_PendingTransformJobCategories, so C# can set flags on it.
+        internal static byte* RegisterWorld(WorldUnmanaged world) => RegisterWorld(&world);
 
-        internal static void UnregisterWorld(WorldUnmanaged owner) => UnregisterWorld(&owner);
+        internal static void UnregisterWorld(WorldUnmanaged world) => UnregisterWorld(&world);
 
         // The bindings generator can't marshal WorldUnmanaged
         [FreeFunction("EntitiesTransformDependencyBindings::RegisterWorld")]
-        static extern byte* RegisterWorld(void* owner);
+        static extern byte* RegisterWorld(void* world);
+
+        // Returns the address of the native TransformQueryMask that native transform access may have to wait for.
+        [FreeFunction("EntitiesTransformDependencyBindings::GetTransformQueriesWithPendingJobs")]
+        internal static extern ulong* GetTransformQueriesWithPendingJobs();
 
         [FreeFunction("EntitiesTransformDependencyBindings::UnregisterWorld")]
-        static extern void UnregisterWorld(void* owner);
+        static extern void UnregisterWorld(void* world);
+
+        // Pseudocomponent type indices for query-defined TransformSet dependency types. Entities jobs
+        // write their jobhandles to them, and native code waits for them wherever it waits for Entities jobs.
+        [FreeFunction("EntitiesTransformDependencyBindings::SetTransformSetTypeIndices")]
+        internal static extern void SetTransformSetTypeIndices(int* typeIndexValues, int count);
     }
 }

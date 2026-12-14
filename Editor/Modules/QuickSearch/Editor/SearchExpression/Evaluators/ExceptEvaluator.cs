@@ -23,7 +23,7 @@ namespace UnityEditor.Search
             if (!setExpr.types.IsIterable())
                 c.ThrowError("Primary set is not iterable", setExpr.outerText);
 
-            var exceptSet = new HashSet<SearchItem>();
+            var exceptSet = new HashSet<SearchItem>(new ItemComparer(null));
             foreach (var r in setExpr.Execute(c))
             {
                 if (r == null || !exceptSet.Add(r))

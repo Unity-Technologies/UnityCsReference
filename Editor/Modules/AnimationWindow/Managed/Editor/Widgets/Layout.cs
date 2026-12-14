@@ -324,7 +324,7 @@ namespace UnityEditor.Animations.AnimationWindow.Widgets
                     selection.rootGameObject,
                     clip.animationClip);
             };
-            m_AddKeyframeButton.SetEnabled(false);
+            m_AddEventButton.SetEnabled(false);
 
             m_ModeRippleToggle = this.Q<ToolbarToggle>(className: k_AnimationModeRippleToggle);
             m_ModeRippleToggle.tooltip = String.Format(s_ModeRippleContentTooltip, ShortcutManager.instance.GetShortcutBinding("Animation/Toggle Ripple"));

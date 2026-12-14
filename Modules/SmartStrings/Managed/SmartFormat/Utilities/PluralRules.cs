@@ -84,7 +84,7 @@ public static partial class PluralRules
             { "ha", DualOneOther }, // Hausa
             { "haw", DualOneOther }, // Hawaiian
             { "he", DualOneOther }, // Hebrew
-            { "is", DualOneOther }, // Icelandic
+            { "is", Icelandic }, // Icelandic
             { "it", DualOneOther }, // Italian
             { "kk", DualOneOther }, // Kazakh
             { "kl", DualOneOther }, // Kalaallisut
@@ -143,7 +143,7 @@ public static partial class PluralRules
             { "fr", DualFromZeroToTwo }, // French
             { "kab", DualFromZeroToTwo }, // Kabyle
             // Triple: one (n == 1), two (n == 2), other
-            { "ga", TripleOneTwoOther }, // Irish
+            { "ga", Irish }, // Irish
             { "iu", TripleOneTwoOther }, // Inuktitut
             { "ksh", TripleOneTwoOther }, // Colognian
             { "kw", TripleOneTwoOther }, // Cornish
@@ -326,9 +326,28 @@ public static partial class PluralRules
         (value % 10).Between(2, 9) && !(value % 100).Between(11, 19) ? 1 : // few
         2);
     static PluralRuleDelegate Latvian => Unsigned((value, pluralWordsCount) =>
-        value == 0 ? 0 : // zero
-        value % 10 == 1 && value % 100 != 11 ? 1 :
+        value % 10 == 0 || (value % 100).Between(11, 19) ? 0 : // zero
+        value % 10 == 1 ? 1 : // one
         2);
+    static PluralRuleDelegate Icelandic => (value, pluralWordsCount) =>
+    {
+        var isOne = IsIcelandicOne(Math.Abs(value));
+        return pluralWordsCount switch {
+            2 => isOne ? 0 : 1,
+            3 => Math.Abs(value) == 0 ? 0 : isOne ? 1 : 2,
+            4 => value < 0 ? 0 : value == 0 ? 1 : isOne ? 2 : 3,
+            _ => -1
+        };
+    };
+    static bool IsIcelandicOne(decimal value) => value % 10 == 1 && value % 100 != 11;
+    static PluralRuleDelegate Irish => Unsigned((value, pluralWordsCount) =>
+        pluralWordsCount == 5
+            ? value == 1 ? 0 : // one
+              value == 2 ? 1 : // two
+              value.Between(3, 6) ? 2 : // few
+              value.Between(7, 10) ? 3 : // many
+              4
+            : value == 1 ? 0 : value == 2 ? 1 : 2);
     static PluralRuleDelegate Macedonian => Unsigned((value, pluralWordsCount) =>
         value % 10 == 1 && value % 100 != 11
             ? 0

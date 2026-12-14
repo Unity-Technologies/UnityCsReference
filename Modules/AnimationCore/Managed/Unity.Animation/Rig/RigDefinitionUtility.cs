@@ -50,6 +50,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/CharacterAnimationExample.cs#AnimateCharacterInJobs}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsJob.cs#WriteTransformsJob}]]></code>
         /// </example>
         /// <param name="rigDefinition">The rig definition that contains the bones to bind.</param>
@@ -104,7 +106,11 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipToTransformsExample.cs#SampleClipToTransforms}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipWithAvatarExample.cs#SampleClipWithAvatar}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="rigDefinition">The rig definition that contains the bones to bind.</param>

@@ -202,7 +202,11 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipToTransformsExample.cs#SampleClipToTransforms}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipToComponentsExample.cs#SampleClipToComponents}]]></code>
         /// </example>
         /// <param name="rootTransform">The transform that becomes the root bone. Character space is the space of its
@@ -285,6 +289,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/EaseCrossFadeExample.cs#EaseCrossFade}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="rootTransform">The animated object. The clips use paths relative to it.</param>
@@ -487,6 +493,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipWithAvatarExample.cs#SampleClipWithAvatar}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="avatar">Avatar asset</param>

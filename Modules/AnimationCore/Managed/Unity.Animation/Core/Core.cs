@@ -106,6 +106,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/RemapExample.cs#RemapPose}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="remapTable">Remap table from the rig of the source stream to the rig of the destination stream.</param>

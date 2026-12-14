@@ -913,34 +913,13 @@ namespace UnityEditor
             RepairNonObjectTargetTypeIfNeeded();
         }
 
-        // A code reload restores the type name but not the Type, and can give the type a new TypeId
+        // A code reload restores the type name but not the Type
         void RepairNonObjectTargetTypeIfNeeded()
         {
             if (hasUnityObjectTargets || m_NonObjectTargetType != null || string.IsNullOrEmpty(m_NonObjectTargetTypeName))
                 return;
 
-            var freshType = Type.GetType(m_NonObjectTargetTypeName, throwOnError: false);
-            if (freshType == null)
-                return;
-
-            if (!isDataComponentEditor)
-            {
-                m_NonObjectTargetType = freshType;
-                return;
-            }
-
-            uint freshTypeId = SerializedObject.LookupDataComponentTypeId(freshType);
-            if (freshTypeId == 0)
-                return;
-
-            // Rewrite each EntityId's TypeId, preserving the owner, so subsequent
-            // SerializedObject construction sees TypeIds that match TypeManager.
-            for (int i = 0; i < m_TargetEntityIds.Length; ++i)
-            {
-                EntityId ownerId = DataComponentEntityId.GetOwner(m_TargetEntityIds[i]);
-                m_TargetEntityIds[i] = DataComponentEntityId.Make(ownerId, freshTypeId);
-            }
-            m_NonObjectTargetType = freshType;
+            m_NonObjectTargetType = Type.GetType(m_NonObjectTargetTypeName, throwOnError: false);
         }
 
         internal virtual bool GetOptimizedGUIBlock(bool isDirty, bool isVisible, out float height)

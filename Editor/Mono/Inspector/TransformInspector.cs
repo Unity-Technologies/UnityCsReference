@@ -4,6 +4,7 @@
 
 using UnityEngine;
 using Unity.Scripting.LifecycleManagement;
+using UnityEditor.ShortcutManagement;
 
 namespace UnityEditor
 {
@@ -217,6 +218,12 @@ namespace UnityEditor
 
         [MenuItem("CONTEXT/Transform/Display All in World Space", true)]
         static bool CanDisplayAllInWorldSpace() => !AreAllDisplaySpaces(DisplaySpace.World);
+
+        [Shortcut("Transform/Display All in Local Space")]
+        static void DisplayAllInLocalSpaceShortcut() => SetAllDisplaySpaces(DisplaySpace.Local);
+
+        [Shortcut("Transform/Display All in World Space")]
+        static void DisplayAllInWorldSpaceShortcut() => SetAllDisplaySpaces(DisplaySpace.World);
 
         static bool AreAllDisplaySpaces(DisplaySpace space)
         {

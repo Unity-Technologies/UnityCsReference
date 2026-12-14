@@ -327,6 +327,7 @@ namespace UnityEditor
 
         enum CacheServerConnectionState { Unknown, Success, Failure }
         private CacheServerConnectionState m_CacheServerConnectionState;
+        private string m_CacheServerConnectionMessage;
 
         [AutoStaticsCleanupOnCodeReload] // session flag
         static bool m_ScriptCompilationPipelineChangeDialogDisplayed;
@@ -886,13 +887,17 @@ namespace UnityEditor
                     EditorGUILayout.BeginHorizontal();
                     GUILayout.FlexibleSpace();
 
-                    // Nothing to probe under Unity Cloud until the region service supplies the endpoint.
-                    EditorGUI.BeginDisabledGroup(cloud);
                     if (AcceleratorGUI.CheckConnectionClicked(GUILayout.Button(Content.checkConnection, GUILayout.Width(150))))
                     {
                         EditorGUI.CommitActiveDelayedTextField();
                         string endpoint = EditorSettings.cacheServerEndpoint;
-                        if (!string.IsNullOrEmpty(endpoint) && AssetPipelinePreferences.ParseCacheServerAddress(endpoint, out var ip, out var port))
+                        m_CacheServerConnectionMessage = null;
+                        if (cloud)
+                        {
+                            m_CacheServerConnectionState = AcceleratorGUI.CheckCloudConnection(out m_CacheServerConnectionMessage)
+                                ? CacheServerConnectionState.Success : CacheServerConnectionState.Failure;
+                        }
+                        else if (!string.IsNullOrEmpty(endpoint) && AssetPipelinePreferences.ParseCacheServerAddress(endpoint, out var ip, out var port))
                         {
                             bool canConnect = AssetDatabase.CanConnectToCacheServerUsingTls(ip, port, EditorSettings.cacheServerEnableTls, showV2);
                             bool isConnected = AssetDatabase.IsConnectedToCacheServer();
@@ -918,18 +923,17 @@ namespace UnityEditor
                         }
                         AcceleratorGUI.CheckConnectionFinished();
                     }
-                    EditorGUI.EndDisabledGroup();
 
                     EditorGUILayout.EndHorizontal();
 
                     switch (m_CacheServerConnectionState)
                     {
                         case CacheServerConnectionState.Success:
-                            EditorGUILayout.HelpBox("Connection successful.", MessageType.Info, true);
+                            EditorGUILayout.HelpBox(m_CacheServerConnectionMessage ?? "Connection successful.", MessageType.Info, true);
                             break;
 
                         case CacheServerConnectionState.Failure:
-                            EditorGUILayout.HelpBox("Connection failed.", MessageType.Warning, true);
+                            EditorGUILayout.HelpBox(m_CacheServerConnectionMessage ?? "Connection failed.", MessageType.Warning, true);
                             break;
 
                         case CacheServerConnectionState.Unknown:

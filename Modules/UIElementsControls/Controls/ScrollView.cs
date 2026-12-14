@@ -1138,6 +1138,7 @@ namespace UnityEngine.UIElements
 
             m_CapturedTargetPointerMoveCallback = OnPointerMove;
             m_CapturedTargetPointerUpCallback = OnPointerUp;
+            m_CapturedTargetDetachCallback = _ => ClearCapturedTarget();
             scrollOffset = Vector2.zero;
 
             m_ContentContainer.receivesHierarchyGeometryChangedEvents = true;
@@ -1203,6 +1204,7 @@ namespace UnityEngine.UIElements
         {
             m_ScheduledLayoutPassResetItem?.Pause();
             ResetLayoutPass();
+            ClearCapturedTarget();
 
             if (evt.originPanel == null)
             {
@@ -1219,6 +1221,7 @@ namespace UnityEngine.UIElements
 
         void OnPointerCapture(PointerCaptureEvent evt)
         {
+            ClearCapturedTarget();
             m_CapturedTarget = evt.elementTarget;
 
             if (m_CapturedTarget == null)
@@ -1227,18 +1230,24 @@ namespace UnityEngine.UIElements
             m_TouchPointerMoveAllowed = true;
             m_CapturedTarget.RegisterCallback(m_CapturedTargetPointerMoveCallback);
             m_CapturedTarget.RegisterCallback(m_CapturedTargetPointerUpCallback);
+            m_CapturedTarget.RegisterCallback(m_CapturedTargetDetachCallback);
         }
 
-        void OnPointerCaptureOut(PointerCaptureOutEvent evt)
+        void ClearCapturedTarget()
         {
-            ReleaseScrolling(evt.pointerId, evt.target);
-
             if (m_CapturedTarget == null)
                 return;
 
             m_CapturedTarget.UnregisterCallback(m_CapturedTargetPointerMoveCallback);
             m_CapturedTarget.UnregisterCallback(m_CapturedTargetPointerUpCallback);
+            m_CapturedTarget.UnregisterCallback(m_CapturedTargetDetachCallback);
             m_CapturedTarget = null;
+        }
+
+        void OnPointerCaptureOut(PointerCaptureOutEvent evt)
+        {
+            ReleaseScrolling(evt.pointerId, evt.target);
+            ClearCapturedTarget();
         }
 
         private void OnGeometryChanged(GeometryChangedEvent evt)
@@ -1329,9 +1338,11 @@ namespace UnityEngine.UIElements
         private bool m_StartedMoving;
         private bool m_TouchPointerMoveAllowed;
         private bool m_TouchStoppedVelocity;
-        VisualElement m_CapturedTarget;
+        // Internal for tests
+        internal VisualElement m_CapturedTarget;
         EventCallback<PointerMoveEvent> m_CapturedTargetPointerMoveCallback;
         EventCallback<PointerUpEvent> m_CapturedTargetPointerUpCallback;
+        EventCallback<DetachFromPanelEvent> m_CapturedTargetDetachCallback;
 
         // Internal for tests
         internal IVisualElementScheduledItem m_PostPointerUpAnimation;

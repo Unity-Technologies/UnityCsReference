@@ -601,6 +601,7 @@ namespace UnityEditorInternal
         static internal extern string GetProjectName(int guid);
 
         [StaticAccessor("EditorProfilerConnection::Get()", StaticAccessorType.Dot)]
+        [VisibleToOtherModules("UnityEditor.NetworkProfilerModule")]
         static internal extern bool IsConnectionEditor();
 
         [StaticAccessor("EditorProfilerConnection::Get()", StaticAccessorType.Dot)]

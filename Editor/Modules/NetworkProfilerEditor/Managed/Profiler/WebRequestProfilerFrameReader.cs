@@ -144,6 +144,36 @@ namespace UnityEditor.Networking
             }
         }
 
+        // The bytes a body was captured as, re-read from the frame it was recorded on, which is the
+        // only place they survive: the decoded text the log keeps cannot be re-encoded, because a
+        // replacement character reads the same as one the peer sent. False once that frame is evicted.
+        public static bool TryReadBodyBytes(long frameIndex, ulong requestId,
+            WebRequestProfilerBodyKind kind, out byte[] bytes, out string contentType)
+        {
+            bytes = null;
+            contentType = null;
+
+            var rows = ReadFrame(frameIndex, out var strings, out _, out _, out var bodies, out var bodyBytes);
+            if (rows == null || bodies == null)
+                return false;
+
+            foreach (var body in bodies)
+            {
+                if (body.requestId != requestId || (WebRequestProfilerBodyKind)body.kind != kind)
+                    continue;
+
+                if ((long)body.bodyOffset + body.bodyLength > bodyBytes.Length)
+                    return false;
+
+                bytes = new byte[body.bodyLength];
+                Array.Copy(bodyBytes, body.bodyOffset, bytes, 0, (int)body.bodyLength);
+                contentType = Slice(strings, body.contentTypeOffset, body.contentTypeLength);
+                return true;
+            }
+
+            return false;
+        }
+
         // Decoded by what the body declares: a BOM, then the charset parameter, then an XML declaration's
         // encoding, then UTF-8. Replacement fallback everywhere so a mis-declared body cannot throw into the view.
         public static string DecodeBody(byte[] bodyBytes, uint offset, uint length, string contentType)
@@ -289,7 +319,7 @@ namespace UnityEditor.Networking
 
         // The charset parameter, or null. Walked rather than searched: "charset=" is legal text inside
         // another parameter's quoted value, and a quoted value can carry the ';' that separates them.
-        static string CharsetOf(string contentType)
+        public static string CharsetOf(string contentType)
         {
             if (string.IsNullOrEmpty(contentType))
                 return null;

@@ -59,6 +59,15 @@ namespace UnityEditor
 
         internal static void CheckConnectionFinished() => s_CheckConnectionEndTime = EditorApplication.timeSinceStartup;
 
+        // Under Unity Cloud: the region request, then a V2 probe of the endpoint it returns; the text names that endpoint or the failure.
+        internal static bool CheckCloudConnection(out string message)
+        {
+            bool ok = AssetDatabase.CheckV2CloudConnection(out var endpoint, out var failure);
+            message = ok ? $"Connection successful: {endpoint} (Unity Cloud)."
+                : string.IsNullOrEmpty(endpoint) ? $"Connection failed: {failure}." : $"Connection failed: {endpoint} (Unity Cloud).";
+            return ok;
+        }
+
         internal static bool IsUnityCloud(bool useV2Client, AcceleratorV2Hosting hosting) => VersionInEffect(useV2Client) && hosting == AcceleratorV2Hosting.UnityCloud;
 
         // Unity Cloud shows a note instead of the URL and SSL/TLS rows, which only apply to Self-hosted.
@@ -202,6 +211,8 @@ namespace UnityEditor
 
         [NoAutoStaticsCleanup] // plain enum connection-status cache, safe to persist across reload
         static ConnectionState s_ConnectionState;
+        [NoAutoStaticsCleanup] // the last check's result text, safe to persist across reload
+        static string s_ConnectionMessage;
         [NoAutoStaticsCleanup] // string cache-server IP loaded from EditorPrefs, safe to persist across reload
         static string s_CacheServer2IPAddress;
 
@@ -390,6 +401,7 @@ namespace UnityEditor
                 {
                     var isConnected = AssetDatabase.IsConnectedToCacheServer();
                     s_ConnectionState = isConnected ? ConnectionState.Success : ConnectionState.Failure;
+                    s_ConnectionMessage = null;
                 }
             }
             {
@@ -540,24 +552,24 @@ namespace UnityEditor
             if (GUI.changed != changeStateBeforeControls)
             {
                 s_ConnectionState = ConnectionState.Unknown;
+                s_ConnectionMessage = null;
             }
 
             EditorGUILayout.Space();
 
-            // Nothing to probe under Unity Cloud until the region service supplies the endpoint.
-            using (new EditorGUI.DisabledScope(cloud))
+            if (AcceleratorGUI.CheckConnectionClicked(GUILayout.Button("Check Connection", GUILayout.Width(150))))
             {
-                if (AcceleratorGUI.CheckConnectionClicked(GUILayout.Button("Check Connection", GUILayout.Width(150))))
-                {
-                    EditorGUI.CommitActiveDelayedTextField();
-                    bool v2 = AcceleratorGUI.VersionInEffect(s_CacheServer2UseV2Client);
-                    if (!string.IsNullOrEmpty(s_CacheServer2IPAddress) && ParseCacheServerAddress(s_CacheServer2IPAddress, out var ip, out var port) && AssetDatabase.CanConnectToCacheServerUsingTls(ip, port, s_CacheServer2EnableTls, v2))
-                        s_ConnectionState = ConnectionState.Success;
-                    else
-                        s_ConnectionState = ConnectionState.Failure;
-                    AcceleratorGUI.CheckConnectionFinished();
+                EditorGUI.CommitActiveDelayedTextField();
+                bool v2 = AcceleratorGUI.VersionInEffect(s_CacheServer2UseV2Client);
+                s_ConnectionMessage = null;
+                if (cloud)
+                    s_ConnectionState = AcceleratorGUI.CheckCloudConnection(out s_ConnectionMessage) ? ConnectionState.Success : ConnectionState.Failure;
+                else if (!string.IsNullOrEmpty(s_CacheServer2IPAddress) && ParseCacheServerAddress(s_CacheServer2IPAddress, out var ip, out var port) && AssetDatabase.CanConnectToCacheServerUsingTls(ip, port, s_CacheServer2EnableTls, v2))
+                    s_ConnectionState = ConnectionState.Success;
+                else
+                    s_ConnectionState = ConnectionState.Failure;
+                AcceleratorGUI.CheckConnectionFinished();
 
-                }
             }
 
             GUILayout.Space(-25);
@@ -565,11 +577,11 @@ namespace UnityEditor
             switch (s_ConnectionState)
             {
                 case ConnectionState.Success:
-                    EditorGUILayout.HelpBox("Connection successful.", MessageType.Info, false);
+                    EditorGUILayout.HelpBox(s_ConnectionMessage ?? "Connection successful.", MessageType.Info, false);
                     break;
 
                 case ConnectionState.Failure:
-                    EditorGUILayout.HelpBox("Connection failed.", MessageType.Warning, false);
+                    EditorGUILayout.HelpBox(s_ConnectionMessage ?? "Connection failed.", MessageType.Warning, false);
                     break;
 
                 case ConnectionState.Unknown:

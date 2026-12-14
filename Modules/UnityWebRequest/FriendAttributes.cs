@@ -12,6 +12,9 @@ using System.Runtime.CompilerServices;
 // needed for UnityEngine.WWWTranscoder
 [assembly: InternalsVisibleTo("UnityEngine.UnityWebRequestWWWModule")]
 
+// needed for DownloadHandlerCallback and UnityWebRequest.responseVersion, exposed by the com.unity.content-build-load-preview package
+[assembly: InternalsVisibleTo("ContentBuildLoadPreview")]
+
 // tests specific
 [assembly: InternalsVisibleTo("Assembly-CSharp-firstpass-testable")]
 [assembly: InternalsVisibleTo("Unity.Modules.UnityWebRequest.Tests.Playmode")]

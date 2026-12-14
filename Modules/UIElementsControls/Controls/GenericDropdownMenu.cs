@@ -235,7 +235,10 @@ namespace UnityEngine.UIElements
 
         internal void Hide(bool giveFocusBack = false)
         {
-            m_MenuContainer.RemoveFromHierarchy();
+            // The parent can be mid-Clear (panel dispose), with its child list already released.
+            var menuParent = m_MenuContainer.hierarchy.parent;
+            if (menuParent != null && menuParent.hierarchy.IndexOf(m_MenuContainer) >= 0)
+                m_MenuContainer.RemoveFromHierarchy();
 
             if (m_TargetElement != null)
             {

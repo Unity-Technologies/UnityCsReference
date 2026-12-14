@@ -72,7 +72,7 @@ namespace Unity.U2D.Physics
         readonly UInt16 m_Generation;
 
         /// <undoc/>
-        public override readonly string ToString() => isValid ? $"index={m_Index1}, generation={m_Generation}" : "<INVALID>";
+        public override readonly string ToString() => $"index={m_Index1}, generation={m_Generation}, isValid={isValid}";
 
         #endregion
 

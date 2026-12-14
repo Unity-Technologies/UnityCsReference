@@ -65,6 +65,9 @@ namespace Unity.Entities
         public ulong StableHash;
         public ulong BloomFilterMask;
 
+        // Query bits of the TransformRef queries that match this archetype (TransformQuerySets).
+        public ulong TransformQueryMask;
+
         // The order that per-component-type data is stored in memory within an archetype does not necessarily match
         // the order that types are stored in the Types/Offsets/SizeOfs/etc. arrays. The memory order of types is stable across
         // runs; the Types array is sorted by TypeIndex, and the TypeIndex <-> ComponentType mapping is *not* guaranteed to

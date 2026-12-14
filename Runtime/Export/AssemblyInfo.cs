@@ -239,6 +239,8 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Unity.Scenes")]
 [assembly: InternalsVisibleTo("Unity.Scenes.Editor")]
 [assembly: InternalsVisibleTo("Unity.Entities.Tests")]
+// Manual job fences, to test automatic TransformRef job dependencies
+[assembly: InternalsVisibleTo("Unity.Transforms.Tests.Jobs")]
 [assembly: InternalsVisibleTo("Unity.Collections")]
 [assembly: InternalsVisibleTo("Unity.Runtime")]
 [assembly: InternalsVisibleTo("Unity.Core")]

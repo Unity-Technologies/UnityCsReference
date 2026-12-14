@@ -310,6 +310,20 @@ namespace Unity.Entities
             var reflectionData = JobChunkProducer<T>.reflectionData.Data;
             CollectionHelper.CheckReflectionDataCorrect<T>(reflectionData);
 
+            if (queryData->TransformQueryBit != TransformQuerySets.NoQueryBit)
+            {
+                var executingSystem = EntityManager.GetExecutingSystemState(queryImpl->_Access);
+                if (executingSystem != null && !executingSystem->UseQuerySafetyHandles(
+                    UnsafeUtility.AddressOf(ref jobChunkWrapper), reflectionData, queryData->TransformQueryBit, dependsOn,
+                    out var missingFence))
+                {
+                    ThrowMissingQueryFence<T>(missingFence, queryImpl->_Access, queryData);
+                    throw new InvalidOperationException(
+                        "The job does not depend on a previously scheduled job that can reach the same entities or " +
+                        "transform hierarchies. Disable Burst compilation to see the full error message.");
+                }
+            }
+
             var scheduleParams = new JobsUtility.JobScheduleParameters(
                 UnsafeUtility.AddressOf(ref jobChunkWrapper),
                 reflectionData,
@@ -328,6 +342,14 @@ namespace Unity.Entities
             }
 
             return result;
+        }
+
+        [BurstDiscard]
+        static unsafe void ThrowMissingQueryFence<T>(in SystemDependencySafetyUtility.MissingQueryFence missingFence,
+            EntityDataAccess* access, EntityQueryData* jobQueryData)
+        {
+            throw new InvalidOperationException(
+                missingFence.FormatToString(typeof(T), access->EntityQueryManager, jobQueryData));
         }
 
         internal struct JobChunkProducer<T>

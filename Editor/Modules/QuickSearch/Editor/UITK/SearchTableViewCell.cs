@@ -225,33 +225,92 @@ namespace UnityEditor.Search
                 return false;
             }
 
-            if (m_ColumnInvokeArgs.value is not SerializedProperty prop)
+            // When the column declares its undo targets, record them before each setter call
+            // and collapse the edits of all selected items into a single undo operation.
+            var recordUndo = m_SearchColumn.undoTargets != null;
+            var undoGroup = recordUndo ? Undo.GetCurrentGroup() : -1;
+            var undoName = recordUndo ? GetUndoName() : null;
+            var recorded = false;
+            try
             {
-                m_ColumnInvokeArgs.value = newValue;
+                if (m_ColumnInvokeArgs.value is not SerializedProperty prop)
+                    m_ColumnInvokeArgs.value = newValue;
+
+                if (recordUndo)
+                    recorded |= RecordUndoTargets(m_ColumnInvokeArgs, undoName);
                 m_SearchColumn.setter(m_ColumnInvokeArgs);
-            }
-            else
-            {
-                m_SearchColumn.setter(m_ColumnInvokeArgs);
-            }
 
-            if (m_ViewModel.selection.Count <= 1)
+                if (m_ViewModel.selection.Count <= 1)
+                    return true;
+
+                // If current edited item is NOT in selection, do not modify the selection (similar to legacy IMGUI TableView)
+                if (!m_ViewModel.selection.Contains(m_BindedItem))
+                    return true;
+
+                foreach (var se in m_ViewModel.selection)
+                {
+                    if (se == m_BindedItem)
+                        continue;
+
+                    var multipleSetterArgs = new SearchColumnEventArgs(se, m_ViewModel.context, m_SearchColumn) { value = m_ColumnInvokeArgs.value, multiple = true };
+                    if (recordUndo)
+                        recorded |= RecordUndoTargets(multipleSetterArgs, undoName);
+                    m_SearchColumn.setter(multipleSetterArgs);
+                }
+
+                m_TableView.SetDirty();
                 return true;
-
-            // If current edited item is NOT in selection, do not modify the selection (similar to legacy IMGUI TableView)
-            if (!m_ViewModel.selection.Contains(m_BindedItem))
-                return true;
-
-            foreach (var se in m_ViewModel.selection)
+            }
+            finally
             {
-                if (se == m_BindedItem)
-                    continue;
+                if (recorded)
+                {
+                    Undo.CollapseUndoOperations(undoGroup);
+                    Undo.SetCurrentGroupName(undoName);
+                }
+            }
+        }
 
-                var multipleSetterArgs = new SearchColumnEventArgs(se, m_ViewModel.context, m_SearchColumn) { value = m_ColumnInvokeArgs.value, multiple = true };
-                m_SearchColumn.setter(multipleSetterArgs);
+        string GetUndoName()
+        {
+            if (!string.IsNullOrEmpty(m_SearchColumn.undoName))
+                return m_SearchColumn.undoName;
+
+            var label = m_SearchColumn.content?.text;
+            if (string.IsNullOrEmpty(label))
+                label = m_SearchColumn.name;
+            return $"Modify {label}";
+        }
+
+        bool RecordUndoTargets(in SearchColumnEventArgs args, string undoName)
+        {
+            UnityEngine.Object[] targets;
+            try
+            {
+                targets = m_SearchColumn.undoTargets(args);
+            }
+            catch (Exception e)
+            {
+                // A user-defined delegate must not prevent the setter from running.
+                Debug.LogException(e);
+                return false;
             }
 
-            m_TableView.SetDirty();
+            if (targets == null || targets.Length == 0)
+                return false;
+
+            var validTargets = new System.Collections.Generic.List<UnityEngine.Object>(targets.Length);
+            foreach (var target in targets)
+            {
+                // Ignore null and destroyed objects, and duplicates.
+                if (target && !validTargets.Contains(target))
+                    validTargets.Add(target);
+            }
+
+            if (validTargets.Count == 0)
+                return false;
+
+            Undo.RecordObjects(validTargets.ToArray(), undoName);
             return true;
         }
 

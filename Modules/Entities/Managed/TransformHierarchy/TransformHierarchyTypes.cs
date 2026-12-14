@@ -33,10 +33,13 @@ namespace Unity.Transforms
         internal IntPtr* mainThreadOnlyTransformPointers;
         internal EntityId* mainThreadOnlyEntityReferences;
 
-        internal WorldUnmanaged ecsOwner;
-        private uint ecsAccess;
+        internal WorldUnmanaged ecsWorld;
+        private uint ecsHierarchyCategory;
 
         internal int changeDispatchIndex;
+        // TransformQuerySets bits of the Entities queries whose jobs can reach this hierarchy. Only grows until the
+        // next rescan, so it can over-report. Mirrors the native field.
+        internal ulong transformQueryMask;
         internal TransformChangeSystemMask combinedSystemChanged;
 
         internal TransformChangeSystemMask* systemChanged;

@@ -81,6 +81,9 @@ namespace Unity.U2D.Physics
         /// <returns>The results of the intersection test.</returns>
         public readonly PhysicsQuery.CastResult CastShape(PhysicsQuery.CastShapeInput input) => ChainGeometry_CastShape(this, input);
 
+        /// <undoc/>
+        public override readonly string ToString() => $"vertexCount={m_Count}";
+
         #region Internal
 
         IntPtr m_Points;

@@ -337,10 +337,101 @@ namespace UnityEditor
                 menu.AddSeparator("");
         }
 
+        internal struct CopyPasteOverrideContext : IDisposable
+        {
+            Func<bool> previousCanCopy;
+            Action<SerializedProperty> previousCopy;
+            Action<SerializedProperty> previousCopyQuaternion;
+            Func<bool> previousCanPaste;
+            Action<SerializedProperty> previousPaste;
+            GUIContent previousCopyContent;
+            GUIContent previousPasteContent;
+
+            public CopyPasteOverrideContext(
+                Func<bool> canCopy,
+                Action<SerializedProperty> copy,
+                Func<bool> canPaste,
+                Action<SerializedProperty> paste)
+                : this(null, canCopy, copy, null, null, canPaste, paste)
+            {}
+
+            public CopyPasteOverrideContext(
+                GUIContent copyContent,
+                Func<bool> canCopy,
+                Action<SerializedProperty> copy,
+                GUIContent pasteContent,
+                Func<bool> canPaste,
+                Action<SerializedProperty> paste)
+                : this(copyContent, canCopy, copy, null, pasteContent, canPaste, paste)
+            {}
+
+            // For Quaternion properties, which can be copied either as euler angles or as a quaternion.
+            public CopyPasteOverrideContext(
+                Func<bool> canCopy,
+                Action<SerializedProperty> copyEulerAngles,
+                Action<SerializedProperty> copyQuaternion,
+                Func<bool> canPaste,
+                Action<SerializedProperty> paste)
+                : this(null, canCopy, copyEulerAngles, copyQuaternion, null, canPaste, paste)
+            {}
+
+            CopyPasteOverrideContext(
+                GUIContent copyContent,
+                Func<bool> canCopy,
+                Action<SerializedProperty> copy,
+                Action<SerializedProperty> copyQuaternion,
+                GUIContent pasteContent,
+                Func<bool> canPaste,
+                Action<SerializedProperty> paste)
+            {
+                previousCanCopy = canCopyOverride;
+                previousCopy = copyOverride;
+                previousCopyQuaternion = copyQuaternionOverride;
+                previousCanPaste = canPasteOverride;
+                previousPaste = pasteOverride;
+                previousCopyContent = overrideCopyContent;
+                previousPasteContent = overridePasteContent;
+
+                canCopyOverride = canCopy;
+                copyOverride = copy;
+                copyQuaternionOverride = copyQuaternion;
+                canPasteOverride = canPaste;
+                pasteOverride = paste;
+                overrideCopyContent = copyContent;
+                overridePasteContent = pasteContent;
+            }
+
+            public void Dispose()
+            {
+                canCopyOverride = previousCanCopy;
+                copyOverride = previousCopy;
+                copyQuaternionOverride = previousCopyQuaternion;
+                canPasteOverride = previousCanPaste;
+                pasteOverride = previousPaste;
+                overrideCopyContent = previousCopyContent;
+                overridePasteContent = previousPasteContent;
+            }
+        }
+
         [NoAutoStaticsCleanup] // GUIContent override hook; GUIContent survives reload and re-set by callers as needed
         internal static GUIContent overrideCopyContent { set; get; }
         [NoAutoStaticsCleanup] // GUIContent override hook; GUIContent survives reload and re-set by callers as needed
         internal static GUIContent overridePasteContent { set; get; }
+
+        [NoAutoStaticsCleanup]
+        static Func<bool> canCopyOverride;
+
+        [NoAutoStaticsCleanup]
+        static Action<SerializedProperty> copyOverride;
+
+        [NoAutoStaticsCleanup]
+        static Action<SerializedProperty> copyQuaternionOverride;
+
+        [NoAutoStaticsCleanup]
+        static Func<bool> canPasteOverride;
+
+        [NoAutoStaticsCleanup]
+        static Action<SerializedProperty> pasteOverride;
 
         static void SetupAction(SerializedProperty property, GenericMenu menu, Event evt,
             Action<SerializedProperty> copyFunc,
@@ -348,8 +439,11 @@ namespace UnityEditor
             Action<SerializedProperty> pasteFunc,
             bool propertyFieldEnabled)
         {
-            var canCopy = !property.hasMultipleDifferentValues;
-            var canPaste = propertyFieldEnabled && canPasteFunc(property);
+            // Menu items run after the override context is disposed, so capture the effective delegates here
+            copyFunc = copyOverride ?? copyFunc;
+            pasteFunc = pasteOverride ?? pasteFunc;
+            var canCopy = canCopyOverride?.Invoke() ?? !property.hasMultipleDifferentValues;
+            var canPaste = propertyFieldEnabled && (canPasteOverride?.Invoke() ?? canPasteFunc(property));
 
             if (menu != null)
             {
@@ -412,18 +506,26 @@ namespace UnityEditor
             p.serializedObject.ApplyModifiedProperties();
         }
 
+        static void CopyEulerAngles(SerializedProperty p) => Clipboard.vector3Value = p.quaternionValue.eulerAngles;
+
+        static void CopyQuaternion(SerializedProperty p) => Clipboard.quaternionValue = p.quaternionValue;
+
         static void SetupQuaternion(SerializedProperty property, GenericMenu menu, Event evt, bool propertyFieldEnabled)
         {
-            var canCopy = !property.hasMultipleDifferentValues;
-            var canPaste = propertyFieldEnabled && (Clipboard.hasQuaternion || Clipboard.hasVector3);
+            // Menu items run after the override context is disposed, so capture the effective delegates here
+            var copyEulerAngles = copyOverride ?? CopyEulerAngles;
+            var copyQuaternion = copyQuaternionOverride ?? CopyQuaternion;
+            var paste = pasteOverride ?? PasteQuaternion;
+            var canCopy = canCopyOverride?.Invoke() ?? !property.hasMultipleDifferentValues;
+            var canPaste = propertyFieldEnabled && (canPasteOverride?.Invoke() ?? (Clipboard.hasQuaternion || Clipboard.hasVector3));
 
             if (menu != null)
             {
                 AddSeparator(menu);
                 if (canCopy)
                 {
-                    menu.AddItem(kCopyEulerContent, false, o => Clipboard.vector3Value = ((SerializedProperty)o).quaternionValue.eulerAngles, property);
-                    menu.AddItem(kCopyQuatContent, false, o => Clipboard.quaternionValue = ((SerializedProperty)o).quaternionValue, property);
+                    menu.AddItem(kCopyEulerContent, false, o => copyEulerAngles((SerializedProperty)o), property);
+                    menu.AddItem(kCopyQuatContent, false, o => copyQuaternion((SerializedProperty)o), property);
                 }
                 else
                 {
@@ -431,7 +533,7 @@ namespace UnityEditor
                     menu.AddDisabledItem(kCopyQuatContent);
                 }
                 if (canPaste)
-                    menu.AddItem(kPasteContent, false, o => PasteQuaternion((SerializedProperty)o), property);
+                    menu.AddItem(kPasteContent, false, o => paste((SerializedProperty)o), property);
                 else
                     menu.AddDisabledItem(kPasteContent);
             }
@@ -443,7 +545,7 @@ namespace UnityEditor
                         evt.Use();
                     if (evt.type == EventType.ExecuteCommand)
                     {
-                        Clipboard.quaternionValue = property.quaternionValue;
+                        copyQuaternion(property);
                         evt.Use();
                     }
                 }
@@ -453,7 +555,7 @@ namespace UnityEditor
                         evt.Use();
                     if (evt.type == EventType.ExecuteCommand)
                     {
-                        PasteQuaternion(property);
+                        paste(property);
                         evt.Use();
                     }
                 }

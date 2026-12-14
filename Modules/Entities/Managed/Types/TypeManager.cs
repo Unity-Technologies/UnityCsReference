@@ -1806,6 +1806,7 @@ namespace Unity.Entities
                 InitializeSharedStatics();
 
                 EntityNameStorage.Initialize();
+                TransformQuerySets.Initialize();
                 GameObjectComponentStoreBridge.RegisterGameObjectEntityTypes();
             }
             catch

@@ -305,6 +305,7 @@ namespace UnityEngine.UIElements.UIR
             List<MaterialPropertyBlock> perPassBlocks,
             FilterParameterValues parameterValues,
             FilterParameterStorage defaultsStorage,
+            bool readsGamma,
             bool usePixelMatrix = true)
         {
             if (filters.Length == 0)
@@ -314,7 +315,6 @@ namespace UnityEngine.UIElements.UIR
             int flatBlockIndex = 0;
             if (parameterValues != null && parameterValues.passCount != CountFilterChainPasses(filters))
                 parameterValues = null;
-            bool readsGamma = QualitySettings.activeColorSpace == ColorSpace.Gamma;
 
             for (int i = 0; i < filters.Length; i++)
             {
@@ -487,13 +487,13 @@ namespace UnityEngine.UIElements.UIR
             chain.Prepare(renderTreeManager, passCount, hasSettingsCallback);
 
             bool activeIsGamma = QualitySettings.activeColorSpace == ColorSpace.Gamma;
-            bool forceGamma = renderTreeManager.forceGammaRendering;
+            bool readsGamma = renderTreeManager.filtersReadGamma;
             InvokeFilterCallbacks(
                 filters,
                 chain.blocks,
-                readsGamma: activeIsGamma || forceGamma,
+                readsGamma: readsGamma,
                 writesGamma: activeIsGamma,
-                lastPassWritesGamma: activeIsGamma || forceGamma,
+                lastPassWritesGamma: readsGamma,
                 GetRenderTreePixelsPerPoint(ve.nestedRenderData?.renderTree, ve.scaledPixelsPerPoint),
                 chain.values);
         }

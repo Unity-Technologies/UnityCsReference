@@ -96,8 +96,10 @@ namespace UnityEditor.Networking
         public WebRequestProfilerBody requestBody;
         public WebRequestProfilerBody responseBody;
 
-        // -1 until seen. completedFrame is what the view jumps to, and may name a frame that has since
-        // been evicted from the ring buffer.
+        // -1 until seen. firstSeenFrame and lastSeenFrame bracket the frames the request was alive in.
+        // completedFrame is what the view jumps to, and may name a frame that has since been evicted
+        // from the ring buffer.
+        public long firstSeenFrame = -1;
         public long lastSeenFrame = -1;
         // Profiler-clock start of lastSeenFrame, 0 when unknown.
         public ulong lastSeenFrameStartNs;
@@ -287,6 +289,11 @@ namespace UnityEditor.Networking
                     m_ById.Add(row.requestId, record);
                     m_Records.Add(record);
                 }
+
+                // Set before the guard below, which is the path a backwards scrub takes: the frame it
+                // skips over as stale is exactly the one that can lower this.
+                if (record.firstSeenFrame < 0 || frameIndex < record.firstSeenFrame)
+                    record.firstSeenFrame = frameIndex;
 
                 // Scrubbing backwards ingests older frames after newer ones, and a request's later
                 // frames hold its newer state, so a record only ever moves forwards.

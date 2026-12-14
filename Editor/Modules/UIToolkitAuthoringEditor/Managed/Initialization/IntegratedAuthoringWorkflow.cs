@@ -57,6 +57,10 @@ static partial class IntegratedAuthoringWorkflow
                     RestorePreviousFrontTab();
                 HierarchyWindow.RegisterNodeTypeHandler<VisualElementNodeHandler>();
                 break;
+            case PrefabStage:
+                UIStageFocusState.instance.Clear();
+                HierarchyWindow.RegisterNodeTypeHandler<VisualElementNodeHandler>();
+                break;
             default:
                 UIStageFocusState.instance.Clear();
                 HierarchyWindow.UnregisterNodeTypeHandler<VisualElementNodeHandler>();

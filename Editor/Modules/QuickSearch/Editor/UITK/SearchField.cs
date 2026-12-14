@@ -260,7 +260,8 @@ namespace UnityEditor.Search
 
         void FocusSearchField(FocusType focusType)
         {
-            if (!(textElement?.GetSearchHostWindow()?.HasFocus() ?? false))
+            // Also covers hosts that are not an ISearchWindow, such as the Hierarchy.
+            if (textElement == null || !textElement.HostWindowHasFocus())
                 return;
 
             if (textElement != null && textElement.selection != null)

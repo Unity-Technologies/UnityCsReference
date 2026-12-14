@@ -136,14 +136,21 @@ namespace UnityEditor
             return val;
         }
 
-        private static Vector3 Round(Vector3 value, int digits)
+        internal static Vector3 Round(Vector3 value, int digits)
         {
             float mult = Mathf.Pow(10.0f, (float)digits);
             return new Vector3(
-                Mathf.Round(value.x * mult) / mult,
-                Mathf.Round(value.y * mult) / mult,
-                Mathf.Round(value.z * mult) / mult
+                RoundComponent(value.x, mult),
+                RoundComponent(value.y, mult),
+                RoundComponent(value.z, mult)
             );
+        }
+
+        private static float RoundComponent(float value, float mult)
+        {
+            float rounded = Mathf.Round(value * mult) / mult;
+            // Number fields display negative zero as "-0"
+            return rounded == 0f ? 0f : rounded;
         }
 
         public override Texture2D RenderStaticPreview(string assetPath, Object[] subAssets, int width, int height)

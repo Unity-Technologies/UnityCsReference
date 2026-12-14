@@ -11,6 +11,7 @@ using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEditor.Search;
+using UnityEditor.ShortcutManagement;
 using UnityEditor.UIElements;
 using UnityEditorInternal;
 using UnityEngine;
@@ -84,6 +85,7 @@ namespace Unity.Hierarchy.Editor
 
         Hierarchy m_Hierarchy;
         SearchFieldElement m_SearchField;
+        SearchFieldShortcutContext m_SearchFieldShortcutContext;
         HierarchyView m_HierarchyView;
         ProgressBar m_Progress;
         System.Diagnostics.Stopwatch m_FilterTimer;
@@ -592,6 +594,8 @@ namespace Unity.Hierarchy.Editor
             EditorApplication.enterPlayModePreStart += OnEnterPlayModePreStart;
 
             HierarchyPreferences.UseQueryBuilder.valueChanged += OnToggleQueryBuilder;
+            m_SearchFieldShortcutContext = new SearchFieldShortcutContext(this);
+            ShortcutManager.RegisterContext(m_SearchFieldShortcutContext);
             HierarchyPreferences.AlternatingRowBackground.valueChanged += OnToggleBackgroundStyleChange;
             EditorSettings.useLegacyHierarchyChanged += OnUseLegacyHierarchyChanged;
             HierarchyPreferences.GameObjectIconMode.valueChanged += OnGameObjectIconModeChanged;
@@ -686,6 +690,8 @@ namespace Unity.Hierarchy.Editor
             CutBoard.cleared -= OnCutboardCleared;
 
             HierarchyPreferences.UseQueryBuilder.valueChanged -= OnToggleQueryBuilder;
+            ShortcutManager.UnregisterContext(m_SearchFieldShortcutContext);
+            m_SearchFieldShortcutContext = null;
             HierarchyPreferences.AlternatingRowBackground.valueChanged -= OnToggleBackgroundStyleChange;
             EditorSettings.useLegacyHierarchyChanged -= OnUseLegacyHierarchyChanged;
             HierarchyPreferences.GameObjectIconMode.valueChanged -= OnGameObjectIconModeChanged;
@@ -1750,7 +1756,7 @@ namespace Unity.Hierarchy.Editor
 
         void IHasCustomMenu.AddItemsToMenu(GenericMenu menu)
         {
-            menu.AddItem(new GUIContent("Query Builder"), HierarchyPreferences.UseQueryBuilder, () => HierarchyPreferences.UseQueryBuilder.value = !HierarchyPreferences.UseQueryBuilder);
+            menu.AddItem(new GUIContent("Query Builder"), HierarchyPreferences.UseQueryBuilder, ToggleUseQueryBuilder);
             menu.AddItem(new GUIContent("Alternating Row Background"), HierarchyPreferences.AlternatingRowBackground, () => HierarchyPreferences.AlternatingRowBackground.value = !HierarchyPreferences.AlternatingRowBackground);
             menu.AddItem(s_RenamingEnabledContent, HierarchyPreferences.RenameNewObjects, () => HierarchyPreferences.RenameNewObjects.value = !HierarchyPreferences.RenameNewObjects);
 
@@ -1760,6 +1766,30 @@ namespace Unity.Hierarchy.Editor
             menu.AddItem(new GUIContent("Copy Search Text"), false, () => CopyQueryToClipboard());
 
         }
+
+        internal const string k_ToggleQueryBuilderModeShortcutId = "Hierarchy/Toggle Query Builder Mode";
+
+        [Shortcut(k_ToggleQueryBuilderModeShortcutId, typeof(SearchFieldShortcutContext), KeyCode.F1)]
+        internal static void OnToggleQueryBuilderShortcut(ShortcutArguments args)
+        {
+            if (args.context is SearchFieldShortcutContext)
+                ToggleUseQueryBuilder();
+        }
+
+        internal bool IsSearchFieldFocused => m_SearchField?.focusController?.focusedElement is VisualElement focused && m_SearchField.Contains(focused);
+
+        // Priority so F1 wins over tool contexts that also bind it, such as Terrain's.
+        [PriorityContext]
+        internal sealed class SearchFieldShortcutContext : IShortcutContext
+        {
+            readonly HierarchyWindow m_Window;
+
+            public SearchFieldShortcutContext(HierarchyWindow window) => m_Window = window;
+
+            public bool active => m_Window != null && m_Window.hasFocus && m_Window.IsSearchFieldFocused;
+        }
+
+        static void ToggleUseQueryBuilder() => HierarchyPreferences.UseQueryBuilder.value = !HierarchyPreferences.UseQueryBuilder;
 
         internal void OnToggleQueryBuilder()
         {

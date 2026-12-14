@@ -141,6 +141,12 @@ namespace UnityEditor.Search
         public delegate VisualElement CreateCellVisualElement(SearchColumn column);
         public delegate void BindEntry(SearchColumnEventArgs args, VisualElement ve);
         public delegate int CompareEntry(SearchColumnCompareArgs args);
+        /// <summary>
+        /// Returns the objects that the column setter modifies for the search item in <c>args.item</c>.
+        /// </summary>
+        /// <param name="args">The search item being edited and the new value.</param>
+        /// <returns>The objects to record for undo. Null, destroyed and duplicate objects are ignored.</returns>
+        internal delegate UnityEngine.Object[] UndoTargetsEntry(SearchColumnEventArgs args);
 
         public string path;
         public string provider;
@@ -158,6 +164,8 @@ namespace UnityEditor.Search
         [SerializeField] private SearchFunctor<CreateCellVisualElement> m_CellCreator;
         [SerializeField] private SearchFunctor<BindEntry> m_Binder;
         [SerializeField] private SearchFunctor<CompareEntry> m_Comparer;
+        [SerializeField] private SearchFunctor<UndoTargetsEntry> m_UndoTargets;
+        [SerializeField] private string m_UndoName;
 
         public GetterEntry getter { get => m_Getter?.handler; set => m_Getter.handler = value; }
         public SetterEntry setter { get => m_Setter?.handler; set => m_Setter.handler = value; }
@@ -165,6 +173,39 @@ namespace UnityEditor.Search
         public CreateCellVisualElement cellCreator { get => m_CellCreator?.handler; set => m_CellCreator.handler = value; }
         public BindEntry binder { get => m_Binder?.handler; set => m_Binder.handler = value; }
         public CompareEntry comparer { get => m_Comparer?.handler; set => m_Comparer.handler = value; }
+
+        /// <summary>
+        /// If defined, the undoTargets delegate returns the objects that the setter modifies, so that edits made in the Search table view can be undone.
+        /// </summary>
+        /// <remarks>
+        /// Define this delegate when the setter writes to objects directly instead of through a SerializedProperty.
+        /// When you edit a cell, the Search table view records the returned objects with <see cref="Undo.RecordObjects"/> right before it calls the setter.
+        /// All the changes of one edit become a single undo operation, named after <see cref="undoName"/>.
+        ///
+        /// The Search table view calls the delegate once for each edited search item, before the setter call for that item.
+        /// When you edit a cell of a selected row, this includes every other selected row, with <c>args.multiple</c> set to true.
+        /// A column can show search items from several search providers, so check <c>args.item.provider</c> when the objects to record depend on the provider.
+        ///
+        /// The objects are recorded as they are when the change event of the cell is received.
+        /// The setter must be what modifies them. If the cell's visual element writes the new value to the object before that event, for example through data binding, the recorded state already contains the change and undo has no effect.
+        ///
+        /// Don't return objects for search items that the setter modifies through a SerializedProperty.
+        /// <see cref="SerializedObject.ApplyModifiedProperties"/> already records these changes for undo.
+        ///
+        /// If the delegate throws an exception, the Search table view logs it and still calls the setter, but doesn't record that item for undo.
+        ///
+        /// Only edits made in the Search table view are recorded. Code that calls the setter directly must record undo itself.
+        /// </remarks>
+        internal UndoTargetsEntry undoTargets { get => m_UndoTargets?.handler; set => m_UndoTargets.handler = value; }
+
+        /// <summary>
+        /// The name of the undo operation recorded for the objects returned by <see cref="undoTargets"/>.
+        /// </summary>
+        /// <remarks>
+        /// When the name is null or empty, the undo operation is named "Modify" followed by the column label.
+        /// This property has no effect when <see cref="undoTargets"/> is null.
+        /// </remarks>
+        internal string undoName { get => m_UndoName; set => m_UndoName = value; }
 
         public string name => ParseName(path ?? string.Empty);
 
@@ -193,6 +234,7 @@ namespace UnityEditor.Search
             m_CellCreator = new SearchFunctor<CreateCellVisualElement>();
             m_Binder = new SearchFunctor<BindEntry>();
             m_Comparer = new SearchFunctor<CompareEntry>();
+            m_UndoTargets = new SearchFunctor<UndoTargetsEntry>();
 
             if ((options & SearchColumnFlags.IgnoreSettings) == 0 && !Utils.IsRunningTests())
                 SearchColumnSettings.Load(this);
@@ -209,6 +251,8 @@ namespace UnityEditor.Search
             cellCreator = src.cellCreator;
             binder = src.binder;
             comparer = src.comparer;
+            undoTargets = src.undoTargets;
+            undoName = src.undoName;
         }
 
         public override string ToString()
@@ -430,6 +474,8 @@ namespace UnityEditor.Search
                 column.comparer = null;
                 column.binder = null;
                 column.cellCreator = null;
+                column.undoTargets = null;
+                column.undoName = null;
 
                 p.handler(column);
                 break;

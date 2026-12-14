@@ -1803,7 +1803,7 @@ namespace Unity.Entities
                 fixed (UnsafeList<int>* sharedComponentReferences = &m_SharedComponentReferenceIndexList)
                 {
                     StructuralChange.MoveEntitiesFromOtherWorlds(EntityComponentStore, entities, count, sharedComponentReferences,
-                        TypeManager.GetTypeIndex<TransformRef>(), TransformDependencyBridge.GetOwner(EntityComponentStore));
+                        TypeManager.GetTypeIndex<TransformRef>(), TransformDependencyBridge.GetWorld(EntityComponentStore));
                 }
                 EndStructuralChanges(ref changes);
 

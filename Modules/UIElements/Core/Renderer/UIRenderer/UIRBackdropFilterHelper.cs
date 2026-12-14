@@ -38,12 +38,12 @@ namespace UnityEngine.UIElements.UIR
             }
         }
 
-        static RenderTextureReadWrite GetColorSpace()
+        // On force-gamma panels the chain runs on raw gamma values and the backdrop quad samples its output unconverted.
+        static RenderTextureReadWrite GetColorSpace(bool chainRunsInGamma)
         {
-            // Linear project -> sRGB temps, Gamma -> raw: the sRGB backdrop source decodes on sample and
-            // the sRGB target encodes once on store. Raw temps here double-encoded on the sRGB game-view
-            // target (the backdrop-filter wash). Matches the filter atlas RTs and the readsGamma below.
-            return RenderTextureReadWrite.Default; // Linear -> sRGB, Gamma -> raw
+            // Linear chain -> sRGB temps: the sRGB backdrop source decodes on sample and the sRGB target encodes
+            // once on store. Raw temps here double-encoded on the sRGB game-view target (the backdrop-filter wash).
+            return chainRunsInGamma ? RenderTextureReadWrite.Linear : RenderTextureReadWrite.Default;
         }
 
         // Reserves the TextureId. The actual GPU texture is bound to it later, during command
@@ -84,6 +84,16 @@ namespace UnityEngine.UIElements.UIR
 
                 // Idempotent, so FreeExtraData may repeat it
                 extraData.backdropFilterParameters.Release(renderTreeManager);
+            }
+        }
+
+        static void BindEmptyBackdrop(TextureRegistry textureRegistry, ExtraRenderData extraData)
+        {
+            textureRegistry.UpdateDynamic(extraData.backdropFilterTextureId, emptyBackdrop);
+            if (extraData.backdropFilterTemporaryTexture != null)
+            {
+                RenderTexture.ReleaseTemporary(extraData.backdropFilterTemporaryTexture);
+                extraData.backdropFilterTemporaryTexture = null;
             }
         }
 
@@ -202,8 +212,7 @@ namespace UnityEngine.UIElements.UIR
             var blocks = chain.blocks;
             var parameterValues = chain.values;
 
-            // GetColorSpace() returns Default (sRGB temps), so the shader reads linear even under force-gamma; params track the active color space only.
-            bool readsGamma = QualitySettings.activeColorSpace == ColorSpace.Gamma;
+            bool readsGamma = renderTreeManager.filtersReadGamma;
 
             // Per-axis so a non-uniform content scale keeps drop-shadow offsets and per-pass blur
             // sigmas on the right axis; the downscale shift divides out what the chain will not
@@ -315,8 +324,12 @@ namespace UnityEngine.UIElements.UIR
                 (source, auxIsTopOrigin) = editorWindowBackdropSource?.Invoke() ?? default;
                 sourceIsAuxBackBuffer = source != null;
             }
+            // No sampleable target (e.g. an overlay drawn straight to the back buffer): render as if unfiltered.
             if (source == null)
+            {
+                BindEmptyBackdrop(textureRegistry, extraData);
                 return;
+            }
 
             Debug.Assert(!(isNestedRT && sourceIsAuxBackBuffer), "A nested render tree keeps RenderTexture.active non-null, so the aux back buffer is never its source.");
 
@@ -414,9 +427,7 @@ namespace UnityEngine.UIElements.UIR
             if (!ClampCapture(ref captureRect, new RectInt(0, 0, source.width, source.height)))
                 return;
 
-            // Effective force-gamma state (the raw panel flag is false for editor panels); matches the filter compositor.
-            bool forceGamma = owner.renderTree.renderTreeManager.forceGammaRendering;
-            RenderTextureReadWrite colorSpace = GetColorSpace();
+            RenderTextureReadWrite colorSpace = GetColorSpace(renderTreeManager.filtersReadGamma);
 
             // Release only after UpdateDynamic rebinds the TextureId below; releasing now could let the
             // GetTemporary calls recycle this RT while it's still bound.
@@ -426,14 +437,15 @@ namespace UnityEngine.UIElements.UIR
             if (backdrop == null)
                 return;
 
-            // Flip a top-origin aux capture to bottom-origin; under force-gamma also decode its raw gamma values to linear.
+            // Flip a top-origin aux capture to bottom-origin. Under force-gamma it holds gamma values, so 8 bits are enough.
             if (sourceIsAuxBackBuffer)
             {
-                RenderTexture normalized = RenderTexture.GetTemporary(backdrop.width, backdrop.height, 0, backdrop.format, colorSpace);
+                RenderTextureFormat normalizedFormat = renderTreeManager.forceGammaRendering ? RenderTextureFormat.ARGB32 : backdrop.format;
+                RenderTexture normalized = RenderTexture.GetTemporary(backdrop.width, backdrop.height, 0, normalizedFormat, colorSpace);
                 normalized.filterMode = FilterMode.Bilinear;
 
                 // Not Graphics.Blit: it clobbers the projection matrix mid-EvaluateChain.
-                UIRUtility.Resample(backdrop, auxIsTopOrigin ? new Rect(0, 1, 1, -1) : new Rect(0, 0, 1, 1), normalized, gammaToLinear: forceGamma);
+                UIRUtility.Resample(backdrop, auxIsTopOrigin ? new Rect(0, 1, 1, -1) : new Rect(0, 0, 1, 1), normalized, gammaToLinear: false);
 
                 RenderTexture.ReleaseTemporary(backdrop);
                 backdrop = normalized;
@@ -675,6 +687,7 @@ namespace UnityEngine.UIElements.UIR
                 extraData.backdropFilterParameters.blocks,
                 extraData.backdropFilterParameters.values,
                 renderTreeManager.filterParameterStorage,
+                renderTreeManager.filtersReadGamma,
                 usePixelMatrix: true);
         }
 

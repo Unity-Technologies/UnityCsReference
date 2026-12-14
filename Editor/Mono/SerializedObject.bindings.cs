@@ -214,20 +214,6 @@ namespace UnityEditor
         [NativeMethod(Name = "SerializedObjectBindings::InternalCreateFromEntityIds", IsFreeFunction = true, ThrowsException = true)]
         extern static IntPtr InternalCreateFromEntityIds(EntityId[] ids, Object context);
 
-        // Current dense component TypeId for the managed type, or 0 if the type
-        // isn't registered with TypeManagerV2. Called by Editor's post-reload
-        // repair path to rewrite the stale TypeId slice of m_TargetEntityIds
-        // after TypeManagerV2 reassigns TypeIds across a code reload.
-        internal static uint LookupDataComponentTypeId(Type componentType)
-        {
-            if (componentType == null)
-                return 0;
-            return LookupDataComponentTypeIdNative(componentType.TypeHandle.Value);
-        }
-
-        [NativeMethod(Name = "SerializedObjectBindings::LookupDataComponentTypeId", IsFreeFunction = true)]
-        extern static uint LookupDataComponentTypeIdNative(IntPtr backendTypePtr);
-
         // The type the inspected object is an instance of: the Object's type for Unity objects, the struct type
         // for data components, and null otherwise. Uses the first target like targetObject.
         internal Type GetTargetType()

@@ -175,6 +175,15 @@ namespace UnityEditor.Search
             }
         }
 
+        internal static class TestHelper
+        {
+            // Whether the build running now has listed the assets it indexes; assets added later are not in its list.
+            public static bool HasBuildListedItsSources(SearchDatabase db)
+            {
+                return (db.m_CurrentResolveTask?.userData as SearchIndexArtifactImportContext)?.Sources != null;
+            }
+        }
+
         public new string name
         {
             get
@@ -210,6 +219,8 @@ namespace UnityEditor.Search
         [NonSerialized] private bool m_DisposingTasks;
 
         private double m_IndexingRequestStartTime = 0;
+        [NonSerialized] private long m_BuildStartTimestamp;
+        [NonSerialized] private bool m_ListeningToContentRefreshes;
         private int m_IncrementalIndexingRequestTrackerId;
 
         public ObjectIndexer index { get; internal set; }
@@ -340,6 +351,36 @@ namespace UnityEditor.Search
             #pragma warning disable UAC2010 // Avoid Linq
             return EnumerateAll().First();
 #pragma warning restore UAC2010
+        }
+
+        // The default search database when it exists, without creating it or starting its indexing.
+        internal static SearchDatabase FindDefaultSearchDatabase()
+        {
+            if (s_DBs != null && s_DBs.Count > 0 && s_DBs[0])
+                return s_DBs[0];
+
+            foreach (var db in Resources.FindObjectsOfTypeAll<SearchDatabase>())
+            {
+                if (db.path == defaultSearchDatabaseIndexPath)
+                    return db;
+            }
+            return null;
+        }
+
+        // The settings of the default search database, from its settings file or from the default template.
+        internal static Settings LoadDefaultSettings()
+        {
+            if (File.Exists(defaultSearchDatabaseIndexPath))
+                return LoadSettings(defaultSearchDatabaseIndexPath);
+            // The template CreateDefaultIndex would use.
+            var template = SearchDatabaseImporter.NeedTestProjectTemplate() ? SearchDatabaseTemplates.testProjectDefaultTemplate : SearchDatabaseTemplates.defaultTemplate;
+            return JsonUtility.FromJson<Settings>(SearchDatabaseTemplates.all[template]);
+        }
+
+        // Whether the database has nothing left to index.
+        internal bool IsIndexingComplete()
+        {
+            return ready && !updating && !needsUpdate && !hasPendingTasks;
         }
 
         public static IEnumerable<SearchDatabase> EnumerateAll()
@@ -589,6 +630,7 @@ namespace UnityEditor.Search
             Log("OnDisable");
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             SearchMonitor.contentRefreshed -= OnContentRefreshed;
+            m_ListeningToContentRefreshes = false;
             DisposeIndex();
         }
 
@@ -837,6 +879,7 @@ namespace UnityEditor.Search
             }
 
             LoadingState = LoadState.Loading;
+            m_BuildStartTimestamp = DateTime.UtcNow.ToBinary();
             m_CurrentResolveTask?.Dispose();
             m_CurrentResolveTask = new Task("Build", $"Building {name.ToLowerInvariant()} search index", OnBuildFinished, 1, this);
 
@@ -874,6 +917,17 @@ namespace UnityEditor.Search
             }
 
             indexSize = (long)(index.storage as LMDBIndexStorage).MapSize;
+
+            // Changes refreshed during the build happened before the index timestamp, so no later load would see them.
+            // A database that listened during the build already queued them. The transaction log cannot give back the
+            // old path of a moved or deleted asset, so find those the way a load does.
+            if (!m_ListeningToContentRefreshes)
+            {
+                var diff = SearchMonitor.GetDiff(m_BuildStartTimestamp, FindDeletedAssets(), path => KeepChangesetPredicate(path, index));
+                if (!diff.empty)
+                    IncrementalUpdate(diff);
+            }
+
             Setup();
             EmitDatabaseReady(this);
         }
@@ -964,6 +1018,7 @@ namespace UnityEditor.Search
             indexLoaded?.Invoke(this);
             SearchMonitor.contentRefreshed -= OnContentRefreshed;
             SearchMonitor.contentRefreshed += OnContentRefreshed;
+            m_ListeningToContentRefreshes = true;
         }
 
         public string GetBackupIndexPath(bool createDirectory)
@@ -1192,8 +1247,8 @@ namespace UnityEditor.Search
         static unsafe void SampleIndexingRequestCounter(double seconds)
         {
             Unity.Profiling.LowLevel.Unsafe.ProfilerUnsafeUtility.SetMarkerMetadata(
-                k_IndexingRequestCounter.Handle, 
-                0, 
+                k_IndexingRequestCounter.Handle,
+                0,
                 "Time (ns)",
                 (byte)Unity.Profiling.LowLevel.ProfilerMarkerDataType.Double,
                 (byte)Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds

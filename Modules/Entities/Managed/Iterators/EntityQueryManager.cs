@@ -72,6 +72,7 @@ namespace Unity.Entities
         private ComponentDependencyManager*    m_DependencyManager;
         private BlockAllocator                 m_EntityQueryDataChunkAllocator;
         private UnsafePtrList<EntityQueryData> m_EntityQueryDatas;
+        private UnsafePtrList<EntityQueryData> m_TransformQueryDatas;
 
         internal int EntityQueryDataAllocatorUsedBytes => m_EntityQueryDataChunkAllocator.AllocatedBytes;
         internal int EntityQueryDataAllocatorBudgetBytes => m_EntityQueryDataChunkAllocator.BudgetInBytes;
@@ -79,6 +80,7 @@ namespace Unity.Entities
 
         private UntypedUnsafeParallelHashMap           m_EntityQueryDataCacheUntyped;
         internal int                           m_EntityQueryMasksAllocated;
+        internal int                           m_TransformQueryBitsAllocated;
         private TypeIndex m_disabledTypeIndex;
         private TypeIndex m_prefabTypeIndex;
         private TypeIndex m_systemInstanceTypeIndex;
@@ -288,6 +290,17 @@ namespace Unity.Entities
                 entry->FirstUnseenVersion = ecs->m_NextArchetypeVersion;
             }
 
+            for (int q = 0; q < m_TransformQueryDatas.Length; ++q)
+            {
+                var query = m_TransformQueryDatas.Ptr[q];
+                for (int i = 0; i < log.Length; ++i)
+                {
+                    var archetype = ecs->GetArchetype(log.Ptr[i]);
+                    if (archetype != null)
+                        AddTransformQueryIfMatching(archetype, query);
+                }
+            }
+
             for (int e = 0; e < m_QueryCombinedEntries.Length; ++e)
             {
                 var combined = m_QueryCombinedEntries.Ptr + e;
@@ -304,6 +317,16 @@ namespace Unity.Entities
                 }
                 combined->FirstUnseenVersion = ecs->m_NextArchetypeVersion;
             }
+        }
+
+        // Archetypes record the TransformRef queries that match them (TransformQuerySets).
+        void AddTransformQueryIfMatching(Archetype* archetype, EntityQueryData* query)
+        {
+            if (!IsMatchingArchetype(archetype, query))
+                return;
+            ulong queryMask = 1ul << query->TransformQueryBit;
+            archetype->EntityComponentStore->m_QueryIntersectionGraph.AddQueries(archetype->TransformQueryMask, queryMask);
+            archetype->TransformQueryMask |= queryMask;
         }
 
         // Finds the world's combined entry for these description entries and combined types, or creates it with records
@@ -494,7 +517,9 @@ namespace Unity.Entities
             ref var entityQueryCache = ref UnsafeUtility.As<UntypedUnsafeParallelHashMap, UnsafeParallelMultiHashMap<int, int>>(ref queryManager->m_EntityQueryDataCacheUntyped);
             entityQueryCache = new UnsafeParallelMultiHashMap<int, int>(1024, Allocator.Persistent);
             queryManager->m_EntityQueryDatas = new UnsafePtrList<EntityQueryData>(0, Allocator.Persistent);
+            queryManager->m_TransformQueryDatas = new UnsafePtrList<EntityQueryData>(0, Allocator.Persistent);
             queryManager->m_EntityQueryMasksAllocated = 0;
+            queryManager->m_TransformQueryBitsAllocated = 0;
             queryManager->m_disabledTypeIndex = TypeManager.GetTypeIndex<Disabled>();
             queryManager->m_prefabTypeIndex = TypeManager.GetTypeIndex<Prefab>();
             queryManager->m_systemInstanceTypeIndex = TypeManager.GetTypeIndex<SystemInstance>();
@@ -519,6 +544,7 @@ namespace Unity.Entities
             ref var entityQueryCache = ref UnsafeUtility.As<UntypedUnsafeParallelHashMap, UnsafeParallelMultiHashMap<int, int>>(ref m_EntityQueryDataCacheUntyped);
             entityQueryCache.Dispose();
             m_EntityQueryDatas.Dispose();
+            m_TransformQueryDatas.Dispose();
             for (int e = 0; e < m_QueryCacheEntries.Length; ++e)
             {
                 if (m_QueryCacheEntries.Ptr[e].DescriptionBlock != null)
@@ -1275,6 +1301,26 @@ namespace Unity.Entities
                 }
 
                 queryData->QueryDataIndex = m_EntityQueryDatas.Length;
+
+                // Entities this new query matches may already be in hierarchies.
+                if (queryData->TransformQueryBit != TransformQuerySets.NoQueryBit)
+                {
+                    var ecs = access->EntityComponentStore;
+                    for (var i = 0; i < ecs->m_Archetypes.Length; ++i)
+                    {
+                        var archetype = ecs->m_Archetypes.Ptr[i];
+                        if (archetype != null)
+                            AddTransformQueryIfMatching(archetype, queryData);
+                    }
+                    m_TransformQueryDatas.Add(queryData);
+
+                    ecs->m_QueryIntersectionGraph.NeedsFullRescan = 1;
+                    ecs->m_QueryIntersectionGraph.Allocated |= 1ul << queryData->TransformQueryBit;
+                    if (canMatchGameObjects)
+                        ecs->m_QueryIntersectionGraph.GameObjectQueries |= 1ul << queryData->TransformQueryBit;
+                    ecs->m_QueryIntersectionGraph.Version++;
+                }
+
                 entityQueryCache.Add(hash, m_EntityQueryDatas.Length);
                 m_EntityQueryDatas.Add(queryData);
             }
@@ -1309,17 +1355,24 @@ namespace Unity.Entities
             queryData->ReaderTypesCount = 0;
             queryData->WriterTypesCount = 0;
 
-            // A query that accesses TransformRef and can match GameObject entities can reach GameObject transforms. It also depends 
-            // on EntityJobsOnGameObjectTransforms and NativeJobsOnGameObjectTransforms
-            var gameObjectTransformAccess = ComponentType.AccessMode.Exclude;
+            // A query that reads or writes TransformRef is a transform query. It registers its jobs on its
+            // TransformSet dependency instead of on TransformRef, so jobs of queries with disjoint sets of transforms
+            // can run in parallel.
+            var transformRefAccessMode = ComponentType.AccessMode.Exclude;
             var transformRefTypeIndex = TypeManager.GetTypeIndex<TransformRef>();
+            for (var i = 1; i != requiredCount; i++)
+            {
+                if (requiredTypes[i].TypeIndex == transformRefTypeIndex)
+                    transformRefAccessMode = requiredTypes[i].AccessModeType;
+            }
+            bool isTransformQuery = transformRefAccessMode == ComponentType.AccessMode.ReadOnly ||
+                transformRefAccessMode == ComponentType.AccessMode.ReadWrite;
 
             for (var i = 1; i != requiredCount; i++)
             {
-                if (canMatchGameObjects && requiredTypes[i].TypeIndex == transformRefTypeIndex)
-                    gameObjectTransformAccess = requiredTypes[i].AccessModeType;
-
                 if (requiredTypes[i].IsZeroSized && !requiredTypes[i].IsEnableable)
+                    continue;
+                if (isTransformQuery && requiredTypes[i].TypeIndex == transformRefTypeIndex)
                     continue;
 
                 switch (requiredTypes[i].AccessModeType)
@@ -1334,10 +1387,17 @@ namespace Unity.Entities
                 }
             }
             queryData->ReaderTypesCount += implicitReadCount;
-            if (gameObjectTransformAccess == ComponentType.AccessMode.ReadOnly)
-                queryData->ReaderTypesCount += 2;
-            else if (gameObjectTransformAccess == ComponentType.AccessMode.ReadWrite)
-                queryData->WriterTypesCount += 2;
+
+            queryData->TransformQueryBit = TransformQuerySets.NoQueryBit;
+            if (isTransformQuery)
+            {
+                queryData->TransformQueryBit = (byte)math.min(m_TransformQueryBitsAllocated, TransformQuerySets.QueryBitCount - 1);
+                m_TransformQueryBitsAllocated++;
+                if (transformRefAccessMode == ComponentType.AccessMode.ReadOnly)
+                    queryData->ReaderTypesCount++;
+                else
+                    queryData->WriterTypesCount++;
+            }
 
             queryData->ReaderTypes = (TypeIndex*)m_EntityQueryDataChunkAllocator.Allocate(sizeof(TypeIndex) * queryData->ReaderTypesCount, 4);
             queryData->WriterTypes = (TypeIndex*)m_EntityQueryDataChunkAllocator.Allocate(sizeof(TypeIndex) * queryData->WriterTypesCount, 4);
@@ -1347,6 +1407,8 @@ namespace Unity.Entities
             for (var i = 1; i != requiredCount; i++)
             {
                 if (requiredTypes[i].IsZeroSized && !requiredTypes[i].IsEnableable)
+                    continue;
+                if (isTransformQuery && requiredTypes[i].TypeIndex == transformRefTypeIndex)
                     continue;
 
                 switch (requiredTypes[i].AccessModeType)
@@ -1364,16 +1426,11 @@ namespace Unity.Entities
             {
                 queryData->ReaderTypes[curReader++] = implicitReadTypes[i].TypeIndex;
             }
-            if (gameObjectTransformAccess == ComponentType.AccessMode.ReadOnly)
-            {
-                queryData->ReaderTypes[curReader++] = TypeManager.GetTypeIndex<EntityJobsOnGameObjectTransforms>();
-                queryData->ReaderTypes[curReader++] = TypeManager.GetTypeIndex<NativeJobsOnGameObjectTransforms>();
-            }
-            else if (gameObjectTransformAccess == ComponentType.AccessMode.ReadWrite)
-            {
-                queryData->WriterTypes[curWriter++] = TypeManager.GetTypeIndex<EntityJobsOnGameObjectTransforms>();
-                queryData->WriterTypes[curWriter++] = TypeManager.GetTypeIndex<NativeJobsOnGameObjectTransforms>();
-            }
+            // Add the query's transform set dependency instead of the component-wide TransformRef one.
+            if (transformRefAccessMode == ComponentType.AccessMode.ReadOnly)
+                queryData->ReaderTypes[curReader++] = TransformQuerySets.GetTransformSetTypeIndex(queryData->TransformQueryBit);
+            else if (transformRefAccessMode == ComponentType.AccessMode.ReadWrite)
+                queryData->WriterTypes[curWriter++] = TransformQuerySets.GetTransformSetTypeIndex(queryData->TransformQueryBit);
         }
 
         [ExcludeFromBurstCompatTesting("Returns managed string")]
@@ -1403,6 +1460,34 @@ namespace Unity.Entities
                     description.Append(" Options(").Append(archetypeQuery.Options).Append(')');
             }
             return description.ToString();
+        }
+
+        [ExcludeFromBurstCompatTesting("Returns managed string")]
+        internal string GetQueryDescriptionString(EntityQueryData* queryData)
+        {
+            for (int i = 0; i < m_EntityQueryDatas.Length; i++)
+            {
+                if (m_EntityQueryDatas.Ptr[i] == queryData)
+                    return GetQueryDescriptionForProfiler(i);
+            }
+            return string.Empty;
+        }
+
+        // The description of the one query that has this query bit. Null if several queries share the bit, which
+        // happens to the last bit once a World has more transform queries than bits.
+        [ExcludeFromBurstCompatTesting("Returns managed string")]
+        internal string GetTransformQueryDescriptionString(int queryBit)
+        {
+            int queryDataIndex = -1;
+            for (int i = 0; i < m_EntityQueryDatas.Length; i++)
+            {
+                if (m_EntityQueryDatas.Ptr[i]->TransformQueryBit != queryBit)
+                    continue;
+                if (queryDataIndex != -1)
+                    return null;
+                queryDataIndex = i;
+            }
+            return queryDataIndex != -1 ? GetQueryDescriptionForProfiler(queryDataIndex) : null;
         }
 
         [ExcludeFromBurstCompatTesting("Takes managed StringBuilder")]
@@ -2099,5 +2184,8 @@ namespace Unity.Entities
 
         // Index in the EntityQueryManager's list; the profiler uses it to identify the query within its world.
         public int QueryDataIndex;
+
+        // This query's bit in TransformQuerySets, or TransformQuerySets.NoQueryBit if it doesn't access TransformRef.
+        public byte TransformQueryBit;
     }
 }

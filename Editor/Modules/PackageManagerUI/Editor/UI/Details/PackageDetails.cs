@@ -114,7 +114,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         {
             var error = version?.errors?.FirstMatch(e => !e.HasAttribute(UIError.Attribute.Clearable | UIError.Attribute.HiddenFromUI))
                 ?? package?.errors?.FirstMatch(e => !e.HasAttribute(UIError.Attribute.Clearable | UIError.Attribute.HiddenFromUI));
-            detailError.RefreshError(error, version);
+            detailError.RefreshError(error);
         }
 
         private VisualElementCache cache { get; }

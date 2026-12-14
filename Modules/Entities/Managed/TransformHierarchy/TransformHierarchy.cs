@@ -59,41 +59,62 @@ namespace Unity.Transforms
         static class BurstStatics
         {
             struct Key {}
-            internal static readonly SharedStatic<IntPtr> s_PendingAccess = SharedStatic<IntPtr>.GetOrCreate<Key>();
+            struct QueriesKey {}
+            internal static readonly SharedStatic<IntPtr> s_PendingTransformJobCategories =
+                SharedStatic<IntPtr>.GetOrCreate<Key>();
+            internal static readonly SharedStatic<IntPtr> s_TransformQueriesWithPendingJobs =
+                SharedStatic<IntPtr>.GetOrCreate<QueriesKey>();
         }
 
         [NoAutoStaticsCleanup]
-        static byte* s_PendingAccess;
+        static byte* s_PendingTransformJobCategories;
+        [NoAutoStaticsCleanup]
+        static ulong* s_TransformQueriesWithPendingJobs;
 
         [BurstInitialize]
         static void Initialize()
         {
-            BurstStatics.s_PendingAccess.Data = GetPendingAccess();
-            s_PendingAccess = (byte*)BurstStatics.s_PendingAccess.Data;
+            // TransformQueryMask of outstanding jobs scheduled against transform queries
+            BurstStatics.s_TransformQueriesWithPendingJobs.Data = GetTransformQueriesWithPendingJobs();
+            s_TransformQueriesWithPendingJobs = (ulong*)BurstStatics.s_TransformQueriesWithPendingJobs.Data;
+            // Outstanding jobs on pure Entity hierarchies or GameObject hierarchies that are not tracked per-query
+            BurstStatics.s_PendingTransformJobCategories.Data = GetPendingTransformJobCategories();
+            s_PendingTransformJobCategories = (byte*)BurstStatics.s_PendingTransformJobCategories.Data;
         }
 
         [BurstDiscard]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static void ReadManagedPendingAccess(ref byte* pendingAccess)
+        static void ReadManagedPendingJobs(ref byte* pendingTransformJobCategories,
+            ref ulong* transformQueriesWithPendingJobs)
         {
-            pendingAccess = s_PendingAccess;
+            pendingTransformJobCategories = s_PendingTransformJobCategories;
+            transformQueriesWithPendingJobs = s_TransformQueriesWithPendingJobs;
         }
 
-        // True when no job can be using the hierarchy: its job fence is clear, and no Entities job has transform
-        // access pending.
+        // True when no job can be using the hierarchy: its job fence is clear, and no Entities job that can reach it
+        // is pending. Jobs registered by hierarchy category count for every hierarchy.
         [VisibleToOtherModules("UnityEngine.CoreModule")]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static bool IsSynced(TransformHierarchy* hierarchy)
         {
-            byte* pendingAccess = null;
-            ReadManagedPendingAccess(ref pendingAccess);
-            if (pendingAccess == null)
-                pendingAccess = (byte*)BurstStatics.s_PendingAccess.Data;
-            return *(ulong*)&hierarchy->fence == 0 && pendingAccess != null && Volatile.Read(ref *pendingAccess) == 0;
+            byte* pendingTransformJobCategories = null;
+            ulong* transformQueriesWithPendingJobs = null;
+            ReadManagedPendingJobs(ref pendingTransformJobCategories, ref transformQueriesWithPendingJobs);
+            if (pendingTransformJobCategories == null)
+            {
+                pendingTransformJobCategories = (byte*)BurstStatics.s_PendingTransformJobCategories.Data;
+                transformQueriesWithPendingJobs = (ulong*)BurstStatics.s_TransformQueriesWithPendingJobs.Data;
+            }
+            return *(ulong*)&hierarchy->fence == 0 && pendingTransformJobCategories != null &&
+                Volatile.Read(ref *pendingTransformJobCategories) == 0 &&
+                (Volatile.Read(ref *transformQueriesWithPendingJobs) & hierarchy->transformQueryMask) == 0;
         }
 
-        [FreeFunction("EntitiesTransformDependencyBindings::GetPendingAccess", IsThreadSafe = true)]
-        static extern IntPtr GetPendingAccess();
+        [FreeFunction("EntitiesTransformDependencyBindings::GetPendingTransformJobCategories", IsThreadSafe = true)]
+        static extern IntPtr GetPendingTransformJobCategories();
+
+        [FreeFunction("EntitiesTransformDependencyBindings::GetTransformQueriesWithPendingJobs", IsThreadSafe = true)]
+        static extern IntPtr GetTransformQueriesWithPendingJobs();
     }
 
     // Mirrors the functions of Runtime/Transform/TransformHierarchy.h, both those in namespace TransformInternal

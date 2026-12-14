@@ -52,6 +52,8 @@ namespace Unity.Animations
     /// </remarks>
     /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/RemapExample.cs#RemapPose}]]></code>
+    /// </example>
+    /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
     /// </example>
     public partial struct RigRemapTable

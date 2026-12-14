@@ -2,7 +2,6 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
-using System;
 using UnityEngine.UIElements;
 
 namespace UnityEditor.PackageManager.UI.Internal
@@ -18,7 +17,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         {
         }
 
-        public void RefreshError(UIError error, IPackageVersion packageVersion = null)
+        public void RefreshError(UIError error)
         {
             var showHelpBox = error != null;
             UIUtils.SetElementDisplay(this, showHelpBox);
@@ -32,23 +31,18 @@ namespace UnityEditor.PackageManager.UI.Internal
 
             messageType = error.HasAttribute(UIError.Attribute.Warning) ? HelpBoxMessageType.Warning : HelpBoxMessageType.Error;
 
-            RefreshActionButton(error, packageVersion);
+            RefreshActionButton(error);
         }
 
-        private void RefreshActionButton(UIError error, IPackageVersion packageVersion)
+        private void RefreshActionButton(UIError error)
         {
-            Action buttonAction;
+            readMoreUrl = string.Empty;
+            readMoreAnalyticsId = string.Empty;
             if (!string.IsNullOrEmpty(error.readMoreURL))
             {
-                buttonAction = () =>
-                {
-                    PackageManagerWindowAnalytics.SendEvent($"alertreadmore_{error.errorCode}", packageVersion?.uniqueId);
-                    m_Application.OpenURL(error.readMoreURL);
-                };
-                SetCustomLinkButton(L10n.Tr("Learn More", null), buttonAction, error.readMoreURL);
+                readMoreAnalyticsId = $"alert-help-box-{error.errorCode}";
+                readMoreUrl = error.readMoreURL;
             }
-            else
-                SetCustomLinkButton(string.Empty, null, string.Empty);
         }
     }
 }

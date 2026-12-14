@@ -29,6 +29,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/ArmReachExample.cs#ReachWithTwoBoneIK}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         [GenerateTestsForBurstCompatibility]
@@ -109,6 +111,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/ArmReachExample.cs#ReachWithTwoBoneIK}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <exception cref="System.InvalidOperationException">Thrown if safety checks are enabled and a bone index, the
@@ -680,6 +684,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AimConstraintExample.cs#LookAtPointsOfInterest}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         [GenerateTestsForBurstCompatibility]
@@ -740,6 +746,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AimConstraintExample.cs#LookAtPointsOfInterest}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="stream">The animation stream to apply the solver to.</param>
@@ -989,6 +997,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/TwistCorrectionExample.cs#DistributeForearmTwist}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="stream">The animation stream to apply the solver to.</param>

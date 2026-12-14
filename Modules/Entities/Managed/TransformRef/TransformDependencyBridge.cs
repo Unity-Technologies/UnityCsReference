@@ -20,20 +20,22 @@ namespace Unity.Entities
     }
 
     // Gives native transform code direct access to the TransformRef job dependencies of each World.
-    // The native side is Modules/Entities/Public/EntitiesTransformDependency.h; it identifies a World by its owner value.
+    // The native side is Modules/Entities/Public/EntitiesTransformDependency.h; it identifies a World by its
+    // WorldUnmanaged value.
     internal static unsafe class TransformDependencyBridge
     {
-        internal static WorldUnmanaged GetOwner(EntityComponentStore* store) =>
+        internal static WorldUnmanaged GetWorld(EntityComponentStore* store) =>
             EntityDataAccess.FromEntityComponentStore(store)->m_WorldUnmanaged;
 
-        internal static void RegisterWorld(EntityDataAccess* access)
+        internal static void RegisterWorld(EntityDataAccess* entityDataAccess)
         {
-            ComponentDependencyManager.RegisterWithNativeTransformDependencies(access->DependencyManager, GetOwner(access->EntityComponentStore));
+            ComponentDependencyManager.RegisterWithNativeTransformDependencies(entityDataAccess->DependencyManager,
+                GetWorld(entityDataAccess->EntityComponentStore));
         }
 
         internal static void UnregisterWorld(EntityComponentStore* store)
         {
-            EntitiesTransformDependencyBindings.UnregisterWorld(GetOwner(store));
+            EntitiesTransformDependencyBindings.UnregisterWorld(GetWorld(store));
         }
     }
 }

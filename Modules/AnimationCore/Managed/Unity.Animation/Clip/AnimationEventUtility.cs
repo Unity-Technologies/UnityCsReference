@@ -148,7 +148,22 @@ namespace Unity.Animations
         /// <see cref="TimerStateExtensions.JumpToTime"/> since the previous update.
         ///
         /// The method appends the events in playback order and doesn't clear the list first.
+        ///
+        /// The following example is a `MonoBehaviour` that plays a clip in a Burst-compiled job. Each frame, the job
+        /// moves the clip timer forward, samples the pose, and gathers the animation events that the timer passed. The
+        /// example then reads the function name of each gathered event from the animation clip, and calls the method
+        /// with that name on the GameObject. A job can't read `AnimationClip.events`. To pick events in a job, compare
+        /// `GatheredAnimationEvent.FunctionName` to a `StringHash` that you create on the main thread.
+        ///
+        /// To run the example, assign a clip to the `clip` field. Add a `MonoBehaviour` named `SampleClipExampleTarget`
+        /// that has a `float` field named `intensity`, or replace the component and the field with the ones that your
+        /// animation clip animates. For each event of the clip, add a method with the function name of the event to a
+        /// component on the GameObject. The method takes an `AnimationEvent` parameter or no parameter. Each frame, the
+        /// GameObject receives a call for each event that the frame passed, once per loop of the clip.
         /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/GatherEventsTimerExample.cs#GatherEventsTimer}]]></code>
+        /// </example>
         /// <param name="clip">The clip that holds the animation events to gather.</param>
         /// <param name="timer">The clip timer, updated for the frame. Its range must be inside the clip.</param>
         /// <param name="events">The list to append the gathered events to.</param>

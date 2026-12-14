@@ -98,6 +98,15 @@ namespace UnityEngine.AdaptivePerformance
 
         internal static bool IsDynamicResolutionSupported()
         {
+            return IsDynamicResolutionSupported(SystemInfo.supportsDynamicResolution);
+        }
+
+        internal static bool IsDynamicResolutionSupported(bool graphicsDeviceSupportsDynamicResolution)
+        {
+            // ScalableBufferManager.ResizeBuffers does nothing when the graphics device has no dynamic resolution, so use the fallback there.
+            if (!graphicsDeviceSupportsDynamicResolution)
+                return false;
+
             return false;
         }
     }

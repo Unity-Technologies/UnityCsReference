@@ -226,6 +226,7 @@ namespace UnityEditorInternal
                     {
                         if (GUI.Button(addRect, list.onAddDropdownCallback != null ? iconToolbarPlusMore : iconToolbarPlus, preButton))
                         {
+                            list.CommitTextEditBeforeChange();
                             if (list.onAddDropdownCallback != null)
                                 list.onAddDropdownCallback(addRect, list);
                             else if (list.onAddCallback != null)
@@ -246,6 +247,7 @@ namespace UnityEditorInternal
                     {
                         if (GUI.Button(removeRect, iconToolbarMinus, preButton) || GUI.enabled && list.m_scheduleRemove)
                         {
+                            list.CommitTextEditBeforeChange();
                             if (list.onRemoveCallback == null)
                             {
                                 DoRemoveButton(list);
@@ -1468,6 +1470,16 @@ namespace UnityEditorInternal
                     return RuntimeHelpers.GetHashCode(m_ElementList);
                 return id;
             }
+        }
+
+        void CommitTextEditBeforeChange()
+        {
+            if (!EditorGUI.IsEditingTextField())
+                return;
+
+            m_scheduleRemove = false;
+            EditorGUI.CommitActiveTextEditBeforeChange();
+            GrabKeyboardFocus();
         }
 
         public void GrabKeyboardFocus()

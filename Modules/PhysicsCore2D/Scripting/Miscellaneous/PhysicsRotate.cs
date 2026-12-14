@@ -265,6 +265,6 @@ namespace Unity.U2D.Physics
         }
 
         /// <undoc/>
-        public override readonly string ToString() => $"angle={degrees} (deg), cos={cos}, sin={sin}";
+        public override readonly string ToString() => isValid ? $"angle={degrees} (deg), cos={cos}, sin={sin}" : $"angle=<cos/sin not valid or unit-length>, cos={cos}, sin={sin}";
     }
 }

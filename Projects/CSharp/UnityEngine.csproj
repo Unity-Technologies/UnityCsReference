@@ -2005,6 +2005,9 @@
     <Compile Include="..\..\Modules\Entities\Managed\TransformRef\TransformDependencyBridge.cs">
       <Link>Modules\Entities\Managed\TransformRef\TransformDependencyBridge.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\Entities\Managed\TransformRef\TransformQuerySets.cs">
+      <Link>Modules\Entities\Managed\TransformRef\TransformQuerySets.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\TransformRef\TransformRef.cs">
       <Link>Modules\Entities\Managed\TransformRef\TransformRef.cs</Link>
     </Compile>
@@ -7972,6 +7975,9 @@
     <Compile Include="..\..\Runtime\Export\Entities\CompanionComponent.cs">
       <Link>Runtime\Export\Entities\CompanionComponent.cs</Link>
     </Compile>
+    <Compile Include="..\..\Runtime\Export\Entities\Component.Entities.cs">
+      <Link>Runtime\Export\Entities\Component.Entities.cs</Link>
+    </Compile>
     <Compile Include="..\..\Runtime\Export\Entities\CoreModuleEntitiesSetup.cs">
       <Link>Runtime\Export\Entities\CoreModuleEntitiesSetup.cs</Link>
     </Compile>
@@ -9354,7 +9360,7 @@
     </PropertyGroup>
   </Target>
   <ItemGroup>
-    <Analyzer Include="/tmp/uitoolkit_gen_ttvmgsk_/Unity.UIToolkit.SourceGenerator.dll" />
+    <Analyzer Include="$(UIToolkitSourceGeneratorPath)" Condition="'$(UIToolkitSourceGeneratorPath)' != ''" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.8" />

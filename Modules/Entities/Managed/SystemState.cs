@@ -13,6 +13,7 @@ using Unity.Collections.LowLevel.Unsafe;
 using Unity.Core;
 using Unity.Jobs;
 using Unity.Jobs.LowLevel.Unsafe;
+using Unity.Mathematics;
 using Unity.Profiling;
 using Unity.Scripting.LifecycleManagement;
 using Debug = Unity.Scripting.LowLevel.Debug;
@@ -71,8 +72,74 @@ namespace Unity.Entities
 
         internal EntityManager                 m_EntityManager;
 
+        // The type indices of components that this system reads and writes
         internal UnsafeList<TypeIndex>         m_JobDependencyForReadingSystems;
         internal UnsafeList<TypeIndex>         m_JobDependencyForWritingSystems;
+
+        // For a system that can reach transforms (through a transform query, a TransformLookup or a
+        // TransformTypeHandle): the types its Dependency must wait on, in place of
+        // m_JobDependencyFor[Reading|Writing]Systems.
+        // Rebuilt by UpdateTransformInputDependencyTypes when any of the cached values below changes.
+        UnsafeList<TypeIndex>                  m_TransformJobInputReadTypes;
+        UnsafeList<TypeIndex>                  m_TransformJobInputWriteTypes;
+        uint                                   m_TransformJobInputCachedGraphVersion;
+        int                                    m_TransformJobInputCachedReadTypeCount;
+        int                                    m_TransformJobInputCachedWriteTypeCount;
+        int                                    m_TransformJobInputCachedQueryCount;
+        int                                    m_TransformJobInputCachedGlobalTypeCount;
+        byte                                   m_HasTransformJobInputTypes;
+
+        const byte k_TransformTypeHandleReads = 1;
+        const byte k_TransformTypeHandleWrites = 2;
+        const byte k_TransformTypeHandleGameObjects = 4;
+        // Flags from every GetTransformTypeHandle call on this system: whether any handle reads transforms, writes
+        // them, or can reach GameObject transforms.
+        byte                                   m_TransformTypeHandleFlags;
+        byte                                   m_TransformJobInputCachedTypeHandleFlags;
+        // Whether a TransformTypeHandle in one of this system's jobs gets its query's AtomicSafetyHandle instead of the
+        // component-wide TransformRef one.
+        byte                                   m_UseTransformSetQuerySafety;
+
+        // Types this system reaches by random access (lookups, main-thread DynamicBuffers), anything that can access
+        // arbitrary entities outside of the system's queries.
+        UnsafeList<TypeIndex>                  m_GlobalComponentTypes;
+
+        // A system that only uses TransformRef queries can use finer-grained dependencies than the
+        // component-wide ones.
+        //
+        // If we prove that a query only reaches one set of transform hierarchies, then other
+        // queries that reach non-intersecting sets of entities in hierarchies are safe to run in
+        // parallel.
+        //
+        // If two queries can reach the same entity, either because they match the entity's
+        // archetype or they match the archetype of an entity in the same transform hierarchy, then
+        // they are considered intersecting queries, and are not safe to run in parallel. Writing to
+        // the parent of one entity matching one query's archetype can affect the world-space
+        // position of a child that matches another query's archetype, thus those jobs must be
+        // serialized.
+        //
+        // Jobs that run on queries scoped by the transform hierarchies they can reach use a
+        // special set of TransformSet dependencies for transforms, and a dependency per query for
+        // their other components, rather than the component-wide dependencies.
+
+        // Type indices of non-transform components, whose dependencies can be scoped by query for this system.
+        // We avoid writing to any component-wide dependencies for these types.
+        UnsafeList<TypeIndex>                  m_JobReadQueryDependencies;
+        UnsafeList<TypeIndex>                  m_JobWriteQueryDependencies;
+
+        // Type indices of the components that cannot be scoped by query for this system, which may include the
+        // component-wide TransformRef. Also contains type indices of any TransformSet01 (etc) pseudocomponents for the
+        // system's transform queries that have registered for a query bit.
+        UnsafeList<TypeIndex>                  m_ComponentWideReadDependencies;
+        UnsafeList<TypeIndex>                  m_ComponentWideWriteDependencies;
+
+        // TransformQueryMask with each query bit of the scoped queries created by this system
+        ulong                                  m_SystemQueryMask;
+
+        // TransformQueryMask with each query bit of all scoped queries that intersect this system's queries, either
+        // through archetype or transform hierarchy, including the system's own queries. Every allocated query bit is
+        // set if the system can reach every transform (as with TransformLookup).
+        ulong                                  m_IntersectingQueryMask;
 
         UnsafeList<EntityQuery>                m_EntityQueries;
         UnsafeList<EntityQuery>                m_RequiredEntityQueries;
@@ -295,6 +362,21 @@ namespace Unity.Entities
 
             m_JobDependencyForReadingSystems = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
             m_JobDependencyForWritingSystems = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
+            m_TransformJobInputReadTypes = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
+            m_TransformJobInputWriteTypes = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
+            m_TransformJobInputCachedReadTypeCount = -1;
+            m_TransformJobInputCachedWriteTypeCount = -1;
+            m_HasTransformJobInputTypes = 0;
+            m_TransformTypeHandleFlags = 0;
+            m_TransformJobInputCachedTypeHandleFlags = 0;
+            m_UseTransformSetQuerySafety = 0;
+            m_GlobalComponentTypes = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
+            m_JobReadQueryDependencies = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
+            m_JobWriteQueryDependencies = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
+            m_ComponentWideReadDependencies = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
+            m_ComponentWideWriteDependencies = new UnsafeList<TypeIndex>(0, Allocator.Persistent);
+            m_SystemQueryMask = 0;
+            m_IntersectingQueryMask = 0;
 
             RequireMatchingQueriesForUpdate = false;
         }
@@ -347,6 +429,13 @@ namespace Unity.Entities
 
             m_JobDependencyForReadingSystems.Dispose();
             m_JobDependencyForWritingSystems.Dispose();
+            m_TransformJobInputReadTypes.Dispose();
+            m_TransformJobInputWriteTypes.Dispose();
+            m_GlobalComponentTypes.Dispose();
+            m_JobReadQueryDependencies.Dispose();
+            m_JobWriteQueryDependencies.Dispose();
+            m_ComponentWideReadDependencies.Dispose();
+            m_ComponentWideWriteDependencies.Dispose();
         }
 
         private void DisposeQueries(ref UnsafeList<EntityQuery> queries)
@@ -386,9 +475,26 @@ namespace Unity.Entities
                 {
                     var depMgr = m_DependencyManager;
                     NeedToGetDependencyFromSafetyManager = false;
-                    m_JobHandle = depMgr->GetDependency(m_JobDependencyForReadingSystems.Ptr,
-                        m_JobDependencyForReadingSystems.Length, m_JobDependencyForWritingSystems.Ptr,
-                        m_JobDependencyForWritingSystems.Length, clearReadFencesAfterCombining:false);
+                    UpdateTransformInputDependencyTypes();
+                    if (m_HasTransformJobInputTypes != 0)
+                    {
+                        m_JobHandle = depMgr->GetDependency(m_TransformJobInputReadTypes.Ptr,
+                            m_TransformJobInputReadTypes.Length, m_TransformJobInputWriteTypes.Ptr,
+                            m_TransformJobInputWriteTypes.Length, clearReadFencesAfterCombining:false);
+                        if (m_JobReadQueryDependencies.Length + m_JobWriteQueryDependencies.Length != 0)
+                        {
+                            m_JobHandle = JobHandle.CombineDependencies(m_JobHandle, depMgr->GetDependency(
+                                m_JobReadQueryDependencies.Ptr, m_JobReadQueryDependencies.Length,
+                                m_JobWriteQueryDependencies.Ptr, m_JobWriteQueryDependencies.Length,
+                                m_IntersectingQueryMask, clearReadFencesAfterCombining:false));
+                        }
+                    }
+                    else
+                    {
+                        m_JobHandle = depMgr->GetDependency(m_JobDependencyForReadingSystems.Ptr,
+                            m_JobDependencyForReadingSystems.Length, m_JobDependencyForWritingSystems.Ptr,
+                            m_JobDependencyForWritingSystems.Length, clearReadFencesAfterCombining:false);
+                    }
                 }
 
                 return m_JobHandle;
@@ -419,9 +525,493 @@ namespace Unity.Entities
 
         internal void CompleteDependencyInternal()
         {
+            UpdateTransformInputDependencyTypes();
+            if (m_HasTransformJobInputTypes != 0)
+            {
+                m_DependencyManager->CompleteDependenciesNoChecks(m_TransformJobInputReadTypes.Ptr,
+                    m_TransformJobInputReadTypes.Length, m_TransformJobInputWriteTypes.Ptr,
+                    m_TransformJobInputWriteTypes.Length);
+                if (m_JobReadQueryDependencies.Length + m_JobWriteQueryDependencies.Length != 0)
+                {
+                    m_DependencyManager->GetDependency(
+                        m_JobReadQueryDependencies.Ptr, m_JobReadQueryDependencies.Length,
+                        m_JobWriteQueryDependencies.Ptr, m_JobWriteQueryDependencies.Length,
+                        m_IntersectingQueryMask, clearReadFencesAfterCombining:true).Complete();
+                }
+                return;
+            }
             m_DependencyManager->CompleteDependenciesNoChecks(m_JobDependencyForReadingSystems.Ptr,
                 m_JobDependencyForReadingSystems.Length, m_JobDependencyForWritingSystems.Ptr,
                 m_JobDependencyForWritingSystems.Length);
+        }
+
+        // Rebuilds the input dependencies for state.Dependency when the system's reader/writers or
+        // the World's query intersection graph has changed.
+        //
+        // If a system does not read or write TransformRef components, this changes no dependencies
+        // within the system, but it may still trigger a rescan for transform query intersections if
+        // they have been invalidated.
+        //
+        // A system that writes transforms, through any of its queries, lookups or type handles,
+        // waits on its neighbors' transform set dependencies and the component-wide TransformRef as
+        // a writer, which may be more than it needs. For example, a system that writes transforms
+        // through query A and only reads them through query B waits as a writer on B's neighbors
+        // too, so it also waits for jobs that only read B's neighbors' transforms. A single query
+        // and job per system is ideal for dependency detection.
+        void UpdateTransformInputDependencyTypes()
+        {
+            // ========================================================================================================
+            // Step 1: return early if nothing would change the lists since the last rebuild.
+            //
+
+            // Queries created and structural changes made during OnUpdate can add neighbors, so we need to check for
+            // Rescan here.
+            TransformQuerySets.Rescan(m_EntityComponentStore);
+            QueryIntersectionGraph* graph = &m_EntityComponentStore->m_QueryIntersectionGraph;
+
+            // Check whether either length has changed independently, since upgrading a reader to a writer moves a type
+            // between the lists without changing the total length.
+            int readTypeCount = m_JobDependencyForReadingSystems.Length;
+            int writeTypeCount = m_JobDependencyForWritingSystems.Length;
+            if (readTypeCount == m_TransformJobInputCachedReadTypeCount &&
+                writeTypeCount == m_TransformJobInputCachedWriteTypeCount &&
+                graph->Version == m_TransformJobInputCachedGraphVersion &&
+                m_EntityQueries.Length == m_TransformJobInputCachedQueryCount &&
+                m_GlobalComponentTypes.Length == m_TransformJobInputCachedGlobalTypeCount &&
+                m_TransformTypeHandleFlags == m_TransformJobInputCachedTypeHandleFlags)
+                return;
+
+            m_TransformJobInputCachedReadTypeCount = readTypeCount;
+            m_TransformJobInputCachedWriteTypeCount = writeTypeCount;
+            m_TransformJobInputCachedGraphVersion = graph->Version;
+            m_TransformJobInputCachedQueryCount = m_EntityQueries.Length;
+            m_TransformJobInputCachedGlobalTypeCount = m_GlobalComponentTypes.Length;
+            m_TransformJobInputCachedTypeHandleFlags = m_TransformTypeHandleFlags;
+            m_UseTransformSetQuerySafety = 0;
+
+            // ========================================================================================================
+            // Step 2: find what the system reaches and writes, from its reader/writer types and TransformTypeHandles.
+            //
+            var transformRef = TypeManager.GetTypeIndex<TransformRef>();
+            ulong systemQueryMask = 0;
+            bool reachesTransforms = false;
+            bool writesTransforms = false;
+            bool reachesEverything = false;
+
+            for (int i = 0; i < m_JobDependencyForReadingSystems.Length; i++)
+            {
+                var type = m_JobDependencyForReadingSystems[i];
+                int bit = TransformQuerySets.GetQueryBit(type);
+                if (bit >= 0)
+                    systemQueryMask |= 1ul << bit;
+                reachesEverything |= type == transformRef;
+                reachesTransforms |= bit >= 0 || type == transformRef;
+            }
+
+            for (int i = 0; i < m_JobDependencyForWritingSystems.Length; i++)
+            {
+                var type = m_JobDependencyForWritingSystems[i];
+                int bit = TransformQuerySets.GetQueryBit(type);
+                if (bit >= 0)
+                    systemQueryMask |= 1ul << bit;
+                reachesEverything |= type == transformRef;
+                writesTransforms |= bit >= 0 || type == transformRef;
+            }
+
+            // Skip the query survey on a system with no TransformTypeHandle and no transform query,
+            // which doesn't need to know.
+            bool allQueriesHaveQueryBits =
+                (m_TransformTypeHandleFlags != 0 || systemQueryMask != 0) && AllQueriesHaveQueryBits();
+
+            // A TransformTypeHandle is used on the chunks of whatever query a job runs over. If the system has a query
+            // that isn't a transform query, a job over that query could use the handle on any chunk, so nothing bounds
+            // which transforms the handle reaches. The system is then treated as reaching every transform, as with a
+            // TransformLookup.
+            bool typeHandlesReachEverything = m_TransformTypeHandleFlags != 0 && !allQueriesHaveQueryBits;
+            if (typeHandlesReachEverything)
+            {
+                reachesTransforms = true;
+                reachesEverything = true;
+            }
+
+            // A writable TransformTypeHandle can be used in a job over any of the system's transform queries, including
+            // a query that declared TransformRef read-only. So one writable TransformTypeHandle makes the system count
+            // as writing transforms. Further down, the TransformSet type of every one of its queries is added as a
+            // writer.
+            bool typeHandlesWrite = (m_TransformTypeHandleFlags & k_TransformTypeHandleWrites) != 0;
+            writesTransforms |= typeHandlesWrite && (typeHandlesReachEverything || systemQueryMask != 0);
+            reachesTransforms |= writesTransforms;
+            m_HasTransformJobInputTypes = reachesTransforms ? (byte)1 : (byte)0;
+            m_JobReadQueryDependencies.Clear();
+            m_JobWriteQueryDependencies.Clear();
+
+            if (!reachesTransforms)
+                return;
+
+            // ========================================================================================================
+            // Step 3: rebuild the query masks and the lists of type indices.
+            //
+
+            // Masks: collect the queries that intersect the system's queries (its "neighbors"), or every allocated
+            // query bit if it can reach every transform, and store the two members.
+            ulong neighborQueryMask = reachesEverything ? graph->Allocated : 0;
+            for (ulong bits = systemQueryMask; bits != 0; bits &= bits - 1)
+                neighborQueryMask |= graph->Neighbors[math.tzcnt(bits)];
+
+            m_SystemQueryMask = systemQueryMask;
+            m_IntersectingQueryMask = neighborQueryMask | systemQueryMask;
+            neighborQueryMask &= ~systemQueryMask;
+
+            // Split: sort the system's declared types into the query-scoped lists and the component-wide lists.
+            bool usesQueryScopedDependencies = systemQueryMask != 0 && allQueriesHaveQueryBits;
+            m_ComponentWideReadDependencies.Clear();
+            m_ComponentWideWriteDependencies.Clear();
+            SplitQueryTypes(ref m_JobDependencyForReadingSystems, usesQueryScopedDependencies,
+                ref m_JobReadQueryDependencies, ref m_ComponentWideReadDependencies);
+            SplitQueryTypes(ref m_JobDependencyForWritingSystems, usesQueryScopedDependencies,
+                ref m_JobWriteQueryDependencies, ref m_ComponentWideWriteDependencies);
+
+            // Type handle additions: add TransformRef component-wide if the TransformTypeHandles reach everything, and
+            // each of the system's queries' TransformSet types as a writer if a TransformTypeHandle writes.
+            if (typeHandlesReachEverything)
+                AddConditionalGlobalTransformReaderWriter();
+
+            if (typeHandlesWrite)
+            {
+                for (ulong bits = systemQueryMask; bits != 0; bits &= bits - 1)
+                    AddComponentWideDependency(TransformQuerySets.GetTransformSetTypeIndex(math.tzcnt(bits)), writes: true);
+            }
+
+            // Query safety: a TransformTypeHandle gets its query's AtomicSafetyHandle only if the system's dependencies
+            // are scoped by query and it can't reach every transform.
+            m_UseTransformSetQuerySafety = usesQueryScopedDependencies && !reachesEverything ? (byte)1 : (byte)0;
+
+            // Input lists: start them as a copy of the component-wide lists, then add the neighbors' TransformSet
+            // types, TransformRef, and the native GameObject pseudocomponent.
+            m_TransformJobInputReadTypes.Clear();
+            m_TransformJobInputReadTypes.AddRange(
+                m_ComponentWideReadDependencies.Ptr, m_ComponentWideReadDependencies.Length);
+            m_TransformJobInputWriteTypes.Clear();
+            m_TransformJobInputWriteTypes.AddRange(
+                m_ComponentWideWriteDependencies.Ptr, m_ComponentWideWriteDependencies.Length);
+
+            bool waitsForNativeGameObjectJobs = (systemQueryMask & graph->GameObjectQueries) != 0;
+            AddTransformInputDependencyTypes(neighborQueryMask, writesTransforms, waitsForNativeGameObjectJobs);
+        }
+
+        // For tests: whether the system registers its jobs on the type, as a writer or as a reader, through any of
+        // its dependency lists.
+        internal bool RegistersJobsOn(TypeIndex type, bool asWriter)
+        {
+            UpdateTransformInputDependencyTypes();
+            if (m_HasTransformJobInputTypes == 0)
+            {
+                var systemReaderWriters = asWriter ? m_JobDependencyForWritingSystems : m_JobDependencyForReadingSystems;
+                return systemReaderWriters.IndexOf(type) >= 0;
+            }
+            var queryDependencies = asWriter ? m_JobWriteQueryDependencies : m_JobReadQueryDependencies;
+            var componentWideDependencies = asWriter ? m_ComponentWideWriteDependencies : m_ComponentWideReadDependencies;
+            return queryDependencies.IndexOf(type) >= 0 || componentWideDependencies.IndexOf(type) >= 0;
+        }
+
+        // Add TransformRef component-wide reader/writers (and the GameObject pseudocomponents), for when the
+        // TransformTypeHandles can reach everything. This depends upon all the type handles and queries created by the
+        // system.
+        void AddConditionalGlobalTransformReaderWriter()
+        {
+            bool writes = (m_TransformTypeHandleFlags & k_TransformTypeHandleWrites) != 0;
+            AddComponentWideDependency(TypeManager.GetTypeIndex<TransformRef>(), writes);
+            if ((m_TransformTypeHandleFlags & k_TransformTypeHandleGameObjects) != 0)
+            {
+                AddComponentWideDependency(TypeManager.GetTypeIndex<EntityJobsOnGameObjectTransforms>(), writes);
+                AddComponentWideDependency(TypeManager.GetTypeIndex<NativeJobsOnGameObjectTransforms>(), writes);
+            }
+        }
+
+        void AddComponentWideDependency(TypeIndex type, bool writes)
+        {
+            if (writes)
+            {
+                int readingIndex = m_ComponentWideReadDependencies.IndexOf(type);
+                if (readingIndex >= 0)
+                    m_ComponentWideReadDependencies.RemoveAtSwapBack(readingIndex);
+                if (m_ComponentWideWriteDependencies.IndexOf(type) < 0)
+                    m_ComponentWideWriteDependencies.Add(type);
+            }
+            else if (m_ComponentWideWriteDependencies.IndexOf(type) < 0 &&
+                m_ComponentWideReadDependencies.IndexOf(type) < 0)
+            {
+                m_ComponentWideReadDependencies.Add(type);
+            }
+        }
+
+        // True when the system has at least one transform query and the only other queries it has are single-type
+        // system queries. This assumes those single-type IncludeSystems queries are not used to schedule jobs.
+        bool AllQueriesHaveQueryBits()
+        {
+            int transformQueryCount = 0;
+            for (int i = 0; i < m_EntityQueries.Length; i++)
+            {
+                var queryData = m_EntityQueries[i]._GetImpl()->_QueryData;
+                if (queryData->TransformQueryBit != TransformQuerySets.NoQueryBit)
+                    transformQueryCount++;
+                else if (!IsSingleTypeSystemQuery(queryData))
+                    return false;
+            }
+            return transformQueryCount != 0;
+        }
+
+        // A query for only a single type that also has the IncludeSystems flag. These queries are created by
+        // RequireForUpdate<T>, GetSingletonEntityQueryInternal and the SystemAPI singleton accessors. Their presence
+        // would cause a system that only used scoped queries to fall back to the slow component-wide dependency path.
+        // Since they are used for utility and not often used to schedule jobs, we ignore them for the purpose of
+        // calculating transform job dependencies.
+        static bool IsSingleTypeSystemQuery(EntityQueryData* queryData)
+        {
+            if (queryData->ArchetypeQueryCount != 1 || queryData->RequiredComponentsCount != 2)
+                return false;
+            ref var archetypeQuery = ref queryData->ArchetypeQueries[0];
+            return (archetypeQuery.Options & EntityQueryOptions.IncludeSystems) != 0 &&
+                    archetypeQuery.AllCount == 1 &&
+                    archetypeQuery.AnyCount == 0 &&
+                    archetypeQuery.NoneCount == 0 &&
+                    archetypeQuery.DisabledCount == 0 &&
+                    archetypeQuery.AbsentCount == 0 &&
+                    archetypeQuery.PresentCount == 0;
+        }
+
+        bool IsReachedBySingleTypeSystemQuery(TypeIndex type)
+        {
+            for (int i = 0; i < m_EntityQueries.Length; i++)
+            {
+                var queryData = m_EntityQueries[i]._GetImpl()->_QueryData;
+                if (queryData->TransformQueryBit == TransformQuerySets.NoQueryBit &&
+                    IsSingleTypeSystemQuery(queryData) &&
+                    queryData->ArchetypeQueries[0].All[0] == type)
+                    return true;
+            }
+            return false;
+        }
+
+        // If we know we're only running a job on this set of transforms (and thus their
+        // hierarchies), we also know that it's safe to access hierarchies outside of that set, even
+        // if they share the same component types. This splits apart the component-wide dependencies
+        // from the ones that are partitioned by hierarchy.
+        //
+        // queryDependencies are components that can be partitioned by hierarchy.
+        // componentWideDependencies are ones where we need the full global component dependency.
+        //
+        // You can't partition anything used by a Lookup, or System singletons, or the
+        // component-wide TransformRef dependency, or the Entity type itself.
+        void SplitQueryTypes(ref UnsafeList<TypeIndex> types, bool usesQueryScopedDependencies,
+            ref UnsafeList<TypeIndex> queryDependencies, ref UnsafeList<TypeIndex> componentWideDependencies)
+        {
+            var entityType = TypeManager.GetTypeIndex<Entity>();
+            var transformRef = TypeManager.GetTypeIndex<TransformRef>();
+            var entityJobsOnGameObjects = TypeManager.GetTypeIndex<EntityJobsOnGameObjectTransforms>();
+            var nativeJobsOnGameObjects = TypeManager.GetTypeIndex<NativeJobsOnGameObjectTransforms>();
+
+            for (int i = 0; i < types.Length; i++)
+            {
+                var type = types[i];
+                bool isQueryDependencyType =
+                    usesQueryScopedDependencies &&
+                    type != entityType &&
+                    type != transformRef &&
+                    type != entityJobsOnGameObjects &&
+                    type != nativeJobsOnGameObjects &&
+                    !TransformQuerySets.IsTransformSetType(type) &&
+                    m_GlobalComponentTypes.IndexOf(type) < 0 &&
+                    !IsReachedBySingleTypeSystemQuery(type);
+
+                if (isQueryDependencyType)
+                    queryDependencies.Add(type);
+                else
+                    componentWideDependencies.Add(type);
+            }
+        }
+
+        const int k_MaxSafetyHandleReplacements = 64;
+
+        struct QuerySafetyHandleReplacements
+        {
+            public void* JobData;
+            public IntPtr ReflectionData;
+            public JobHandle DependsOn;
+            public int QueryBit;
+            public int Count;
+            public AtomicSafetyHandle* From;
+            public AtomicSafetyHandle* To;
+            // The type whose read-write or read-only handle From[i] is. TypeIndex.Null for a buffer handle, which a
+            // job has whether it writes or not.
+            public TypeIndex* Types;
+            // Bit i set: From[i] is a read-write handle.
+            public ulong ReadWrite;
+        }
+
+        // Type handles have component-wide AtomicSafetyHandles. In a job over one of this system's queries, this
+        // replaces them with the query's, for the types the system registers per query, so that the job debugger only
+        // checks the job against jobs on that query. Jobs on the query's neighbors are on other AtomicSafetyHandles, so
+        // the job debugger doesn't check the job against those.
+        // Instead, this checks that dependsOn includes the dependency manager's fences for each of those types the
+        // job has, on the query and its neighbors. Those are the jobs of other systems only: nothing checks the job
+        // against this system's jobs on the query's neighbors.
+        // Returns false, and the first fence that dependsOn doesn't include, if it finds one.
+        internal bool UseQuerySafetyHandles(void* jobData, IntPtr reflectionData, int queryBit, JobHandle dependsOn,
+            out SystemDependencySafetyUtility.MissingQueryFence missing)
+        {
+            missing = default;
+            UpdateTransformInputDependencyTypes();
+            ulong query = 1ul << queryBit;
+            if (m_HasTransformJobInputTypes == 0 || (m_SystemQueryMask & query) == 0)
+                return true;
+
+            var from = stackalloc AtomicSafetyHandle[k_MaxSafetyHandleReplacements];
+            var to = stackalloc AtomicSafetyHandle[k_MaxSafetyHandleReplacements];
+            var types = stackalloc TypeIndex[k_MaxSafetyHandleReplacements];
+            var replacements = new QuerySafetyHandleReplacements
+            {
+                JobData = jobData,
+                ReflectionData = reflectionData,
+                DependsOn = dependsOn,
+                QueryBit = queryBit,
+                From = from,
+                To = to,
+                Types = types,
+            };
+            for (int i = 0; i < m_JobWriteQueryDependencies.Length; i++)
+            {
+                if (!AddQuerySafetyHandleReplacements(m_JobWriteQueryDependencies[i], ref replacements, ref missing))
+                    return false;
+            }
+            for (int i = 0; i < m_JobReadQueryDependencies.Length; i++)
+            {
+                if (!AddQuerySafetyHandleReplacements(m_JobReadQueryDependencies[i], ref replacements, ref missing))
+                    return false;
+            }
+            if (m_UseTransformSetQuerySafety != 0 &&
+                !AddQuerySafetyHandleReplacements(TypeManager.GetTypeIndex<TransformRef>(), ref replacements, ref missing))
+                return false;
+            return ReplaceQuerySafetyHandles(ref replacements, ref missing);
+        }
+
+        // Adds the type's read-write, read-only and buffer handles. Replaces what has been added so far first, when
+        // the arrays have no room for another type.
+        bool AddQuerySafetyHandleReplacements(TypeIndex type, ref QuerySafetyHandleReplacements replacements,
+            ref SystemDependencySafetyUtility.MissingQueryFence missing)
+        {
+            if (replacements.Count + 3 > k_MaxSafetyHandleReplacements && !ReplaceQuerySafetyHandles(ref replacements, ref missing))
+                return false;
+            ref var safety = ref m_DependencyManager->Safety;
+            int queryBit = replacements.QueryBit;
+            int count = replacements.Count;
+            replacements.ReadWrite |= 1ul << count;
+            replacements.Types[count] = type;
+            replacements.From[count] = safety.GetSafetyHandle(type, false);
+            replacements.To[count++] = safety.GetSafetyHandleForComponentTypeHandle(type, false, queryBit);
+            replacements.Types[count] = type;
+            replacements.From[count] = safety.GetSafetyHandle(type, true);
+            replacements.To[count++] = safety.GetSafetyHandleForComponentTypeHandle(type, true, queryBit);
+            if (type.IsBuffer || type.IsTransform)
+            {
+                replacements.Types[count] = TypeIndex.Null;
+                replacements.From[count] = safety.GetBufferSafetyHandle(type);
+                replacements.To[count++] = safety.GetBufferHandleForBufferTypeHandle(type, queryBit);
+            }
+            replacements.Count = count;
+            return true;
+        }
+
+        // Replaces the handles added so far, and checks the job's dependency against the fences of the types whose
+        // handles the job has.
+        bool ReplaceQuerySafetyHandles(ref QuerySafetyHandleReplacements replacements,
+            ref SystemDependencySafetyUtility.MissingQueryFence missing)
+        {
+            if (replacements.Count == 0)
+                return true;
+            ulong found = JobsUtility.ReplaceAtomicSafetyHandles(replacements.ReflectionData, replacements.JobData,
+                replacements.From, replacements.To, replacements.Count);
+            ulong readWrite = replacements.ReadWrite;
+            replacements.Count = 0;
+            replacements.ReadWrite = 0;
+            if (!JobsUtility.JobDebuggerEnabled)
+                return true;
+
+            int queryBit = replacements.QueryBit;
+            QueryIntersectionGraph* graph = &m_EntityComponentStore->m_QueryIntersectionGraph;
+            ulong queries = (1ul << queryBit) | graph->Neighbors[queryBit];
+            bool gameObjects = (graph->GameObjectQueries & (1ul << queryBit)) != 0;
+            for (; found != 0; found &= found - 1)
+            {
+                int i = math.tzcnt(found);
+                var type = replacements.Types[i];
+                if (type == TypeIndex.Null)
+                    continue;
+                bool writes = (readWrite & (1ul << i)) != 0;
+                if (m_DependencyManager->IncludesQueryFences(type, queries, writes, replacements.DependsOn, out var fence,
+                    out int fenceQuery) &&
+                    (!type.IsTransform || m_DependencyManager->IncludesTransformQueryFences(queries, gameObjects, writes,
+                        replacements.DependsOn, out fence, out fenceQuery)))
+                    continue;
+                missing.m_Fence = fence;
+                missing.m_TypeIndex = type;
+                missing.m_JobQuery = queryBit;
+                missing.m_FenceQuery = fenceQuery;
+                missing.m_JobWrites = writes;
+                return false;
+            }
+            return true;
+        }
+
+        internal void AddGlobalReaderWriter(ComponentType componentType)
+        {
+            if (m_GlobalComponentTypes.IndexOf(componentType.TypeIndex) >= 0)
+            {
+                AddReaderWriter(componentType);
+                return;
+            }
+            m_GlobalComponentTypes.Add(componentType.TypeIndex);
+            // A type the queries already named now waits for writers on every query, which a Dependency read before
+            // now left out, so complete them even when the access itself is not new.
+            bool newAccess = CalculateReaderWriterDependency.Add(componentType, ref m_JobDependencyForReadingSystems,
+                ref m_JobDependencyForWritingSystems);
+            CompleteDependencyInternal();
+            if (newAccess)
+                ExposeJobHandleToNativeTransformsIfUpdating();
+        }
+
+        void AddTransformInputDependencyTypes(ulong queries, bool writes, bool waitsForNativeGameObjectJobs)
+        {
+            ref var list = ref writes ? ref m_TransformJobInputWriteTypes : ref m_TransformJobInputReadTypes;
+            for (ulong bits = queries; bits != 0; bits &= bits - 1)
+                list.Add(TransformQuerySets.GetTransformSetTypeIndex(math.tzcnt(bits)));
+            // The system can have component-wide readonly access to TransformRef while having other
+            // jobs that write to a subset of TransformRefs via a transform query. In that case,
+            // those jobs must also wait for the readonly component-wide TransformRef dependencies.
+            //
+            // Likewise, if the system writes via a transform query that can match GameObjects, it
+            // needs to wait for any jobs that read or write TransformRefs on GameObjects,
+            // registered with the NativeJobsOnGameObjectTransforms pseudocomponent.
+            AddInputType(TypeManager.GetTypeIndex<TransformRef>(), writes);
+            if (waitsForNativeGameObjectJobs)
+                AddInputType(TypeManager.GetTypeIndex<NativeJobsOnGameObjectTransforms>(), writes);
+        }
+
+        void AddInputType(TypeIndex type, bool writes)
+        {
+            if (writes)
+            {
+                int readingIndex = m_TransformJobInputReadTypes.IndexOf(type);
+                if (readingIndex >= 0)
+                    m_TransformJobInputReadTypes.RemoveAtSwapBack(readingIndex);
+                if (m_TransformJobInputWriteTypes.IndexOf(type) < 0)
+                    m_TransformJobInputWriteTypes.Add(type);
+            }
+            else if (m_TransformJobInputWriteTypes.IndexOf(type) < 0 &&
+                m_TransformJobInputReadTypes.IndexOf(type) < 0)
+            {
+                m_TransformJobInputReadTypes.Add(type);
+            }
         }
 
         internal void BeforeUpdateVersioning()
@@ -534,6 +1124,10 @@ namespace Unity.Entities
         {
             BeforeUpdateVersioning();
 
+            // Before this system schedules jobs, so native transform access waits for them on every hierarchy they
+            // can reach.
+            TransformQuerySets.Rescan(m_EntityComponentStore);
+
             // We need to wait on all previous frame dependencies, otherwise it is possible that we create infinitely long dependency chains
             // without anyone ever waiting on it
             m_JobHandle.Complete();
@@ -549,9 +1143,28 @@ namespace Unity.Entities
             if (!m_JobHandle.Equals(default(JobHandle)))
             {
                 JobHandle.ScheduleBatchedJobs();
-                m_JobHandle = m_DependencyManager->AddDependency(m_JobDependencyForReadingSystems.Ptr,
-                    m_JobDependencyForReadingSystems.Length, m_JobDependencyForWritingSystems.Ptr,
-                    m_JobDependencyForWritingSystems.Length, m_JobHandle);
+                UpdateTransformInputDependencyTypes();
+                // The component-wide lists also hold the TransformTypeHandles' types when the queries don't cover
+                // them.
+                if (m_HasTransformJobInputTypes != 0)
+                {
+                    if (m_JobReadQueryDependencies.Length + m_JobWriteQueryDependencies.Length != 0)
+                    {
+                        m_DependencyManager->AddQueryDependency(
+                            m_JobReadQueryDependencies.Ptr, m_JobReadQueryDependencies.Length,
+                            m_JobWriteQueryDependencies.Ptr, m_JobWriteQueryDependencies.Length,
+                            m_SystemQueryMask, m_JobHandle);
+                    }
+                    m_JobHandle = m_DependencyManager->AddDependency(m_ComponentWideReadDependencies.Ptr,
+                        m_ComponentWideReadDependencies.Length, m_ComponentWideWriteDependencies.Ptr,
+                        m_ComponentWideWriteDependencies.Length, m_JobHandle);
+                }
+                else
+                {
+                    m_JobHandle = m_DependencyManager->AddDependency(m_JobDependencyForReadingSystems.Ptr,
+                        m_JobDependencyForReadingSystems.Length, m_JobDependencyForWritingSystems.Ptr,
+                        m_JobDependencyForWritingSystems.Length, m_JobHandle);
+                }
             }
         }
 
@@ -668,7 +1281,14 @@ namespace Unity.Entities
 
         internal void AddReaderWriters(EntityQuery query)
         {
-            if (query.AddReaderWritersToLists(ref m_JobDependencyForReadingSystems, ref m_JobDependencyForWritingSystems))
+            bool newTypes = query.AddReaderWritersToLists(ref m_JobDependencyForReadingSystems, ref m_JobDependencyForWritingSystems);
+            // A query without a query bit adds no types if the system already has them, but it can turn the system's
+            // per-query types component-wide and its TransformTypeHandles global, which a Dependency read before now
+            // left out.
+            var queryData = query._GetImpl()->_QueryData;
+            bool widensTransformReach = queryData->TransformQueryBit == TransformQuerySets.NoQueryBit &&
+                !IsSingleTypeSystemQuery(queryData) && CanReachTransforms();
+            if (newTypes || widensTransformReach)
             {
                 CompleteDependencyInternal();
                 ExposeJobHandleToNativeTransformsIfUpdating();
@@ -677,9 +1297,9 @@ namespace Unity.Entities
 
         internal bool CanReachTransforms()
         {
-            // Every way of accessing transforms registers TransformRef, including the GameObject transform dependency types.
-            var transformRef = TypeManager.GetTypeIndex<TransformRef>();
-            return m_JobDependencyForWritingSystems.Contains(transformRef) || m_JobDependencyForReadingSystems.Contains(transformRef);
+            // Every way of accessing transforms registers TransformRef or a TransformSet dependency.
+            UpdateTransformInputDependencyTypes();
+            return m_HasTransformJobInputTypes != 0;
         }
 
         // Native transform code waits for the updating system's jobs only once the system can reach transforms, which can
@@ -711,8 +1331,23 @@ namespace Unity.Entities
                 CompleteDependencyInternal();
         }
 
+        // Records that the system got a TransformTypeHandle: whether it reads or writes transforms, and whether it can
+        // reach GameObject transforms.
+        internal void AddTransformTypeHandleReaderWriter(bool isReadOnly, bool excludeGameObjects)
+        {
+            byte flags = m_TransformTypeHandleFlags;
+            flags |= isReadOnly ? k_TransformTypeHandleReads : k_TransformTypeHandleWrites;
+            if (!excludeGameObjects)
+                flags |= k_TransformTypeHandleGameObjects;
+            if (flags == m_TransformTypeHandleFlags)
+                return;
+            m_TransformTypeHandleFlags = flags;
+            CompleteDependencyInternal();
+            ExposeJobHandleToNativeTransformsIfUpdating();
+        }
+
         // Registers the system's access to TransformRef, and to the transforms of GameObject entities unless excludeGameObjects.
-        internal void AddTransformReaderWriter(bool isReadOnly, bool excludeGameObjects)
+        internal void AddGlobalTransformReaderWriter(bool isReadOnly, bool excludeGameObjects)
         {
             AddReaderWriter(isReadOnly ? ComponentType.ReadOnly<TransformRef>() : ComponentType.ReadWrite<TransformRef>());
             if (!excludeGameObjects)
@@ -750,8 +1385,8 @@ namespace Unity.Entities
                 .WithOptions(EntityQueryOptions.IncludeSystems))
             {
                 var newQuery = EntityManager.CreateEntityQueryUnowned(builder);
-                AddReaderWriters(newQuery);
                 AfterQueryCreated(newQuery);
+                AddReaderWriters(newQuery);
 
                 return newQuery;
             }
@@ -787,8 +1422,9 @@ namespace Unity.Entities
 
             var newQuery = EntityManager.CreateEntityQueryUnowned(desc);
 
-            AddReaderWriters(newQuery);
+            // After AfterQueryCreated, so that the completion in AddReaderWriters sees the new query.
             AfterQueryCreated(newQuery);
+            AddReaderWriters(newQuery);
 
             return newQuery;
         }
@@ -797,7 +1433,7 @@ namespace Unity.Entities
         internal DynamicBuffer<T> GetBuffer<T>(Entity entity, bool isReadOnly = false)
             where T : unmanaged, IBufferElementData
         {
-            AddReaderWriter(isReadOnly ? ComponentType.ReadOnly<T>() : ComponentType.ReadWrite<T>());
+            AddGlobalReaderWriter(isReadOnly ? ComponentType.ReadOnly<T>() : ComponentType.ReadWrite<T>());
             return EntityManager.GetBuffer<T>(entity, isReadOnly);
         }
 
@@ -959,7 +1595,7 @@ namespace Unity.Entities
         [GenerateTestsForBurstCompatibility]
         public TransformTypeHandle GetTransformTypeHandle(bool isReadOnly, bool excludeGameObjects)
         {
-            AddTransformReaderWriter(isReadOnly, excludeGameObjects);
+            AddTransformTypeHandleReaderWriter(isReadOnly, excludeGameObjects);
             return EntityManager.GetTransformTypeHandle(isReadOnly, excludeGameObjects);
         }
 
@@ -1049,7 +1685,7 @@ namespace Unity.Entities
             where T : unmanaged, IComponentData
         {
             CheckOnUpdate_Lookup();
-            AddReaderWriter(isReadOnly ? ComponentType.ReadOnly<T>() : ComponentType.ReadWrite<T>());
+            AddGlobalReaderWriter(isReadOnly ? ComponentType.ReadOnly<T>() : ComponentType.ReadWrite<T>());
             return EntityManager.GetComponentLookup<T>(isReadOnly);
         }
         /// <summary> Obsolete. Use <see cref="GetComponentLookup{T}"/> instead.</summary>
@@ -1082,7 +1718,7 @@ namespace Unity.Entities
         public BufferLookup<T> GetBufferLookup<T>(bool isReadOnly = false) where T : unmanaged, IBufferElementData
         {
             CheckOnUpdate_Lookup();
-            AddReaderWriter(isReadOnly ? ComponentType.ReadOnly<T>() : ComponentType.ReadWrite<T>());
+            AddGlobalReaderWriter(isReadOnly ? ComponentType.ReadOnly<T>() : ComponentType.ReadWrite<T>());
             return EntityManager.GetBufferLookup<T>(isReadOnly);
         }
         /// <summary> Obsolete. Use <see cref="GetBufferLookup{T}"/> instead.</summary>
@@ -1138,7 +1774,7 @@ namespace Unity.Entities
         /// <returns>An array-like object that provides access to transform data, indexed by <see cref="Entity"/>.</returns>
         public TransformLookup GetTransformLookup(bool isReadOnly, bool excludeGameObjects)
         {
-            AddTransformReaderWriter(isReadOnly, excludeGameObjects);
+            AddGlobalTransformReaderWriter(isReadOnly, excludeGameObjects);
             return EntityManager.GetTransformLookup(isReadOnly, excludeGameObjects);
         }
 

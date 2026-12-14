@@ -96,7 +96,7 @@ namespace Unity.U2D.Physics
         public bool boolValue { readonly get => m_Bool; set => m_Bool = value; }
 
         /// <undoc/>
-        public override readonly string ToString() => $"object={objectValue}, physicsMask={physicsMaskValue}, float={floatValue}, int={intValue}, int64={int64Value}, vector3Int={vector3IntValue}, bool={boolValue}";
+        public override readonly string ToString() => $"object={m_EntityId}, physicsMask={m_PhysicsMask}, float={m_Float}, int={m_Int}, int64={m_Int64}, vector3Int={m_Vector3Int}, bool={m_Bool}";
 
         #region Internal
 

@@ -6,8 +6,10 @@ using System;
 using System.Text;
 using UnityEngine.Assertions;
 using Unity.Burst;
+using Unity.Burst.CompilerServices;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
+using Unity.Mathematics;
 using Unity.Profiling;
 using Unity.Scripting.LifecycleManagement;
 using Assert = UnityEngine.Assertions.AssertCore;
@@ -21,6 +23,9 @@ namespace Unity.Entities
     unsafe internal partial struct ComponentSafetyHandles
     {
         const int                   kMaxTypes = TypeManager.MaximumTypesCount;
+        // Room for query handles on top of a handle per type, so they never take a handle a type needs
+        internal const int          kMaxQueryHandles = 1024;
+        const int                   kMaxHandles = kMaxTypes + kMaxQueryHandles;
 
         ComponentSafetyHandle*      m_ComponentSafetyHandles;
         ushort                      m_ComponentSafetyHandlesCount;
@@ -28,6 +33,23 @@ namespace Unity.Entities
 
         ushort*                     m_TypeArrayIndices;
         const ushort                NullTypeIndex = 0xFFFF;
+
+        // Safety handles per (type, query) pair, for the type handles owned by systems that only use transform queries,
+        // so jobs on disjoint queries don't share a safety node just from sharing a component type. They are entries
+        // of m_ComponentSafetyHandles like the per-type ones.
+        // Behind a pointer so that native code, which never reads them, mirrors only the pointer.
+        QueryHandleData*            m_QueryHandles;
+
+        struct QueryHandleData
+        {
+            // Maps TypeIndex * 64 + query bit to the handle's index in m_ComponentSafetyHandles.
+            internal UnsafeHashMap<int, ushort> Indices;
+            internal int Count;
+            // Set once the table has been found full, so the warning is logged once per World.
+            internal bool WarnedFull;
+            // TransformQueryMask of queries with safety handles for each TypeIndex.
+            internal fixed ulong Masks[kMaxTypes];
+        }
 
         unsafe struct StaticSafetyIdData
         {
@@ -157,8 +179,58 @@ namespace Unity.Entities
             return arrayIndex;
         }
 
+        internal ushort GetQueryHandleArrayIndex(TypeIndex typeIndex, int queryBit)
+        {
+            int key = typeIndex.Index * 64 + queryBit;
+            if (m_QueryHandles->Indices.TryGetValue(key, out var arrayIndex))
+                return arrayIndex;
+            // When full, use component-wide safety handles, just like the dependency manager.
+            if (Hint.Unlikely(m_QueryHandles->Count >= kMaxQueryHandles))
+            {
+                if (!m_QueryHandles->WarnedFull)
+                {
+                    m_QueryHandles->WarnedFull = true;
+                    Debug.LogWarning("Entities World has reached the maximum number of safety handles for transform queries: 1024 (component,query) pairs. This may result in reduced performance. Please report a bug.");
+                }
+                return GetTypeArrayIndex(typeIndex);
+            }
+
+            Assert.IsTrue(m_ComponentSafetyHandlesCount < kMaxHandles);
+            arrayIndex = m_ComponentSafetyHandlesCount++;
+            m_ComponentSafetyHandles[arrayIndex].TypeIndex = typeIndex;
+            m_ComponentSafetyHandles[arrayIndex].SafetyHandle = AtomicSafetyHandle.Create();
+            AtomicSafetyHandle.SetAllowSecondaryVersionWriting(m_ComponentSafetyHandles[arrayIndex].SafetyHandle, false);
+            AtomicSafetyHandle.SetNestedContainer(m_ComponentSafetyHandles[arrayIndex].SafetyHandle, typeIndex.HasNativeContainer);
+            m_ComponentSafetyHandles[arrayIndex].BufferHandle = AtomicSafetyHandle.Create();
+            AtomicSafetyHandle.SetBumpSecondaryVersionOnScheduleWrite(m_ComponentSafetyHandles[arrayIndex].BufferHandle, true);
+            AtomicSafetyHandle.SetNestedContainer(m_ComponentSafetyHandles[arrayIndex].BufferHandle, typeIndex.HasNativeContainer);
+            CreateStaticSafetyIdsForType(typeIndex);
+            SetStaticSafetyIdForHandle_ArchetypeChunk(ref m_ComponentSafetyHandles[arrayIndex].SafetyHandle, typeIndex, DynamicComponentTypeHandleType.None);
+            SetStaticSafetyIdForHandle_ArchetypeChunk(ref m_ComponentSafetyHandles[arrayIndex].BufferHandle, typeIndex, DynamicComponentTypeHandleType.None);
+
+            m_QueryHandles->Indices.Add(key, arrayIndex);
+            m_QueryHandles->Count++;
+            m_QueryHandles->Masks[typeIndex.Index] |= 1ul << queryBit;
+            return arrayIndex;
+        }
+
+        // The handles of a type and of all its queries: main-thread access to the type has to see every job on it.
+        ushort GetQueryHandleArrayIndexOrNull(TypeIndex typeIndex, int queryBit)
+        {
+            return m_QueryHandles->Indices.TryGetValue(typeIndex.Index * 64 + queryBit, out var arrayIndex)
+                ? arrayIndex
+                : NullTypeIndex;
+        }
+
         void ClearAllTypeArrayIndices()
         {
+            if (!m_QueryHandles->Indices.IsEmpty)
+            {
+                foreach (var pair in m_QueryHandles->Indices)
+                    m_QueryHandles->Masks[pair.Key / 64] = 0;
+                m_QueryHandles->Indices.Clear();
+                m_QueryHandles->Count = 0;
+            }
             for (int i = 0; i < m_ComponentSafetyHandlesCount; ++i)
                 m_TypeArrayIndices[m_ComponentSafetyHandles[i].TypeIndex.Index] = NullTypeIndex;
             m_ComponentSafetyHandlesCount = 0;
@@ -170,8 +242,12 @@ namespace Unity.Entities
             m_TypeArrayIndices = (ushort*)Memory.Unmanaged.Allocate(sizeof(ushort) * kMaxTypes, 16, memoryLabel);
             UnsafeUtility.MemSet(m_TypeArrayIndices, 0xFF, sizeof(ushort) * kMaxTypes);
 
-            m_ComponentSafetyHandles = (ComponentSafetyHandle*)Memory.Unmanaged.Allocate(sizeof(ComponentSafetyHandle) * kMaxTypes, 16, memoryLabel);
-            UnsafeUtility.MemClear(m_ComponentSafetyHandles, sizeof(ComponentSafetyHandle) * kMaxTypes);
+            m_ComponentSafetyHandles = (ComponentSafetyHandle*)Memory.Unmanaged.Allocate(
+                sizeof(ComponentSafetyHandle) * kMaxHandles, 16, memoryLabel);
+            UnsafeUtility.MemClear(m_ComponentSafetyHandles, sizeof(ComponentSafetyHandle) * kMaxHandles);
+            m_QueryHandles = (QueryHandleData*)Memory.Unmanaged.Allocate(sizeof(QueryHandleData), 16, memoryLabel);
+            UnsafeUtility.MemClear(m_QueryHandles, sizeof(QueryHandleData));
+            m_QueryHandles->Indices = new UnsafeHashMap<int, ushort>(16, Allocator.Persistent);
 
             m_TempSafety = AtomicSafetyHandle.Create();
             m_ComponentSafetyHandlesCount = 0;
@@ -266,6 +342,9 @@ namespace Unity.Entities
             Memory.Unmanaged.Free(m_TypeArrayIndices, memoryLabel);
             Memory.Unmanaged.Free(m_ComponentSafetyHandles, memoryLabel);
             m_ComponentSafetyHandles = null;
+            m_QueryHandles->Indices.Dispose();
+            Memory.Unmanaged.Free(m_QueryHandles, memoryLabel);
+            m_QueryHandles = null;
         }
 
         internal void PanicSyncAll()
@@ -291,6 +370,13 @@ namespace Unity.Entities
 
         public void CompleteWriteDependency(TypeIndex typeIndex)
         {
+            for (ulong bits = m_QueryHandles->Masks[typeIndex.Index]; bits != 0; bits &= bits - 1)
+            {
+                var queryHandleIndex = GetQueryHandleArrayIndexOrNull(typeIndex, math.tzcnt(bits));
+                AtomicSafetyHandle.CheckReadAndThrow(m_ComponentSafetyHandles[queryHandleIndex].SafetyHandle);
+                AtomicSafetyHandle.CheckReadAndThrow(m_ComponentSafetyHandles[queryHandleIndex].BufferHandle);
+            }
+
             var arrayIndex = m_TypeArrayIndices[typeIndex.Index];
             if (arrayIndex == NullTypeIndex)
                 return;
@@ -301,6 +387,13 @@ namespace Unity.Entities
 
         public void CompleteReadAndWriteDependency(TypeIndex typeIndex)
         {
+            for (ulong bits = m_QueryHandles->Masks[typeIndex.Index]; bits != 0; bits &= bits - 1)
+            {
+                var queryHandleIndex = GetQueryHandleArrayIndexOrNull(typeIndex, math.tzcnt(bits));
+                AtomicSafetyHandle.CheckWriteAndThrow(m_ComponentSafetyHandles[queryHandleIndex].SafetyHandle);
+                AtomicSafetyHandle.CheckWriteAndThrow(m_ComponentSafetyHandles[queryHandleIndex].BufferHandle);
+            }
+
             var arrayIndex = m_TypeArrayIndices[typeIndex.Index];
             if (arrayIndex == NullTypeIndex)
                 return;
@@ -338,6 +431,25 @@ namespace Unity.Entities
             // safety handles are configured with the static safety ID for ArchetypeChunk*Type by default,
             // so no further static safety ID setup is necessary in this path.
             return GetSafetyHandle(type, isReadOnly);
+        }
+
+        // queryBit: the query whose handles to use, or -1 for the component-wide ones.
+        internal AtomicSafetyHandle GetSafetyHandleForComponentTypeHandle(TypeIndex type, bool isReadOnly, int queryBit)
+        {
+            if (queryBit < 0)
+                return GetSafetyHandle(type, isReadOnly);
+            var handle = m_ComponentSafetyHandles[GetQueryHandleArrayIndex(type, queryBit)].SafetyHandle;
+            if (isReadOnly)
+                AtomicSafetyHandle.UseSecondaryVersion(ref handle);
+            return handle;
+        }
+
+        internal AtomicSafetyHandle GetBufferHandleForBufferTypeHandle(TypeIndex type, int queryBit)
+        {
+            if (queryBit < 0)
+                return GetBufferHandleForBufferTypeHandle(type);
+            Assert.IsTrue(type.IsBuffer || type.IsTransform);
+            return m_ComponentSafetyHandles[GetQueryHandleArrayIndex(type, queryBit)].BufferHandle;
         }
 
         private enum DynamicComponentTypeHandleType
@@ -465,6 +577,7 @@ namespace Unity.Entities
             values[i++] = (int)((byte*)&handles.m_ComponentSafetyHandlesCount - start);
             values[i++] = (int)((byte*)&handles.EntityTypeIndex - start);
             values[i++] = (int)((byte*)&handles.m_TypeArrayIndices - start);
+            values[i++] = (int)((byte*)&handles.m_QueryHandles - start);
             values[i++] = (int)((byte*)&handles.ExclusiveTransactionSafety - start);
             values[i++] = (int)((byte*)&handles.m_InvalidateArraysMarker - start);
             values[i++] = (int)((byte*)&handles.m_TempSafety - start);

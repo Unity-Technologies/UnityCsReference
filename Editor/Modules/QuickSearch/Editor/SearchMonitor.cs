@@ -233,7 +233,9 @@ namespace UnityEditor.Search
 
         public static bool pending => s_UpdatedItems.Count > 0 || s_RemovedItems.Count > 0 || s_MovedItems.Count > 0;
 
-        internal static bool enabled => InternalEditorUtility.isHumanControllingUs || File.Exists("Assets/Editor/test_search_monitor.txt");
+        // In artifact-service mode, the monitor records the changes the index has not seen yet (GetDiff), even in batch
+        // mode and with indexing off, so that a later session that indexes picks them up.
+        internal static bool enabled => InternalEditorUtility.isHumanControllingUs || File.Exists("Assets/Editor/test_search_monitor.txt") || UnityEditor.SearchService.SearchService.ArtifactServiceModeEnabled();
 
         [AutoStaticsCleanupOnCodeReload]
         // Search providers subscribe from their onEnable handler, which runs again once the providers are
@@ -388,6 +390,10 @@ namespace UnityEditor.Search
             if (!s_ContentRefreshedEnabled)
                 return;
 
+            // In artifact-service mode, only -artifact-service-mode-indexing decides whether the changes are indexed.
+            if (UnityEditor.SearchService.SearchService.ArtifactServiceModeEnabled() && !UnityEditor.SearchService.SearchService.ArtifactServiceModeIndexingEnabled())
+                return;
+
             s_UpdatedItems.UnionWith(updated);
             s_RemovedItems.UnionWith(removed);
             s_MovedItems.UnionWith(moved);
@@ -398,6 +404,12 @@ namespace UnityEditor.Search
                 s_ContentRefreshOff?.Invoke();
                 s_ContentRefreshOff = Utils.CallDelayed(RaiseContentRefreshed, refreshContentDelay);
             }
+        }
+
+        // Whether changes are waiting for the delayed content refresh event.
+        internal static bool HasPendingContentRefresh()
+        {
+            return s_ContentRefreshOff != null;
         }
 
         internal static Task TriggerPropertyDatabaseBackgroundUpdate()

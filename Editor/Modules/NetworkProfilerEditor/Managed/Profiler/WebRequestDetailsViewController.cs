@@ -1464,6 +1464,7 @@ namespace UnityEditor.Networking
         internal struct PhaseSpan
         {
             public ulong elapsedUsec;
+            public ulong startUsec;
             public float start;
             public float width;
             public bool skipped;
@@ -1515,6 +1516,7 @@ namespace UnityEditor.Networking
                 var elapsed = marks[i] > previous ? marks[i] - previous : 0ul;
 
                 spans[i].elapsedUsec = elapsed;
+                spans[i].startUsec = previous;
                 // Starts where the last phase that actually happened ended, which is what makes the
                 // column read left to right as elapsed time.
                 spans[i].start = total > 0 ? (float)previous / total : 0f;

@@ -1543,12 +1543,32 @@ First chunk: entityCount={firstChunk.Chunk.Count}, archetype={_Access->EntityCom
 
         public void CompleteDependency()
         {
+            if (_QueryData->TransformQueryBit != TransformQuerySets.NoQueryBit)
+            {
+                int readerCount = _QueryData->ReaderTypesCount + TransformQuerySets.MaxInputDependencyTypes;
+                int writerCount = _QueryData->WriterTypesCount + TransformQuerySets.MaxInputDependencyTypes;
+                var readers = stackalloc TypeIndex[readerCount];
+                var writers = stackalloc TypeIndex[writerCount];
+                GetTransformInputDependencyTypes(readers, out readerCount, writers, out writerCount);
+                _Access->DependencyManager->CompleteDependenciesNoChecks(readers, readerCount, writers, writerCount);
+                return;
+            }
             _Access->DependencyManager->CompleteDependenciesNoChecks(_QueryData->ReaderTypes, _QueryData->ReaderTypesCount,
                 _QueryData->WriterTypes, _QueryData->WriterTypesCount);
         }
 
         public JobHandle GetDependency()
         {
+            if (_QueryData->TransformQueryBit != TransformQuerySets.NoQueryBit)
+            {
+                int readerCount = _QueryData->ReaderTypesCount + TransformQuerySets.MaxInputDependencyTypes;
+                int writerCount = _QueryData->WriterTypesCount + TransformQuerySets.MaxInputDependencyTypes;
+                var readers = stackalloc TypeIndex[readerCount];
+                var writers = stackalloc TypeIndex[writerCount];
+                GetTransformInputDependencyTypes(readers, out readerCount, writers, out writerCount);
+                return _Access->DependencyManager->GetDependency(readers, readerCount, writers, writerCount,
+                    clearReadFencesAfterCombining:false);
+            }
             return _Access->DependencyManager->GetDependency(_QueryData->ReaderTypes, _QueryData->ReaderTypesCount,
                 _QueryData->WriterTypes, _QueryData->WriterTypesCount, clearReadFencesAfterCombining:false);
         }
@@ -1563,8 +1583,35 @@ First chunk: entityCount={firstChunk.Chunk.Count}, archetype={_Access->EntityCom
             }
         }
 
+        // Gets the list of type indices you need to depend on if you're going to do the accesses implied by the query's
+        // readers and writers, including:
+        // - the types of any intersecting queries (queries that share archetypes or transform hierarchies)
+        // - any necessary transform types (TransformRef and/or TransformSet and native GameObject pseudocomponents)
+        void GetTransformInputDependencyTypes(TypeIndex* readers, out int readerCount, TypeIndex* writers, out int writerCount)
+        {
+            // If called from outside a system, or after a structural change, we must make sure the query neighbors are
+            // up-to-date.
+            TransformQuerySets.Rescan(_Access->EntityComponentStore);
+            readerCount = _QueryData->ReaderTypesCount;
+            writerCount = _QueryData->WriterTypesCount;
+            UnsafeUtility.MemCpy(readers, _QueryData->ReaderTypes, sizeof(TypeIndex) * readerCount);
+            UnsafeUtility.MemCpy(writers, _QueryData->WriterTypes, sizeof(TypeIndex) * writerCount);
+            var transformSetType = TransformQuerySets.GetTransformSetTypeIndex(_QueryData->TransformQueryBit);
+            bool writesTransformSet = false;
+            for (int i = 0; i < writerCount; i++)
+                writesTransformSet |= writers[i] == transformSetType;
+            if (writesTransformSet)
+                writerCount += TransformQuerySets.GetInputDependencyTypes(_Access->EntityComponentStore, _QueryData->TransformQueryBit, writers + writerCount);
+            else
+                readerCount += TransformQuerySets.GetInputDependencyTypes(_Access->EntityComponentStore, _QueryData->TransformQueryBit, readers + readerCount);
+        }
+
         public JobHandle AddDependency(JobHandle job)
         {
+            // Native transform access waits for the job only on hierarchies whose masks have the query's bit, and a
+            // job scheduled without GetDependency got no rescan to record them.
+            if (_QueryData->TransformQueryBit != TransformQuerySets.NoQueryBit)
+                TransformQuerySets.Rescan(_Access->EntityComponentStore);
             return _Access->DependencyManager->AddDependency(_QueryData->ReaderTypes, _QueryData->ReaderTypesCount,
                 _QueryData->WriterTypes, _QueryData->WriterTypesCount, job);
         }

@@ -24,22 +24,24 @@ namespace Unity.Entities
     [BurstCompile]
     internal static unsafe class TransformUnionHierarchyAssignment
     {
-        // Writes the entities' World to owner, or default if none has chunk storage
+        // Writes the entities' World to outWorld, or default if none has chunk storage
         [RequiredByNativeCode]
-        static void AssignTransformHierarchy(IntPtr entityIds, IntPtr hierarchy, IntPtr indicesInHierarchy, int count, IntPtr owner)
+        static void AssignTransformHierarchy(IntPtr entityIds, IntPtr hierarchy, IntPtr indicesInHierarchy, IntPtr localTransforms, int count, IntPtr outWorld)
         {
-            ref var world = ref *(WorldUnmanaged*)owner;
+            ref var world = ref *(WorldUnmanaged*)outWorld;
             world = default;
             if (TypeManager.IsInitialized)
-                AssignTransformHierarchyBurst((ulong*)entityIds, (void*)hierarchy, (int*)indicesInHierarchy, count, out world);
+                AssignTransformHierarchyBurst((ulong*)entityIds, (void*)hierarchy, (int*)indicesInHierarchy, (trsX*)localTransforms, count, out world);
         }
 
         [BurstCompile]
-        internal static void AssignTransformHierarchyBurst(ulong* entityIds, void* hierarchy, int* indicesInHierarchy, int count, out WorldUnmanaged owner)
+        internal static void AssignTransformHierarchyBurst(ulong* entityIds, void* hierarchy, int* indicesInHierarchy, trsX* localTransforms, int count, out WorldUnmanaged world)
         {
             TypeIndex typeIndex = TypeManager.GetTypeIndex<TransformRef>();
-            owner = default;
+            world = default;
             var lookupCache = default(LookupCache);
+            ulong queries = 0;
+            EntityComponentStore* worldStore = null;
             for (int i = 0; i < count; i++)
             {
                 Entity entity = UnsafeUtility.As<ulong, Entity>(ref entityIds[i]);
@@ -47,16 +49,30 @@ namespace Unity.Entities
                 if (archetype == null)
                     continue;
                 var componentStore = archetype->EntityComponentStore;
-                if (!owner.IsCreated)
-                    owner = TransformDependencyBridge.GetOwner(componentStore);
+                if (!world.IsCreated)
+                {
+                    world = TransformDependencyBridge.GetWorld(componentStore);
+                    worldStore = componentStore;
+                }
                 var union = (TransformUnion*)ChunkDataUtility.GetOptionalComponentDataWithTypeRW(entityInChunk.Chunk,
                     archetype, entityInChunk.IndexInChunk, typeIndex, componentStore->GlobalSystemVersion, ref lookupCache);
                 if (union == null)
                     continue;
+                if (localTransforms != null)
+                {
+                    union->_HasHierarchy = 0;
+                    union->_Translation = localTransforms[i].t;
+                    union->_Rotation = new quaternion(localTransforms[i].q);
+                    union->_Scale = localTransforms[i].s;
+                    continue;
+                }
+                queries |= archetype->TransformQueryMask;
                 union->_UnsafeTransformHierarchyPointer = (TransformHierarchy*)hierarchy;
                 union->_IndexInHierarchy = indicesInHierarchy[i];
                 union->_HasHierarchy = hierarchy != null ? (byte)1 : (byte)0;
             }
+            if (hierarchy != null && worldStore != null)
+                TransformQuerySets.AddToHierarchy(worldStore, (TransformHierarchy*)hierarchy, queries);
         }
     }
 
@@ -422,7 +438,7 @@ namespace Unity.Entities
                     // TODO DOTS-10288: get a better initial capacity from number of initial deep child count.
                     parentAccess = HierarchyTransformAccess.CreateHierarchy((IntPtr)componentStore,
                         parent->Position, parent->Rotation, parent->Scale, Unsafe.As<Entity, ulong>(ref parentEntity),
-                        capacity: 4, ecsOwner: TransformDependencyBridge.GetOwner(componentStore));
+                        capacity: 4, ecsWorld: TransformDependencyBridge.GetWorld(componentStore));
                     parent->_HasHierarchy = 1;
                     parent->_UnsafeTransformHierarchyPointer = (TransformHierarchy*)parentAccess.Hierarchy;
                     parent->_IndexInHierarchy = parentAccess.Index;
@@ -456,7 +472,7 @@ namespace Unity.Entities
 
                 var childAccess = HierarchyTransformAccess.SetParent((IntPtr)componentStore,
                     parentAccess, position, rotation, scale, Unsafe.As<Entity, ulong>(ref childEntity),
-                    TransformDependencyBridge.GetOwner(componentStore));
+                    TransformDependencyBridge.GetWorld(componentStore));
                 _HasHierarchy = 1;
                 _IsDirty = 1;
                 _UnsafeTransformHierarchyPointer = (TransformHierarchy*)childAccess.Hierarchy;
@@ -492,6 +508,12 @@ namespace Unity.Entities
                 _IndexInHierarchy = newAccess.Index;
                 _IsDirty = 1;
             }
+
+            ulong queries = componentStore->GetArchetype(childEntity)->TransformQueryMask;
+            if (parent != null)
+                queries |= componentStore->GetArchetype(parentEntity)->TransformQueryMask;
+            if (_UnsafeTransformHierarchyPointer != null)
+                TransformQuerySets.AddToHierarchy(componentStore, _UnsafeTransformHierarchyPointer, queries);
 
             return true;
         }

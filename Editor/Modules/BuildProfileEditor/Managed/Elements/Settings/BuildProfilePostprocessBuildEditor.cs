@@ -56,13 +56,20 @@ namespace UnityEditor.Build.Profile.Elements
             m_List = root.Q<ListView>("postprocess-build-callbacks");
             // The help box above the list says it's empty
             m_List.makeNoneElement = () => new VisualElement();
-            m_List.makeItem = () => new VisualElement();
+            m_List.makeItem = () =>
+            {
+                var row = new VisualElement();
+                // A callback's Foldout stops the pointer down event, so the list never sees the click
+                row.RegisterCallback<PointerDownEvent>(evt => SelectRow(row, evt), TrickleDown.TrickleDown);
+                return row;
+            };
             m_List.bindItem = BindRow;
             // The binding's default unbind expects a bindable element in each row, and a row past the end of the array is left empty
             m_List.unbindItem = (row, _) =>
             {
                 row.Unbind();
                 row.Clear();
+                row.userData = null;
             };
             m_List.overridingAddButtonBehavior = (list, button) => ShowAddMenu();
             m_List.onRemove = _ => RemoveCallback(RemovalIndex());
@@ -127,9 +134,19 @@ namespace UnityEditor.Build.Profile.Elements
 
         void UpdateAllowRemove() => m_List.allowRemove = CanRemoveCallback(m_MissingCallbackFullyQualifiedNames, RemovalIndex());
 
+        void SelectRow(VisualElement row, PointerDownEvent evt)
+        {
+            if (evt.button != (int)MouseButton.LeftMouse && evt.button != (int)MouseButton.RightMouse)
+                return;
+
+            if (row.userData is int index && index < m_Callbacks.arraySize && m_List.selectedIndex != index)
+                m_List.SetSelection(index);
+        }
+
         void BindRow(VisualElement row, int index)
         {
             row.Clear();
+            row.userData = index;
             if (index >= m_Callbacks.arraySize)
                 return;
 

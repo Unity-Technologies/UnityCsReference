@@ -343,6 +343,9 @@ namespace Unity.U2D.Physics
         /// <undoc/>
         public static implicit operator PhysicsShape.ShapeProxy(CapsuleGeometry geometry) => geometry.CreateShapeProxy();
 
+        /// <undoc/>
+        public override readonly string ToString() => $"center1={m_Center1}, center2={m_Center2}, radius={m_Radius}";
+
         #region Internal
 
         [SerializeField] Vector2 m_Center1;

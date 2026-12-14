@@ -54,6 +54,54 @@ namespace Unity.Entities
             }
         }
 
+        // A missing input dependency of a job scheduled over a transform query. m_Fence is the fence of a previously
+        // scheduled job that accesses m_TypeIndex over the same query, over a neighbor query or component-wide, and
+        // that the job's input dependencies don't include.
+        public struct MissingQueryFence
+        {
+            internal JobHandle m_Fence;
+            internal TypeIndex m_TypeIndex;
+            internal int m_JobQuery;
+            // The query whose query dependency has the fence, or -1 for the component-wide DependencyHandle.
+            internal int m_FenceQuery;
+            internal bool m_JobWrites;
+
+            internal string FormatToString(Type jobType, EntityQueryManager* queryManager,
+                EntityQueryData* jobQueryData)
+            {
+                const int kMaxHandles = 256;
+                JobHandle* handles = stackalloc JobHandle[kMaxHandles];
+                int* systemIds = stackalloc int[kMaxHandles];
+                int mappingCount = Math.Min(JobsUtility.GetSystemIdMappings(handles, systemIds, kMaxHandles), kMaxHandles);
+                int systemId = FindSystemId(m_Fence, systemIds, handles, mappingCount);
+
+                // Native jobs on GameObject transforms have fences too, and no system.
+                string system = systemId != -1
+                    ? " of the system " + SafetyErrorDetails.GetSystemTypeNameFromSystemId(systemId)
+                    : "";
+
+                string verb = m_JobWrites ? "writes" : "reads";
+                string otherJob;
+                if (m_FenceQuery == -1)
+                    otherJob = "can access the component on any entity";
+                else if (m_FenceQuery == m_JobQuery)
+                    otherJob = "runs over the same query";
+                else
+                {
+                    string fenceQuery = queryManager->GetTransformQueryDescriptionString(m_FenceQuery);
+                    otherJob = fenceQuery != null
+                        ? "runs over the query " + fenceQuery
+                        : "runs over another TransformRef query";
+                    otherJob += ", which shares entities or hierarchies with this one";
+                }
+
+                string jobQuery = queryManager->GetQueryDescriptionString(jobQueryData);
+                return $"The job {jobType} {verb} {TypeManager.GetType(m_TypeIndex)} over the query {jobQuery}, but " +
+                    $"does not depend on a previously scheduled job{system} that {otherJob}. To " +
+                    "guarantee safety, include the system's Dependency property in the dependency the job is scheduled with.";
+            }
+        }
+
         internal static bool FindSystemSchedulingErrors(
             int currentSystemId, ref UnsafeList<TypeIndex> readingSystems, ref UnsafeList<TypeIndex> writingSystems,
             ComponentDependencyManager* dependencyManager, out SafetyErrorDetails details)

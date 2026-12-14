@@ -90,8 +90,14 @@ namespace Unity.Animations
     /// </remarks>
     /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipExample.cs#SampleClip}]]></code>
+    /// </example>
+    /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/SampleClipCharactersExample.cs#SampleClipCharacters}]]></code>
+    /// </example>
+    /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/CharacterAnimationExample.cs#AnimateCharacterInJobs}]]></code>
+    /// </example>
+    /// <example nocheck="true">
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsJob.cs#WriteTransformsJob}]]></code>
     /// </example>
     /// <seealso cref="AnimationClipExtensions"/>
@@ -329,6 +335,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditiveLayerExample.cs#LayerAdditiveClip}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="stream">The stream to write the sampled channels to. It must have the rig that the sampler was
@@ -377,6 +385,8 @@ namespace Unity.Animations
         /// </remarks>
         /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/AdditiveLayerExample.cs#LayerAdditiveClip}]]></code>
+        /// </example>
+        /// <example nocheck="true">
         /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/WriteTransformsUtility.cs#WriteTransforms}]]></code>
         /// </example>
         /// <param name="stream">The stream to write the sampled channels to. It must have the rig that the sampler was
@@ -498,6 +508,7 @@ namespace Unity.Animations
             if (m_Data == null)
                 return;
 
+            m_Data->Clip.CheckCanDispose();
             CollectionHelper.DisposeSafetyHandle(ref m_Safety);
             var allocator = m_Data->Allocator;
             ClipSamplingCacheData.Free(&m_Data->Cache);

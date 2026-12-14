@@ -1253,6 +1253,11 @@ namespace UnityEditor
         [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
         internal extern static bool CanConnectToCacheServerUsingTls(string ip, UInt16 port, bool useTls, bool useV2Client);
 
+        // Check Connection under Unity Cloud: the region request, then a V2 probe of the endpoint it returns.
+        [FreeFunction("AcceleratorClientCheckV2CloudConnection")]
+        [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
+        internal extern static bool CheckV2CloudConnection(out string endpoint, out string failure);
+
         [FreeFunction("AssetDatabase::UseV2CacheClient")]
         [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
         internal extern static bool IsV2CacheClientEnabled();

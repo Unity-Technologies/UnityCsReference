@@ -14,15 +14,10 @@ namespace UnityEditor
         [FreeFunction("YAMLReadABHarnessBindings::CompareTextFile")]
         internal static extern string CompareTextFile(string path);
 
-        // Tests only: -1 follows UNITY_YAML_READ_VIA_BINARY, 0 forces YAMLRead, 1 the binary readers with a fallback to
+        // Tests only: -1 is the default (1), 0 forces YAMLRead, 1 the binary readers with a fallback to
         // YAMLRead, 2 the binary readers alone, 3 as 1 and each object they read compared with YAMLRead's; returns the
         // previous value.
         [FreeFunction("YAMLReadABHarnessBindings::SetSwitchOverrideForTesting")]
         internal static extern int SetSwitchOverrideForTesting(int value);
-
-        // Tests only: -1 follows UNITY_YAML_READ_VIA_BINARY_LOG_FALLBACKS, 0 forces the message of a fallback off, 1 on;
-        // returns the previous value.
-        [FreeFunction("YAMLReadABHarnessBindings::SetFallbackLogOverrideForTesting")]
-        internal static extern int SetFallbackLogOverrideForTesting(int value);
     }
 }

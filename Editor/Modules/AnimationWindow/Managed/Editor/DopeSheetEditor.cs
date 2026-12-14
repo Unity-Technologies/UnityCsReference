@@ -5,6 +5,7 @@
 using System;
 using UnityEngine;
 using UnityEditor;
+using UnityEditor.StyleSheets;
 using System.Collections.Generic;
 using Event = UnityEngine.Event;
 using Object = UnityEngine.Object;
@@ -19,18 +20,21 @@ namespace UnityEditorInternal
     {
         [SerializeReference] public AnimationWindowState state;
 
+        private static readonly Vector2 k_ControlPointSize = new Vector2(16, 16);
+        private const float k_KeyframeHitWidth = 12;
+        private const float k_DopelineKeyBrightness = 1.2f;
+        private const float k_MasterDopelineKeyBrightness = 0.85f;
+        [NoAutoStaticsCleanup]
+        private static readonly SVC<Color> k_SelectedKeyColor = new SVC<Color>("--border-control-focused");
+
         // How much rendered keyframe left edge is visually offset when compared to the time it represents.
         // A diamond shape left edge isn't representing the time, the middle part is.
-        private const float k_KeyframeOffset = -6.5f;
+        private const float k_KeyframeOffset = -k_KeyframeHitWidth / 2;
         // Pptr keyframe preview also needs 1px offset so it sits more tightly in the grid
         private const float k_PptrKeyframeOffset = -1;
 
-        private static readonly Vector2 k_ControlPointSize = new Vector2(16, 16);
-
         const int kLabelMarginHorizontal = 8;
         const int kLabelMarginVertical = 2;
-
-        static private readonly Color s_SelectedKeyColor = new Color32(87, 133, 217, 255);
 
         struct DrawElement
         {
@@ -111,7 +115,7 @@ namespace UnityEditorInternal
 
             public DopeSheetControlPointRenderer()
             {
-                m_DefaultDopeKeyIcon = EditorGUIUtility.LoadIcon("blendKey");
+                m_DefaultDopeKeyIcon = EditorGUIUtility.LoadIcon("Animation.Keyframe");
 
                 m_UnselectedKeysRenderer = new ControlPointRenderer(m_DefaultDopeKeyIcon);
                 m_SelectedKeysRenderer = new ControlPointRenderer(m_DefaultDopeKeyIcon);
@@ -153,6 +157,7 @@ namespace UnityEditorInternal
                 {
                     Rect rect = element.position;
                     rect.size = k_ControlPointSize;
+                    rect.x = element.position.center.x - k_ControlPointSize.x / 2;
                     m_UnselectedKeysRenderer.AddPoint(rect, element.color);
                 }
             }
@@ -169,6 +174,7 @@ namespace UnityEditorInternal
                 {
                     Rect rect = element.position;
                     rect.size = k_ControlPointSize;
+                    rect.x = element.position.center.x - k_ControlPointSize.x / 2;
                     m_SelectedKeysRenderer.AddPoint(rect, element.color);
                 }
             }
@@ -185,6 +191,7 @@ namespace UnityEditorInternal
                 {
                     Rect rect = element.position;
                     rect.size = k_ControlPointSize;
+                    rect.x = element.position.center.x - k_ControlPointSize.x / 2;
                     m_DragDropKeysRenderer.AddPoint(rect, element.color);
                 }
             }
@@ -459,7 +466,7 @@ namespace UnityEditorInternal
 
                 // Default values
                 Rect rect = GetKeyframeRect(dopeline, keyframe);
-                color = dopeline.isMasterDopeline ? Color.gray.RGBMultiplied(0.85f) : Color.gray.RGBMultiplied(1.2f);
+                color = dopeline.isMasterDopeline ? Color.gray.RGBMultiplied(k_MasterDopelineKeyBrightness) : Color.gray.RGBMultiplied(k_DopelineKeyBrightness);
                 Texture2D texture = null;
 
                 if (keyframe.isPPtrCurve && dopeline.tallMode)
@@ -481,12 +488,12 @@ namespace UnityEditorInternal
 
                 if (AnyKeyIsSelectedAtTime(dopeline, i))
                 {
-                    color = s_SelectedKeyColor;
+                    color = k_SelectedKeyColor;
                     if (dopeline.tallMode && dopeline.isPptrDopeline)
                         color = Color.white;
 
                     if (dopeline.isMasterDopeline)
-                        color = color.RGBMultiplied(0.85f);
+                        color = color.RGBMultiplied(k_MasterDopelineKeyBrightness);
 
                     m_PointRenderer.AddSelectedKey(new DrawElement(rect, color, texture));
                 }
@@ -500,7 +507,7 @@ namespace UnityEditorInternal
             {
                 float time = Mathf.Max(state.PixelToTime(Event.current.mousePosition.x, AnimationWindowState.SnapMode.SnapToFrame), 0f);
 
-                Color keyColor = Color.gray.RGBMultiplied(1.2f);
+                Color keyColor = Color.gray.RGBMultiplied(k_DopelineKeyBrightness);
                 Texture2D texture = null;
 
                 foreach (Object obj in GetSortedDragAndDropObjectReferences(DragAndDrop.objectReferences))
@@ -1066,7 +1073,7 @@ namespace UnityEditorInternal
         {
             float time = keyframe != null ? keyframe.time : 0f;
 
-            float width = 10f;
+            float width = k_KeyframeHitWidth;
             if (dopeline.isPptrDopeline && dopeline.tallMode && (keyframe == null || keyframe.value != null))
                 width = dopeline.position.height;
 

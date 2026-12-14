@@ -106,15 +106,8 @@ namespace UnityEditor.Search
 
         [AutoStaticsCleanupOnCodeReload]
         static bool s_Initialized;
-
-        [OnCodeLoaded]
-        static void Init()
-        {
-            // Defer to after the editor finishes loading (AssetDatabase/TypeCache ready), matching the
-            // original [InitializeOnLoad] timing. Running eagerly during code load NREs in RefreshCustomIndexers.
-            EditorApplication.delayCall -= LoadCustomObjectIndexers;
-            EditorApplication.delayCall += LoadCustomObjectIndexers;
-        }
+        [AutoStaticsCleanupOnCodeReload]
+        static Hash128 s_CustomIndexerHash;
 
         public static IList<CustomIndexerHandler> GetHandlers(Type type)
         {
@@ -188,13 +181,18 @@ namespace UnityEditor.Search
             if (s_Initialized)
                 return;
 
-            var globalIndexersHash = RefreshCustomIndexers();
+            s_CustomIndexerHash = RefreshCustomIndexers();
+            s_Initialized = true;
+        }
+
+        [OnCodeInitializing]
+        static void RegisterCustomIndexersDependency()
+        {
+            LoadCustomObjectIndexers();
             if (!AssetDatabaseAPI.IsAssetImportWorkerProcess())
             {
-                AssetDatabaseAPI.RegisterCustomDependency(nameof(CustomObjectIndexerAttribute), globalIndexersHash);
+                AssetDatabaseAPI.RegisterCustomDependency(nameof(CustomObjectIndexerAttribute), s_CustomIndexerHash);
             }
-
-            s_Initialized = true;
         }
 
         static bool ValidateCustomIndexerMethodSignature(MethodInfo methodInfo)

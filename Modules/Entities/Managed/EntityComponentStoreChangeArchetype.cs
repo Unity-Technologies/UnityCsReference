@@ -722,7 +722,7 @@ namespace Unity.Entities
                     }
 
                     var hierarchy = union->_UnsafeTransformHierarchyPointer;
-                    hierarchy->ecsOwner = owner;
+                    hierarchy->ecsWorld = owner;
                     var hierarchySize = hierarchy->deepChildCount[0];
                     var node = 0;
                     for (var n = 0u; n < hierarchySize; n++)

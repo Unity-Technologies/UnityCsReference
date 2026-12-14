@@ -9,6 +9,7 @@ using UnityEngine.Bindings;
 using System.Diagnostics;
 using UnityEngine.Scripting;
 using Unity.Burst;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Scripting.LifecycleManagement;
 
 namespace Unity.Jobs.LowLevel.Unsafe
@@ -137,6 +138,14 @@ namespace Unity.Jobs.LowLevel.Unsafe
         ///<returns>A <see cref="JobHandle" /> to the new job.</returns>
         [FreeFunction("ScheduleManagedJobParallelForTransformReadOnly", ThrowsException = true)]
         public static extern JobHandle ScheduleParallelForTransformReadOnly(ref JobScheduleParameters parameters, IntPtr transfromAccesssArray, int innerloopBatchCount);
+
+        // Replaces every AtomicSafetyHandle in the job struct that matches from[i] with to[i], in the containers the
+        // job debugger checks, so not those with [NativeDisableContainerSafetyRestriction]. A match compares
+        // versionNode and version; the handle keeps its staticSafetyId. Returns a mask of the i that matched at least
+        // once. count is at most 64.
+        [NativeMethod(IsThreadSafe = true, IsFreeFunction = true)]
+        [VisibleToOtherModules("UnityEngine.EntitiesModule")]
+        internal static extern unsafe ulong ReplaceAtomicSafetyHandles(IntPtr reflectionData, void* jobData, AtomicSafetyHandle* from, AtomicSafetyHandle* to, int count);
 
         ///<summary>Injects debug checks for min and max ranges of a native array.</summary>
         ///<param name="bufferRangePatchData">The buffer range patch data to write the checks into.</param>

@@ -41,6 +41,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Unity.Scenes.Hybrid.Tests.Editmode.Content")]
 [assembly: InternalsVisibleTo("Unity.Transforms.Hybrid")]
 [assembly: InternalsVisibleTo("Unity.Transforms.Tests")]
+[assembly: InternalsVisibleTo("Unity.Transforms.Tests.Jobs")]
 [assembly: InternalsVisibleTo("Unity.Transforms.PerformanceTests")]
 // TODO DOTS-XXXXX: Remove once GameObjectComponentStoreBridge.IsGameObject is public. The Transform perf tests
 // need it to keep GameObject entities out of their pure-entity queries.

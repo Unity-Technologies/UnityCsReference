@@ -379,6 +379,19 @@ namespace UnityEditor
             (activeEditor as DelayedTextEditor)?.CommitAndEndEditing();
         }
 
+        internal static bool isActiveTextEditDelayed => IsEditingTextField() && activeEditor is DelayedTextEditor;
+
+        internal static void CommitActiveTextEditBeforeChange()
+        {
+            if (!IsEditingTextField())
+                return;
+
+            if (activeEditor is DelayedTextEditor delayedEditor)
+                delayedEditor.CommitBeforeChange();
+            else
+                activeEditor.EndEditing();
+        }
+
         public static void FocusTextInControl(string name)
         {
             GUI.FocusControl(name);
@@ -845,6 +858,15 @@ namespace UnityEditor
                 // Force the commit during a FocusOut dispatch (Event.current != null), where EndEditing() would not.
                 SendCommitCommandToViewThatHadFocus();
                 base.EndEditing();
+            }
+
+            internal void CommitBeforeChange()
+            {
+                CommitAndEndEditing();
+
+                // The id may belong to another field once the change is made, so nothing may commit to it later.
+                controlThatHadFocus = 0;
+                m_CommitCommandSentOnLostFocus = false;
             }
 
             private void SendCommitCommandToViewThatHadFocus()

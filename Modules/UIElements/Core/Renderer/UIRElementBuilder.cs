@@ -289,9 +289,8 @@ namespace UnityEngine.UIElements.UIR
             }
 
             // Draw using TextureId directly (texture will be bound during command execution by GenerateBackdropFilterTexture)
-            // Force-gamma reads premultiplied textures as toLinear(premultiplied gamma), which the linear backdrop chain does not produce.
-            bool isPremultiplied = !m_RenderTreeManager.forceGammaRendering;
-            mgc.entryRecorder.DrawMesh(mgc.parentEntry, vertices, indices, backdrop.backdropFilterTextureId, isPremultiplied);
+            mgc.entryRecorder.DrawMesh(mgc.parentEntry, vertices, indices, backdrop.backdropFilterTextureId,
+                isPremultiplied: true, samplesGammaSource: m_RenderTreeManager.forceGammaRendering);
         }
 
         protected override void DrawVisualElementBoxShadow(MeshGenerationContext mgc, bool inset)

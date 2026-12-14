@@ -2,7 +2,6 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
-using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Unity.Scripting;
@@ -14,7 +13,6 @@ namespace UnityEditor.PackageManager.UI.Internal
     [UxmlElement]
     internal partial class ExtendedHelpBox : VisualElement
     {
-        private const string k_WithLinksUssClass = "with-links";
         private const string k_ReadMoreLinkId = "readMore";
         internal static string embeddedLinkColor => EditorGUIUtility.isProSkin ? "#4f80f8" : "#0808fc";
 
@@ -58,7 +56,7 @@ namespace UnityEditor.PackageManager.UI.Internal
             {
                 var id = string.IsNullOrEmpty(m_ReadMoreAnalyticsId) ? k_ReadMoreLinkId : m_ReadMoreAnalyticsId;
                 var separator = string.IsNullOrEmpty(m_Text) ? string.Empty : " ";
-                composed = $"{m_Text}{separator}<link id=\"{id}\" url=\"{m_ReadMoreUrl}\">{m_ReadMoreText}</link>";
+                composed = $"{m_Text}{separator}<link id=\"{id}\" url=\"{m_ReadMoreUrl}\">{L10n.Tr("Learn More", null)}</link>";
             }
 
             const string linkTagPattern = @"<link\s+id=""(?<id>[^""]+)""\s+url=""(?<url>[^""]+)"">(?<text>.*?)</link>";
@@ -101,7 +99,6 @@ namespace UnityEditor.PackageManager.UI.Internal
             m_HasRegisteredLinkCallbacks = true;
         }
 
-        // This function is made internal to be used in tests.
         internal void OnPointerUpLinkTagEvent(string linkId)
         {
             if (!m_LinkIdToUrlMap.TryGetValue(linkId, out var url))
@@ -174,22 +171,6 @@ namespace UnityEditor.PackageManager.UI.Internal
             }
         }
 
-        private string m_ReadMoreText = L10n.Tr("Learn More", null);
-
-        [UxmlAttribute, MultilineTextField]
-        public string readMoreText
-        {
-            get => m_ReadMoreText;
-            set
-            {
-                var newValue = value ?? L10n.Tr("Learn More", null);
-                if ((m_ReadMoreText ?? string.Empty) == newValue)
-                    return;
-                m_ReadMoreText = newValue;
-                BuildTextWithLinkTags();
-            }
-        }
-
         private string m_ReadMoreUrl;
 
         [UxmlAttribute, MultilineTextField]
@@ -220,43 +201,6 @@ namespace UnityEditor.PackageManager.UI.Internal
                 m_ReadMoreAnalyticsId = newValue;
                 BuildTextWithLinkTags();
             }
-        }
-
-        private Button m_CustomLinkButton;
-        private VisualElement m_CustomLinkContainer;
-
-        public void SetCustomLinkButton(string linkButtonText, Action onClick, string linkButtonTooltip = "")
-        {
-            RemoveLinkFromHierarchy(m_CustomLinkButton);
-            var showLinkCustomButton = !string.IsNullOrEmpty(linkButtonText) && onClick != null;
-            m_HelpBox.EnableInClassList(k_WithLinksUssClass, showLinkCustomButton);
-            if (!showLinkCustomButton)
-                return;
-
-            m_CustomLinkButton = new Button { text = linkButtonText }.WithClassList("link");
-            m_CustomLinkButton.clickable.clicked += onClick;
-            m_CustomLinkButton.tooltip = linkButtonTooltip;
-            AddLinkToHierarchy(m_CustomLinkButton);
-        }
-
-        private void AddLinkToHierarchy(Button linkButton)
-        {
-            if (m_CustomLinkContainer == null)
-            {
-                m_CustomLinkContainer = new VisualElement { name = "customLinkContainer" };
-                m_HelpBox.Insert(m_HelpBox.childCount - 1, m_CustomLinkContainer);
-            }
-
-            m_CustomLinkContainer.Add(linkButton);
-        }
-
-        private void RemoveLinkFromHierarchy(Button linkButton)
-        {
-            linkButton?.RemoveFromHierarchy();
-            if (m_CustomLinkContainer?.childCount != 0)
-                return;
-            m_CustomLinkContainer.RemoveFromHierarchy();
-            m_CustomLinkContainer = null;
         }
     }
 }

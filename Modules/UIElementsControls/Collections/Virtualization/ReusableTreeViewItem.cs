@@ -50,6 +50,7 @@ namespace UnityEngine.UIElements
         {
             m_Container = root;
             m_Container.style.flexDirection = FlexDirection.Row;
+            m_Container.style.justifyContent = Justify.FlexStart;
 
             m_IndentElement = new VisualElement()
             {

@@ -6,7 +6,9 @@ using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Unity.Burst;
+using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
+using Unity.Jobs;
 using UnityEngine.Bindings;
 
 namespace UnityEngine
@@ -36,10 +38,18 @@ namespace UnityEngine
     /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/BlobObjectExample.cs#BlobObjectExample}]]></code>
     /// </example>
     /// <seealso cref="BlobObject"/>
+    [NativeContainer]
+    [NativeContainerIsReadOnly]
     public struct BlobObjectReference<T> : IDisposable where T : unmanaged
     {
         BlobObjectReference m_Reference;
         ulong m_LeakToken;
+
+        AtomicSafetyHandle m_Safety;
+
+        static readonly SharedStatic<int> s_SafetyId = SharedStatic<int>.GetOrCreate<BlobSafetyIdContext, T>();
+
+        const string k_DisposedThroughAnotherCopyMessage = "This BlobObjectReference<T> was already disposed through another copy. Dispose only one copy of each reference, and use Clone to get an independent one.";
 
         /// <summary>
         /// Hash that identifies the type of the blob root, used to check that a BlobObject stores the type you expect.
@@ -81,6 +91,8 @@ namespace UnityEngine
         internal readonly unsafe void* GetUnsafeRootPtr()
         {
             var blobData = m_Reference.BlobData;
+            if (blobData != null)
+                ValidateCanRead();
             return blobData != null ? blobData + BlobObject.k_BlobAssetHeaderSize : null;
         }
 
@@ -93,7 +105,13 @@ namespace UnityEngine
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal unsafe BlobObjectReference(BlobObjectReference reference)
         {
+            this = default;
             m_Reference = reference;
+            if (reference.IsCreated())
+            {
+                m_Safety = CollectionHelper.CreateSafetyHandle(Allocator.Persistent);
+                CollectionHelper.SetStaticSafetyId<BlobObjectReference<T>>(ref m_Safety, ref s_SafetyId.Data);
+            }
             m_LeakToken = reference.BlobData != null ? BlobObjectReference.AcquireLeakToken(1) : 0;
         }
 
@@ -114,11 +132,14 @@ namespace UnityEngine
         /// </remarks>
         /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and
         /// <see cref="IsValid"/> is `false`.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if safety checks are enabled and another copy of this
+        /// reference was disposed.</exception>
         public readonly ref T Value
         {
             get
             {
                 ValidateIsValid();
+                ValidateCanRead();
                 unsafe
                 {
                     return ref UnsafeUtility.AsRef<T>(GetUnsafeRootPtr());
@@ -133,16 +154,37 @@ namespace UnityEngine
                 throw new InvalidOperationException("The BlobObjectReference is invalid. It is a default value, it was disposed, or the object it was acquired from was empty.");
         }
 
+        [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
+        readonly void ValidateCanRead()
+        {
+            AtomicSafetyHandle.CheckReadAndThrow(m_Safety);
+        }
+
+        [VisibleToOtherModules("UnityEngine.AnimationCoreModule")]
+        [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
+        internal readonly void CheckCanDispose()
+        {
+            if (!AtomicSafetyHandle.IsDefaultValue(m_Safety))
+                AtomicSafetyHandle.CheckDeallocateAndThrow(m_Safety);
+        }
+
         /// <summary>
         /// Acquires another reference to the same data. Both references must be disposed.
         /// </summary>
         /// <remarks>
         /// You can call this method from any thread, for example to give a job its own reference to the data. Cloning
         /// an invalid reference returns an invalid reference. Dispose each clone separately from the reference it came
-        /// from.
+        /// from. Disposing the original reference doesn't invalidate the clone.
         /// </remarks>
         /// <returns>The new reference to the same blob data. You must dispose it.</returns>
-        public BlobObjectReference<T> Clone() => new BlobObjectReference<T>(m_Reference.Clone());
+        /// <exception cref="ObjectDisposedException">Thrown if safety checks are enabled and another copy of this
+        /// reference was disposed.</exception>
+        public BlobObjectReference<T> Clone()
+        {
+            if (IsValid)
+                ValidateCanRead();
+            return new BlobObjectReference<T>(m_Reference.Clone());
+        }
 
         /// <summary>
         /// Releases this reference to the blob data.
@@ -151,26 +193,101 @@ namespace UnityEngine
         /// After you call this method, <see cref="IsValid"/> is `false` for this copy and you must not use pointers or
         /// references to the <see cref="Value"/> that you obtained from it. This method is thread safe.
         ///
-        /// Copies of the struct share the same underlying reference, and disposing one copy doesn't invalidate the
-        /// others. Dispose only one copy of each reference, and use <see cref="Clone"/> to get an independent one.
+        /// Copies of the struct share the same underlying reference. Dispose only one copy of each reference, and use
+        /// <see cref="Clone"/> to get an independent one.
         ///
         /// Disposing a default reference has no effect. Calling this method again on the same variable also has no
-        /// effect. If safety checks are enabled, disposing a copy after you dispose a different copy of the same
-        /// reference throws an `ObjectDisposedException`.
+        /// effect. If safety checks are enabled, reading, cloning or disposing a copy after you dispose a different
+        /// copy of the same reference throws an `ObjectDisposedException`, but <see cref="IsValid"/> stays `true` for
+        /// that copy.
         /// </remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if safety checks are enabled and another copy of this
+        /// reference was already disposed.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and a scheduled job still
+        /// reads this reference.</exception>
         public void Dispose()
         {
+            if (!AtomicSafetyHandle.IsDefaultValue(m_Safety))
+            {
+                if (!AtomicSafetyHandle.IsHandleValid(m_Safety))
+                    throw new ObjectDisposedException(k_DisposedThroughAnotherCopyMessage);
+                CollectionHelper.DisposeSafetyHandle(ref m_Safety);
+                m_Safety = default;
+            }
             if (m_LeakToken != 0)
             {
                 if (!BlobObjectReference.ReleaseLeakToken(m_LeakToken))
-                    throw new ObjectDisposedException("This BlobObjectReference<T> was already disposed through another copy. Dispose only one copy of each reference, and use Clone to get an independent one.");
+                    throw new ObjectDisposedException(k_DisposedThroughAnotherCopyMessage);
                 m_LeakToken = 0;
             }
             m_Reference.Dispose();
         }
+
+        /// <summary>
+        /// Releases this reference to the blob data in a job that runs after the given dependency.
+        /// </summary>
+        /// <remarks>
+        /// Pass the handle of the jobs that read this reference, so that the data stays alive until they complete.
+        /// After you call this method, <see cref="IsValid"/> is `false` for this copy, and reading, cloning or
+        /// disposing another copy throws an exception if safety checks are enabled. Disposing a default reference
+        /// returns the dependency and schedules nothing.
+        /// </remarks>
+        /// <param name="inputDeps">The handle of the jobs that must complete before the reference is released.</param>
+        /// <returns>The handle of the job that releases the reference.</returns>
+        /// <exception cref="ObjectDisposedException">Thrown if safety checks are enabled and another copy of this
+        /// reference was already disposed.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if safety checks are enabled and a scheduled job that
+        /// isn't part of the dependency reads this reference.</exception>
+        public JobHandle Dispose(JobHandle inputDeps)
+        {
+            if (!m_Reference.IsCreated())
+            {
+                Dispose();
+                return inputDeps;
+            }
+
+            if (!AtomicSafetyHandle.IsDefaultValue(m_Safety) && !AtomicSafetyHandle.IsHandleValid(m_Safety))
+                throw new ObjectDisposedException(k_DisposedThroughAnotherCopyMessage);
+
+            var dispose = new BlobObjectReferenceDispose { Reference = m_Reference, m_Safety = m_Safety };
+            var jobHandle = new BlobObjectReferenceDisposeJob { Data = dispose }.Schedule(inputDeps);
+
+            if (!AtomicSafetyHandle.IsDefaultValue(m_Safety))
+                AtomicSafetyHandle.Release(m_Safety);
+            m_Safety = default;
+            if (m_LeakToken != 0)
+            {
+                if (!BlobObjectReference.ReleaseLeakToken(m_LeakToken))
+                    throw new ObjectDisposedException(k_DisposedThroughAnotherCopyMessage);
+                m_LeakToken = 0;
+            }
+            m_Reference = default;
+            return jobHandle;
+        }
+    }
+
+    [NativeContainer]
+    struct BlobObjectReferenceDispose
+    {
+        internal BlobObjectReference Reference;
+        internal AtomicSafetyHandle m_Safety;
+    }
+
+    struct BlobObjectReferenceDisposeJob : IJob
+    {
+        internal BlobObjectReferenceDispose Data;
+
+        public void Execute()
+        {
+            Data.Reference.Dispose();
+        }
     }
 
     struct BlobTypeHashContext
+    {
+    }
+
+    struct BlobSafetyIdContext
     {
     }
 

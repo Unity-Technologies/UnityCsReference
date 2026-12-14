@@ -24,7 +24,7 @@ namespace Unity.U2D.Physics
         readonly UInt16 m_Generation;
 
         /// <undoc/>
-        public override readonly string ToString() => isValid ? $"index={m_Index1}, generation={m_Generation}" : "<INVALID>";
+        public override readonly string ToString() => $"index={m_Index1}, generation={m_Generation}, isValid={isValid}";
 
         #endregion
 
@@ -331,7 +331,7 @@ namespace Unity.U2D.Physics
             public readonly bool isValid => m_Index1 != 0;
 
             /// <undoc/>
-            public override readonly string ToString() => isValid ? $"Id={m_Index1}, generation={m_Generation}, space={m_Space0}" : "<INVALID>";
+            public override readonly string ToString() => $"Id={m_Index1}, generation={m_Generation}, space={m_Space0}, isValid={isValid}";
 
             #region Internal
 

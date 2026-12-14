@@ -81,7 +81,7 @@ namespace Unity.U2D.Physics
         readonly UInt16 m_Generation;
 
         /// <undoc/>
-        public override readonly string ToString() => $"index={m_Index1}, generation={m_Generation}";
+        public override readonly string ToString() => $"index={m_Index1}, generation={m_Generation}, isValid={isValid}";
 
         /// <summary>
         /// Get the world handle index.
@@ -508,6 +508,9 @@ namespace Unity.U2D.Physics
             // ISerializationCallbackReceiver.
             void ISerializationCallbackReceiver.OnBeforeSerialize() => CalculatePlaneCustom();
             void ISerializationCallbackReceiver.OnAfterDeserialize() => CalculatePlaneCustom();
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 
@@ -1833,6 +1836,9 @@ namespace Unity.U2D.Physics
             /// Defaults to false.
             /// </summary>
             public bool useTriggers { readonly get => m_UseTriggers; set => m_UseTriggers = value; }
+
+            /// <undoc/>
+            public override readonly string ToString() => $"position={m_Position}, radius={m_Radius}, impulsePerLength={m_ImpulsePerLength}";
 
             #region Internal
 
@@ -3278,6 +3284,9 @@ namespace Unity.U2D.Physics
                 }
             }
 
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
+
             #region Internal
 
             [SerializeField, FormerlySerializedAs("m_MemoryUsed")] long m_UsedMemory;
@@ -3344,6 +3353,9 @@ namespace Unity.U2D.Physics
             /// Values outside that range are clamped into it.
             /// </summary>
             public int contactCount { readonly get => m_ContactCount; set => m_ContactCount = Mathf.Clamp(value, 0, MaxCapacity); }
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 
@@ -3560,6 +3572,9 @@ namespace Unity.U2D.Physics
                     writeTransforms = Mathf.Max(profileA.writeTransforms, profileB.writeTransforms)
                 };
             }
+
+            /// <undoc/>
+            public override readonly string ToString() => base.ToString();
 
             #region Internal
 

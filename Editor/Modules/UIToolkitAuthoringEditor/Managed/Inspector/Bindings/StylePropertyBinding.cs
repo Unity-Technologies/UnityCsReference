@@ -223,6 +223,7 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
     public static readonly string k_ExtractInlineStyleText = L10n.Tr("Extract Inlined Style to Selector", null);
     public static readonly string k_ExtractAllInlineStylesText = L10n.Tr("Extract All Inlined Styles to Selector", null);
     public static readonly string k_NewClassText = L10n.Tr("New Class...", null);
+    public static readonly string k_CopyToClipboardText = L10n.Tr("Copy to clipboard", null);
 
     public static readonly UniqueStyleString k_InlineFieldUssClassName = new("style-property-field__inline-value");
     public static readonly UniqueStyleString k_VariableFieldUssClassName = new("style-property-field__variable");
@@ -569,6 +570,10 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
 
             menu.AppendSeparator();
 
+            AppendCopyToClipboardMenuItem(menu, value, authoringContext);
+
+            menu.AppendSeparator();
+
             var row = (propertyContainer as IPropertyMappedAffordanceField)?.GetAffordanceRowIndex(fieldAffordanceElement) ?? -1;
             var perRowField = row >= 0 ? propertyContainer as IPerRowVariableField : null;
             var hasVariable = row >= 0
@@ -713,6 +718,46 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
             ? DropdownMenuAction.Status.Normal
             : DropdownMenuAction.Status.Disabled;
         menu.AppendAction(k_UnsetAllText, _ => UnsetAllStyleProperties(authoringContext.StyleDiff), unsetAllStatus);
+    }
+
+    static void AppendCopyToClipboardMenuItem<TInline, TComputed>(DropdownMenu menu,
+        StylePropertyData<TInline, TComputed> value, StyleInspectorElement.AuthoringContext authoringContext)
+    {
+        var ussLine = GetAuthoredUssDeclaration(value, authoringContext);
+        menu.AppendAction(k_CopyToClipboardText,
+            _ => EditorGUIUtility.systemCopyBuffer = ussLine,
+            _ => ussLine != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+    }
+
+    static string GetAuthoredUssDeclaration<TInline, TComputed>(StylePropertyData<TInline, TComputed> value,
+        StyleInspectorElement.AuthoringContext authoringContext)
+    {
+        var styleDiff = authoringContext.StyleDiff;
+        if (styleDiff.currentContextType == StyleDiff.ContextType.VisualElement
+            && styleDiff.currentTarget?.inlineStyleAccess?.IsValueSet(value.id) == true)
+            return null;
+
+        if (value.uxmlValue.isInlined)
+        {
+            var inlineProperty = value.uxmlValue.inlineProperty;
+            return inlineProperty.id == value.id && styleDiff.currentStyleSheet != null
+                ? StyleSheetExporter.Default.ToUssString(styleDiff.currentStyleSheet, inlineProperty)
+                : null;
+        }
+
+        var sheet = value.selector.sheet;
+        var properties = value.selector.complexSelector?.rule?.properties;
+        if (sheet == null || properties == null)
+            return null;
+
+        StyleProperty declaration = null;
+        foreach (var property in properties)
+        {
+            if (property.id == value.id)
+                declaration = property;
+        }
+
+        return declaration != null ? StyleSheetExporter.Default.ToUssString(sheet, declaration) : null;
     }
 
     void AppendExtractInlineStyleMenuItems<TInline, TComputed>(DropdownMenu menu, VisualElement field,

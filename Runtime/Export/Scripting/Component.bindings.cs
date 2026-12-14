@@ -81,58 +81,6 @@ namespace UnityEngine
         /// </remarks>
         internal bool isDataComponent => IsDataComponentWrapper();
 
-        /// <summary>
-        /// Reads the value of the IComponentData that this Component refers to.
-        /// </summary>
-        /// <typeparam name="T">The type of the data component.</typeparam>
-        /// <returns>A copy of the data component's value, or the default value for a component with no data.</returns>
-        /// <exception cref="System.InvalidOperationException">This Component is not a data component.</exception>
-        /// <exception cref="System.ArgumentException"><typeparamref name="T"/> is not the type of this data component.</exception>
-        /// <exception cref="MissingReferenceException">The data component no longer exists.</exception>
-        internal T GetComponentData<T>() where T : unmanaged, IComponentData
-        {
-            Entity owner = GetExistingDataComponentOwner<T>(GetDataComponentIdOfType<T>());
-            if (TypeManager.IsZeroSized(TypeManager.GetTypeIndex<T>()))
-                return default;
-            return GlobalEntityManager.GetComponentData<T>(owner);
-        }
-
-        /// <summary>
-        /// Writes the value of the IComponentData that this Component refers to.
-        /// </summary>
-        /// <typeparam name="T">The type of the data component.</typeparam>
-        /// <param name="value">The value to write. A component with no data ignores it.</param>
-        /// <exception cref="System.InvalidOperationException">This Component is not a data component, or the World of the data component is in an exclusive entity transaction.</exception>
-        /// <exception cref="System.ArgumentException"><typeparamref name="T"/> is not the type of this data component.</exception>
-        /// <exception cref="MissingReferenceException">The data component no longer exists.</exception>
-        internal void SetComponentData<T>(T value) where T : unmanaged, IComponentData
-        {
-            var id = GetDataComponentIdOfType<T>();
-            ThrowIfDataComponentWorldIsHeld(id);
-            Entity owner = GetExistingDataComponentOwner<T>(id);
-            if (!TypeManager.IsZeroSized(TypeManager.GetTypeIndex<T>()))
-                GlobalEntityManager.SetComponentData(owner, value);
-        }
-
-        EntityId GetDataComponentIdOfType<T>() where T : unmanaged, IComponentData
-        {
-            var id = GetEntityId();
-            if (!DataComponentWrapperStore.IsDataComponentId(id))
-                throw new InvalidOperationException($"{GetType().FullName} is not a data component.");
-
-            int typeId = TypeManagerV2.GetComponentTypeId(typeof(T).TypeHandle, false);
-            if ((uint)typeId != id.TypeId)
-                throw new ArgumentException($"The data component with EntityId {id} is not of type {typeof(T).FullName}.");
-            return id;
-        }
-
-        static Entity GetExistingDataComponentOwner<T>(EntityId id) where T : unmanaged, IComponentData
-        {
-            if (!DoesDataComponentExist(id))
-                throw new MissingReferenceException($"The data component {typeof(T).FullName} with EntityId {id} does not exist.");
-            return DataComponentWrapperStore.GetOwnerId(id).GetEntity();
-        }
-
         [TypeInferenceRule(TypeInferenceRules.TypeReferencedByFirstArgument)]
         public Component GetComponent(Type type)
         {

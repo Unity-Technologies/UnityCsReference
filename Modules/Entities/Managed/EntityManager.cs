@@ -1067,18 +1067,17 @@ namespace Unity.Entities
             var access = GetCheckedEntityDataAccess(entity);
             var executingSystem = GetExecutingSystemState(access);
             if (executingSystem != null)
-                executingSystem->AddTransformReaderWriter(isReadOnly, excludeGameObjects: true);
+                executingSystem->AddGlobalTransformReaderWriter(isReadOnly, excludeGameObjects: true);
             var transformRef = access->GetTransformRef(entity, isReadOnly);
             if (executingSystem != null && access->EntityComponentStore->GetArchetype(entity)->HasGameObjectEntities)
-                executingSystem->AddTransformReaderWriter(isReadOnly, excludeGameObjects: false);
+                executingSystem->AddGlobalTransformReaderWriter(isReadOnly, excludeGameObjects: false);
             return transformRef;
         }
 
-        // The system that is creating or updating in this World, if any. Its jobs may use the transform access that the
-        // EntityManager hands out, so that access is registered with it like the SystemState getters do.
-        static SystemState* GetExecutingSystemState(EntityDataAccess* access)
+        // The system that is creating or updating in this World, if any.
+        internal static SystemState* GetExecutingSystemState(EntityDataAccess* entityDataAccess)
         {
-            var world = access->m_WorldUnmanaged;
+            var world = entityDataAccess->m_WorldUnmanaged;
             if (!world.IsCreated || world.ExecutingSystem == default)
                 return null;
             return world.ResolveSystemState(world.ExecutingSystem);
@@ -3661,7 +3660,7 @@ namespace Unity.Entities
             var access = GetCheckedEntityDataAccess();
             var executingSystem = GetExecutingSystemState(access);
             if (executingSystem != null)
-                executingSystem->AddTransformReaderWriter(isReadOnly, excludeGameObjects);
+                executingSystem->AddTransformTypeHandleReaderWriter(isReadOnly, excludeGameObjects);
             return access->GetTransformTypeHandle(isReadOnly, excludeGameObjects);
         }
 
@@ -4169,7 +4168,7 @@ namespace Unity.Entities
             var access = GetCheckedEntityDataAccess();
             var executingSystem = GetExecutingSystemState(access);
             if (executingSystem != null)
-                executingSystem->AddTransformReaderWriter(isReadOnly, excludeGameObjects);
+                executingSystem->AddGlobalTransformReaderWriter(isReadOnly, excludeGameObjects);
 
             var safetyHandles = &access->DependencyManager->Safety;
 
@@ -4495,7 +4494,7 @@ namespace Unity.Entities
             var remapArchetypes = new NativeArray<RemapArchetype>(srcEntityComponentStore->m_Archetypes.Length, Allocator.TempJob);
 
             var transformRefType = TypeManager.GetTypeIndex<TransformRef>();
-            var dstOwner = TransformDependencyBridge.GetOwner(ecs);
+            var dstWorld = TransformDependencyBridge.GetWorld(ecs);
 
             int chunkIndex = 0;
             int archetypeIndex = 0;
@@ -4522,7 +4521,7 @@ namespace Unity.Entities
                             for (var k = 0; k < srcChunk.Count; ++k)
                             {
                                 if (unions[k]._HasHierarchy != 0)
-                                    unions[k]._UnsafeTransformHierarchyPointer->ecsOwner = dstOwner;
+                                    unions[k]._UnsafeTransformHierarchyPointer->ecsWorld = dstWorld;
                             }
                         }
                         remapChunks[chunkIndex] = new RemapChunk { chunk = srcChunk, dstArchetype = dstArchetype };

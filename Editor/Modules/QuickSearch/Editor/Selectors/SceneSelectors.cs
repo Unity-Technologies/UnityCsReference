@@ -99,6 +99,7 @@ namespace UnityEditor.Search
         {
             column.getter = args => GetEnabled(args.item);
             column.setter = args => SetEnabled(args);
+            column.undoTargets = args => new UnityEngine.Object[] { args.item.ToObject<GameObject>() };
             column.cellCreator = col => new Toggle { style = { alignSelf = Align.Center } };
             column.binder = (SearchColumnEventArgs args, VisualElement ve) =>
             {

@@ -291,6 +291,8 @@ namespace Unity.Entities
         ulong m_WorldSequenceNumber;
         ulong m_NextChunkSequenceNumber;
 
+        internal QueryIntersectionGraph m_QueryIntersectionGraph;
+
 
         int  m_IntentionallyInconsistent;
         uint m_ArchetypeTrackingVersion;
@@ -2231,6 +2233,7 @@ namespace Unity.Entities
                     dstArchetype->Flags |= ArchetypeFlags.HasOnRemovedCallbacks;
             }
             dstArchetype->BloomFilterMask = bloomFilterMask;
+            dstArchetype->TransformQueryMask = 0;
 
             if (dstArchetype->NumBufferComponents > 0)
                 dstArchetype->Flags |= ArchetypeFlags.HasBufferComponents;
