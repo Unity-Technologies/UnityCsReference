@@ -97,7 +97,7 @@ namespace Unity.GraphToolkit.Editor
         {
             if (copyPasteData.HasVariableContent() && Model is VariableDeclarationModelBase variableDeclarationModel && variableDeclarationModel.ParentGroup is GroupModel parentGm)
             {
-                BlackboardView.Dispatch(new PasteDataCommand(operation, operationName, delta, copyPasteData, parentGm));
+                BlackboardView.Dispatch(new PasteDataCommand(operation, ViewSelection.GetPasteUndoString(operationName), delta, copyPasteData, parentGm));
                 return true;
             }
 

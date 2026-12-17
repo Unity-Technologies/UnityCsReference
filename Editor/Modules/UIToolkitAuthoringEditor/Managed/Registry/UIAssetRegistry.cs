@@ -273,6 +273,7 @@ internal sealed partial class UIAssetRegistry : ScriptableSingleton<UIAssetRegis
         EnsureBaselinesRestored();
 
         var id = asset.GetEntityId();
+        var trackedDirty = false;
         if (!m_Entries.TryGetValue(id, out var entry))
         {
             entry = new AssetEntry
@@ -292,6 +293,7 @@ internal sealed partial class UIAssetRegistry : ScriptableSingleton<UIAssetRegis
 
             RegisterInlineSheet(asset);
             entry.WasDirty = m_Dirty.IsModified(id, asset);
+            trackedDirty = entry.WasDirty;
             AssetTracked?.Invoke(asset);
         }
 
@@ -315,6 +317,9 @@ internal sealed partial class UIAssetRegistry : ScriptableSingleton<UIAssetRegis
                 entry.ReferencesByOwner.ContainsKey(s_AutoTrackOwner))
                 Close(entry.Id, entry.Asset, s_AutoTrackOwner);
         }
+
+        if (trackedDirty)
+            AssetDirtyStateChanged?.Invoke(asset);
     }
 
     /// <summary>Releases <paramref name="owner"/>'s reference to <paramref name="asset"/>.</summary>
@@ -391,15 +396,20 @@ internal sealed partial class UIAssetRegistry : ScriptableSingleton<UIAssetRegis
 
         UnregisterInlineSheet(entry.Asset);
 
+        var wasDirty = m_Dirty.IsModified(entry.Id, entry.Asset);
+
         // Keep the baseline (and snapshot) while the asset is still dirty so a later re-open resumes the
         // correct dirty state; drop them once clean to avoid unbounded growth.
-        if (!m_Dirty.IsModified(entry.Id, entry.Asset))
+        if (!wasDirty)
         {
             m_Dirty.Remove(entry.Id);
             m_UnsavedSnapshots.Remove(entry.Id);
         }
 
         AssetUntracked?.Invoke(entry.Asset);
+
+        if (wasDirty)
+            AssetDirtyStateChanged?.Invoke(entry.Asset);
     }
 
     /// <summary>

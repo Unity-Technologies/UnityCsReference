@@ -2,11 +2,12 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
+using System;
 using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements
 {
-    internal class TextSelectingManipulator
+    internal class TextSelectingManipulator : ITextSelectionSource
     {
         internal TextSelectingUtilities m_SelectingUtilities;
 
@@ -26,10 +27,18 @@ namespace UnityEngine.UIElements
         {
             m_TextElement = textElement;
             m_SelectingUtilities = new TextSelectingUtilities(m_TextElement.uitkTextHandle);
+            m_SelectingUtilities.textSource = this;
 
             m_SelectingUtilities.OnCursorIndexChange += OnCursorIndexChange;
             m_SelectingUtilities.OnSelectIndexChange += OnSelectIndexChange;
             m_SelectingUtilities.OnRevealCursorChange += OnRevealCursor;
+        }
+
+        ReadOnlySpan<char> ITextSelectionSource.text => m_TextElement.textSpan;
+
+        internal void UseElementAsTextSource()
+        {
+            m_SelectingUtilities.textSource = this;
         }
 
         internal int cursorIndex
@@ -94,10 +103,7 @@ namespace UnityEngine.UIElements
             }
             else if ((evt is not PointerMoveEvent && evt is not MouseMoveEvent) || isClicking)
             {
-                bool wasCached = m_TextElement.uitkTextHandle.IsCachedPermanent;
                 m_TextElement.uitkTextHandle.AddToPermanentCacheAndGenerateMesh();
-                if (!wasCached)
-                    m_SelectingUtilities.SyncStateToNative();
             }
 
             switch (evt)

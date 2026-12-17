@@ -40,6 +40,9 @@ namespace Unity.ProjectAuditor.Editor.Core
                     Params = analysisParams
                 };
 
+                foreach (var analyzer in analyzers)
+                    analyzer.OnAnalysisStarted();
+
                 var allAssetPaths = GetAssetPaths(context);
 
                 AsyncProgressState progressState = progress?.Start("Analyzing Assets", allAssetPaths.Length);
@@ -57,7 +60,8 @@ namespace Unity.ProjectAuditor.Editor.Core
                     var assetAnalysisContext = new AssetAnalysisContext
                     {
                         AssetPath = assetPath,
-                        Params = analysisParams
+                        Params = analysisParams,
+                        RegisterOverride = (location, id) => analysisParams.IssueOverrides?.Add(location, id, Name)
                     };
 
                     analysisParams.DependencyCrawler.AddToAssetDependencyCache(assetPath);

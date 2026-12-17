@@ -52,6 +52,7 @@ namespace UnityEditor.Shaders
         private bool m_AppliedFastBuildEnabled;
         private Func<ShaderKeywordDeclarationInfo[]> m_KeywordDeclarationSource = ShaderKeywordDeclarations.GatherFromProject;
         private ShaderKeywordDeclarationInfo[] m_GatheredDeclarations;
+        private IVisualElementScheduledItem m_RefreshAfterProjectChange;
         private bool m_FastBuildEnabled;
         // Shown in place of the settings data while Fast Build is on. Never saved; see BuildFastBuildDisplayedOverrides.
         private readonly List<ShaderBuildSettings.KeywordDeclarationOverride> m_FastBuildDisplayedOverrides = new();
@@ -87,6 +88,10 @@ namespace UnityEditor.Shaders
         private int m_RecentlyAddedConstantDefineIndex = -1;
 
         private bool m_SkipUnsavedChangesDialog;
+
+        private const string k_UnsavedChangesSessionKeyPrefix = "ShaderBuildSettingsUI.UnsavedChanges.";
+        internal const string k_UnsavedChangesBuildTargetKeySuffix = ".BuildTarget";
+
         enum DuplicatesChoiceOnPaste { KeepExisting = 0, Cancel = 1, Replace = 2 }
 
 
@@ -168,6 +173,7 @@ namespace UnityEditor.Shaders
             m_KeywordDeclarationOverridesListView.itemIndexChanged += OnKeywordOverrideIndexChanged;
             m_KeywordDeclarationOverridesListView.RegisterCallback<ValidateCommandEvent>(OnKeywordOverrideValidateCommand);
             m_KeywordDeclarationOverridesListView.RegisterCallback<ExecuteCommandEvent>(OnKeywordOverrideExecuteCommand);
+            m_KeywordDeclarationOverridesListView.RegisterCallback<FocusOutEvent>(OnKeywordOverrideListFocusOut);
 
             m_ConstantDefinesListView = shaderBuildSettingsUI.Q<ListView>("ShaderConstDefines");
             m_ConstantDefinesListView.itemsSource = m_ConstantDefines;
@@ -228,14 +234,20 @@ namespace UnityEditor.Shaders
 
             EditorApplication.wantsToQuit += OnEditorWantsToQuit;
             EditorApplication.quitting += OnEditorQuitting; // EditorApplication.Exit should exit without asking to save changes
+            EditorApplication.projectChanged += OnProjectChanged;
+            m_RefreshAfterProjectChange = m_KeywordDeclarationOverridesListView.schedule.Execute(RefreshKeywordOverrideMatches);
+            m_RefreshAfterProjectChange.Pause();
 
             LoadSettingsData();
+            RestoreUnsavedChanges();
         }
 
         public void ClearEditorEventsAndUndo()
         {
             EditorApplication.wantsToQuit -= OnEditorWantsToQuit;
             EditorApplication.quitting -= OnEditorQuitting;
+            EditorApplication.projectChanged -= OnProjectChanged;
+            m_RefreshAfterProjectChange?.Pause();
             Undo.undoRedoEvent -= OnUndoRedo;
 
             if (m_PendingState == null)
@@ -389,17 +401,21 @@ namespace UnityEditor.Shaders
             if (!(evt.relatedTarget is VisualElement next && m_ConstantDefinesListView.Contains(next)))
                 m_RecentlyAddedConstantDefineIndex = -1;
 
-            // RefreshItems can show an error box that shifts the UI layout mid-click, so refresh after the event has been completed
-            if (m_ConstantDefinesListView.panel?.GetCapturingElement(PointerId.mousePointerId) is VisualElement capturingElement)
-                capturingElement.RegisterCallback<PointerCaptureOutEvent>(OnConstantDefinesPointerCaptureOut);
-            else
-                m_ConstantDefinesListView.RefreshItems();
+            RefreshItemsOncePointerReleased(m_ConstantDefinesListView);
         }
 
-        private void OnConstantDefinesPointerCaptureOut(PointerCaptureOutEvent evt)
+        private static void RefreshItemsOncePointerReleased(ListView listView)
         {
-            ((VisualElement)evt.currentTarget).UnregisterCallback<PointerCaptureOutEvent>(OnConstantDefinesPointerCaptureOut);
-            m_ConstantDefinesListView.RefreshItems();
+            // RefreshItems can show an error box that shifts the UI layout mid-click, so refresh after the event has been completed
+            if (listView.panel?.GetCapturingElement(PointerId.mousePointerId) is VisualElement capturingElement)
+                capturingElement.RegisterCallbackOnce<PointerCaptureOutEvent, ListView>(OnPointerCaptureOutRefreshItems, listView);
+            else
+                listView.RefreshItems();
+        }
+
+        private static void OnPointerCaptureOutRefreshItems(PointerCaptureOutEvent evt, ListView listView)
+        {
+            listView.RefreshItems();
         }
 
         private void OnConstantDefinesValidateCommand(ValidateCommandEvent evt)
@@ -571,6 +587,11 @@ namespace UnityEditor.Shaders
             }
         }
 
+        private void OnKeywordOverrideListFocusOut(FocusOutEvent evt)
+        {
+            RefreshItemsOncePointerReleased(m_KeywordDeclarationOverridesListView);
+        }
+
         private static bool PasteWithDuplicateCheck<T>(
             List<T> target,
             T[] itemsToPaste,
@@ -674,6 +695,11 @@ namespace UnityEditor.Shaders
             if (m_PendingState == null)
                 return;
 
+            LoadWorkingStateFromPendingState();
+        }
+
+        private void LoadWorkingStateFromPendingState()
+        {
             if (!(m_PendingState.m_FastBuildEnabled == m_FastBuildEnabled &&
                   ListsEqual(m_PendingState.m_KeywordDeclarationOverrides, m_KeywordDeclarationOverrides, static (a, b) => a.ValueEquals(b))))
             {
@@ -771,6 +797,25 @@ namespace UnityEditor.Shaders
             }
         }
 
+        private void OnProjectChanged()
+        {
+            m_GatheredDeclarations = null;
+            m_RefreshAfterProjectChange.Resume();
+        }
+
+        private void RefreshKeywordOverrideMatches()
+        {
+            if (m_FastBuildEnabled)
+            {
+                BuildFastBuildDisplayedOverrides();
+                RefreshKeywordOverridesListView();
+            }
+            else
+            {
+                m_KeywordDeclarationOverridesListView.RefreshItems();
+            }
+        }
+
         public void HandleUnsavedChangesDialog()
         {
             if (!HasUnsavedChanges || m_SkipUnsavedChangesDialog)
@@ -782,12 +827,68 @@ namespace UnityEditor.Shaders
                 L10n.Tr("Apply", null),
                 L10n.Tr("Revert", null)))
             {
-                ApplySettings();
+                if (!ApplySettings())
+                {
+                    KeepUnsavedChangesAfterFailedApply();
+                    EditorUtility.DisplayDialog(
+                        L10n.Tr("Shader Build Settings Not Applied", null),
+                        GetFailedApplyDialogMessage(),
+                        L10n.Tr("OK", null));
+                }
             }
             else
             {
                 RevertSettings();
             }
+        }
+
+        internal string GetUnsavedChangesSessionKey()
+        {
+            if (m_SettingsDataStore == null || m_SettingsDataStore.targetObject == null)
+                return null;
+
+            return k_UnsavedChangesSessionKeyPrefix + m_SettingsDataStore.targetObject.GetEntityId();
+        }
+
+        // The dialog runs while the UI is torn down, so unsaved changes wait for the next Initialize of the same settings.
+        internal void KeepUnsavedChangesAfterFailedApply()
+        {
+            var key = GetUnsavedChangesSessionKey();
+            if (key == null)
+                return;
+
+            CopyWorkingStateToPendingState();
+            SessionState.SetString(key, JsonUtility.ToJson(m_PendingState));
+            SessionState.SetInt(key + k_UnsavedChangesBuildTargetKeySuffix, (int)GetCurrentBuildTarget());
+        }
+
+        private void RestoreUnsavedChanges()
+        {
+            var key = GetUnsavedChangesSessionKey();
+            var json = key == null ? null : SessionState.GetString(key, null);
+            if (string.IsNullOrEmpty(json))
+                return;
+
+            var buildTargetKey = key + k_UnsavedChangesBuildTargetKeySuffix;
+            var currentTarget = GetCurrentBuildTarget();
+            bool sameTarget = SessionState.GetInt(buildTargetKey, (int)currentTarget) == (int)currentTarget;
+            SessionState.EraseString(key);
+            SessionState.EraseInt(buildTargetKey);
+
+            bool debugSymbols = m_EnableDebugSymbolsToggle.value;
+            var optimizationLevel = m_OptimizationLevelDropdown.value;
+            var optLevelBeforeDebugForced = m_OptLevelBeforeDebugForced;
+            JsonUtility.FromJsonOverwrite(json, m_PendingState);
+
+            // Debug and optimization controls hold the values for one build target, so keep the ones loaded for this target.
+            if (!sameTarget)
+            {
+                m_PendingState.m_EnableDebugSymbols = debugSymbols;
+                m_PendingState.m_OptimizationLevel = optimizationLevel;
+                m_PendingState.m_OptLevelBeforeDebugForced = optLevelBeforeDebugForced;
+            }
+
+            LoadWorkingStateFromPendingState();
         }
 
         private string GetUnsavedChangesDialogMessage()
@@ -800,6 +901,14 @@ namespace UnityEditor.Shaders
                 ? L10n.Tr("Shader Build Settings have been modified.\nDo you want to apply changes?", null)
                 : string.Format(L10n.Tr("Shader Build Settings have been modified in build profile \"{0}\".\nDo you want to apply changes?",
                     null), buildProfileName);
+        }
+
+        private string GetFailedApplyDialogMessage()
+        {
+            return m_CachedBuildProfile == null
+                ? L10n.Tr("The Shader Build Settings in Graphics Settings are invalid and were not applied. Your changes are kept and will show again when you reopen Graphics Settings. See the Console for details.", null)
+                : string.Format(L10n.Tr("The Shader Build Settings in build profile \"{0}\" are invalid and were not applied. Your changes are kept and will show again when you reopen the build profile. See the Console for details.",
+                    null), m_CachedBuildProfile.name);
         }
 
         internal bool ApplySettings()

@@ -164,7 +164,7 @@ namespace Unity.U2D.Physics
         public float maxMotorForce { readonly get => m_MaxMotorForce; set => m_MaxMotorForce = value; }
 
         /// <summary>
-        /// Enable/disable the joint limit.
+        /// Enable/Disable the joint limit.
         /// </summary>
         public bool enableLimit { readonly get => m_EnableLimit; set => m_EnableLimit = value; }
 

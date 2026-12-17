@@ -119,8 +119,9 @@ namespace UnityEditor.Networking
     {
         public bool available { get; set; }
 
-        // Null once available. Otherwise why there is nothing: transportCannotReport, pendingCompletion,
-        // nothingSent, captureDisabled, binary or empty.
+        // Null once available. Otherwise why there is nothing: transportCannotReport,
+        // notCapturedForHttpClient, pendingCompletion, stoppedMidRequest, nothingSent, captureDisabled,
+        // binary or empty.
         public string absent { get; set; }
         public string absentDescription { get; set; }
 
@@ -169,7 +170,7 @@ namespace UnityEditor.Networking
         public string readFrom { get; set; }
 
         // In bytes of the body before encoding, not of the base64 or hex that carries it. For
-        // "mergedCapture" that is the UTF-8 size of the returned text.
+        // mergedCapture text, which has no bytes left, it is the UTF-8 size of the returned text.
         public int? returnedLength { get; set; }
         public bool returnedComplete { get; set; }
 

@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine.Bindings;
+using UnityEngine.Pool;
 using UnityEngine.UIElements.Layout;
 using UnityEngine.UIElements.StyleSheets;
 using UnityEngine.UIElements.Unmanaged;
@@ -1652,6 +1653,20 @@ namespace UnityEngine.UIElements
         }
 
         /// <summary>
+        /// Sets a <see cref="BoxShadow"/> as the current value, keeping the variable references whose resolved value
+        /// doesn't change.
+        /// </summary>
+        /// <param name="styleSheet">The data store.</param>
+        /// <param name="value">The value to store.</param>
+        /// <param name="variableContext">The variables that the current value's references resolve to.</param>
+        public void SetBoxShadow(StyleSheet styleSheet, BoxShadow value, StyleVariableContext variableContext)
+        {
+            Span<float> lengths = stackalloc float[] { value.offset.x, value.offset.y, value.blurRadius, value.spreadRadius };
+            if (value.IsNone() || !TrySetShadowKeepingVariables(styleSheet, variableContext, lengths, value.color, Color.black, false, true, value.inset))
+                SetBoxShadow(styleSheet, value);
+        }
+
+        /// <summary>
         /// Sets a <see cref="Scale"/> as the current value.
         /// </summary>
         /// <param name="styleSheet">The data store.</param>
@@ -1741,6 +1756,120 @@ namespace UnityEngine.UIElements
             var val4 = valCount > 3 ? new StylePropertyValue { handle = values[3], sheet = styleSheet } : default;
 
             value = StylePropertyReader.ReadTextShadow(valCount, val1, val2, val3, val4);
+            return true;
+        }
+
+        /// <summary>
+        /// Sets a <see cref="TextShadow"/> as the current value, keeping the variable references whose resolved value
+        /// doesn't change.
+        /// </summary>
+        /// <param name="styleSheet">The data store.</param>
+        /// <param name="value">The value to store.</param>
+        /// <param name="variableContext">The variables that the current value's references resolve to.</param>
+        public void SetTextShadow(StyleSheet styleSheet, TextShadow value, StyleVariableContext variableContext)
+        {
+            Span<float> lengths = stackalloc float[] { value.offset.x, value.offset.y, value.blurRadius };
+            if (!TrySetShadowKeepingVariables(styleSheet, variableContext, lengths, value.color, Color.clear, true, false, false))
+                SetTextShadow(styleSheet, value);
+        }
+
+        // Edits the components of the current value that change, so the others keep their var() references and the
+        // author's order. A var() reference counts as one component. False when the current value has no variables, or
+        // when a component isn't a single length, color or inset keyword, in which case nothing is changed.
+        // insertedLengthsNeedColor: text-shadow reads a third value as the color, so an inserted blur radius needs one after it.
+        bool TrySetShadowKeepingVariables(StyleSheet styleSheet, StyleVariableContext variableContext,
+            ReadOnlySpan<float> lengths, Color color, Color omittedColor, bool insertedLengthsNeedColor, bool supportsInset, bool inset)
+        {
+            if (variableContext == null || !ContainsVariable())
+                return false;
+
+            using var offsetsHandle = ListPool<int>.Get(out var offsets);
+            StyleSheetUtility.GetValueOffsets(styleSheet, m_Values, offsets);
+
+            Span<int> lengthComponents = stackalloc int[lengths.Length];
+            Span<float> currentLengths = stackalloc float[lengths.Length];
+            var lengthCount = 0;
+            var lengthsDone = false;
+            var colorComponent = -1;
+            var currentColor = omittedColor;
+            var insetComponent = -1;
+            var resolver = new StyleVariableResolver { variableContext = variableContext };
+
+            for (var i = 0; i < offsets.Count; ++i)
+            {
+                var value = new StylePropertyValue { sheet = styleSheet, handle = m_Values[offsets[i]] };
+                if (value.handle.IsVarFunction())
+                {
+                    var index = offsets[i];
+                    resolver.Init(this, styleSheet, m_Values);
+                    if (!resolver.ResolveVarFunction(ref index) || resolver.resolvedValues.Count != 1)
+                        return false;
+                    value = resolver.resolvedValues[0];
+                }
+
+                var valueType = value.handle.valueType;
+                if (valueType is StyleValueType.Dimension or StyleValueType.Float)
+                {
+                    var dimension = value.sheet.ReadDimension(value.handle);
+                    if (lengthsDone || lengthCount == lengths.Length || (dimension.unit != Dimension.Unit.Pixel && dimension.unit != Dimension.Unit.Unitless))
+                        return false;
+                    lengthComponents[lengthCount] = i;
+                    currentLengths[lengthCount++] = dimension.value;
+                    continue;
+                }
+
+                lengthsDone = lengthCount > 0;
+                if (supportsInset && insetComponent < 0 && valueType == StyleValueType.Enum &&
+                    string.Equals(value.sheet.ReadEnum(value.handle), "inset", StringComparison.OrdinalIgnoreCase))
+                    insetComponent = i;
+                else if (colorComponent < 0 && value.sheet.TryReadColor(value.handle, out currentColor))
+                    colorComponent = i;
+                else
+                    return false;
+            }
+
+            if (lengthCount < 2)
+                return false;
+
+            // Omitted trailing lengths are 0. The ones up to the last non-zero length must be written.
+            var writtenLengthCount = lengthCount;
+            for (var i = lengthCount; i < lengths.Length; ++i)
+            {
+                if (lengths[i] != 0)
+                    writtenLengthCount = i + 1;
+            }
+
+            var manipulator = GetManipulator(styleSheet);
+
+            // Replacing a component keeps the component indices, so do it before inserting or removing any.
+            for (var i = 0; i < lengthCount; ++i)
+            {
+                if (currentLengths[i] != lengths[i])
+                    manipulator.SetDimension(lengthComponents[i], new Dimension(lengths[i], Dimension.Unit.Pixel));
+            }
+
+            if (colorComponent >= 0)
+            {
+                if (currentColor != color)
+                    manipulator.SetColor(colorComponent, color);
+            }
+            else if (color != omittedColor || (insertedLengthsNeedColor && writtenLengthCount > lengthCount))
+                manipulator.AddColor(color);
+
+            var insertLengthsAt = lengthComponents[lengthCount - 1] + 1;
+            var removeInset = insetComponent >= 0 && !inset;
+            if (removeInset && insetComponent >= insertLengthsAt)
+                manipulator.RemoveValue(insetComponent);
+
+            for (var i = lengthCount; i < writtenLengthCount; ++i)
+                manipulator.InsertDimension(insertLengthsAt + i - lengthCount, new Dimension(lengths[i], Dimension.Unit.Pixel));
+
+            if (removeInset && insetComponent < insertLengthsAt)
+                manipulator.RemoveValue(insetComponent);
+            else if (inset && insetComponent < 0)
+                manipulator.InsertEnum(0, "inset");
+
+            requireVariableResolve = ContainsVariable();
             return true;
         }
 
@@ -2336,8 +2465,7 @@ namespace UnityEngine.UIElements
             reader.SetInlineContext(styleSheet, new[] { this }, null);
             if (reader.valueCount == 0)
                 return false;
-            reader.ReadGridTrackTemplate(value, 0);
-            return true;
+            return reader.ReadGridTrackTemplate(value, 0);
         }
 
         /// <summary>

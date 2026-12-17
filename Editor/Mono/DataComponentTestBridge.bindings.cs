@@ -24,19 +24,19 @@ namespace UnityEditor
         static extern uint GetOrMintComponentTypeIdNative(IntPtr backendTypePtr);
 
         [FreeFunction("DataComponentTestBridge::GetObjectPtrEntityId")]
-        internal static extern EntityId GetObjectPtrEntityId(UnityEngine.Object obj);
+        internal static extern EntityId GetObjectPtrEntityId([AcceptsDataComponent] UnityEngine.Object obj);
 
         [FreeFunction("DataComponentTestBridge::GetComponentPtrEntityId")]
-        internal static extern EntityId GetComponentPtrEntityId(Component component);
+        internal static extern EntityId GetComponentPtrEntityId([AcceptsDataComponent] Component component);
 
         [FreeFunction("DataComponentTestBridge::GetObjectRefEntityId")]
-        internal static extern EntityId GetObjectRefEntityId([NotNull] UnityEngine.Object obj);
+        internal static extern EntityId GetObjectRefEntityId([NotNull][AcceptsDataComponent] UnityEngine.Object obj);
 
         [FreeFunction("DataComponentTestBridge::GetComponentRefEntityId")]
-        internal static extern EntityId GetComponentRefEntityId([NotNull] Component component);
+        internal static extern EntityId GetComponentRefEntityId([NotNull][AcceptsDataComponent] Component component);
 
         [FreeFunction("DataComponentTestBridge::GetSecondObjectRefEntityId")]
-        internal static extern EntityId GetSecondObjectRefEntityId([NotNull] UnityEngine.Object first, [NotNull] UnityEngine.Object second);
+        internal static extern EntityId GetSecondObjectRefEntityId([NotNull][AcceptsDataComponent] UnityEngine.Object first, [NotNull][AcceptsDataComponent] UnityEngine.Object second);
 
         [FreeFunction("DataComponentTestBridge::GetObjectEntityId")]
         internal static extern EntityId GetObjectEntityId(UnityEngine.Object obj);
@@ -127,6 +127,9 @@ namespace UnityEditor
 
         [FreeFunction("DataComponentTestBridge::RegisterDataComponentPropertyUndo")]
         internal static extern bool RegisterDataComponentPropertyUndo(EntityId[] componentIds, string actionName);
+
+        [FreeFunction("DataComponentTestBridge::RegisterFullObjectHierarchyUndo")]
+        internal static extern void RegisterFullObjectHierarchyUndo(EntityId componentId, string actionName);
 
         [FreeFunction("DataComponentTestBridge::GetDataComponentOwner")]
         internal static extern GameObject GetDataComponentOwner(EntityId componentEntityId);

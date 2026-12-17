@@ -106,10 +106,7 @@ namespace UnityEngine.UIElements
             }
             else if ((evt is not PointerMoveEvent && evt is not MouseMoveEvent) || m_TextElement.selectingManipulator.isClicking)
             {
-                bool wasCached = m_TextElement.uitkTextHandle.IsCachedPermanent;
                 m_TextElement.uitkTextHandle.AddToPermanentCacheAndGenerateMesh();
-                if (!wasCached)
-                    editingUtilities.SyncStateToNative();
             }
 
             switch (evt)

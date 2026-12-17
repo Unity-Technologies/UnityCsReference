@@ -167,6 +167,9 @@ namespace UnityEditor.UIElements
             UpdateGradientVisibility();
         }
 
+        // Compares the gradient angle unit too, so that a unit switch alone still sends a change event.
+        internal override bool EqualsCurrentValue(Background v) => value.IdenticalTo(v);
+
         void UpdateGradientVisibility()
         {
             bool isGradient = m_TypePopup.value == k_GradientTypeName;

@@ -18,13 +18,9 @@ using UnityEngine;
 namespace Unity.Animations
 {
     /// <summary>
-    /// An intermediate data representing the rig.
+    /// Utility struct to build a <see cref="RigDefinition"/>.
     /// </summary>
     /// <remarks>
-    /// If you don't use the Skeleton but your own custom rig representation,
-    /// as long as you have a method to convert this representation to a RigBuilder,
-    /// we can build a RigDefinition from it.
-    ///
     /// The following example uses the `Unity.Animations`, `Unity.Collections`, `Unity.Entities`, `Unity.Mathematics`,
     /// and `UnityEngine` namespaces. It builds a rig definition with three bones and one float channel.
     /// </remarks>

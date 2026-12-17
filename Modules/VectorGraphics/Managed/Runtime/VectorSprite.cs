@@ -304,37 +304,57 @@ namespace Unity.VectorGraphics
             }
         }
 
+        static readonly int s_SpriteColorID = Shader.PropertyToID("unity_SpriteColor");
+        static readonly int s_SpritePropsID = Shader.PropertyToID("unity_SpriteProps");
+        // Same as native GetDefaultUnitySpriteProps(): no flip, default vertex stride.
+        static readonly Vector4 k_DefaultSpriteProps = new Vector4(BitConverter.Int32BitsToSingle(12 << 2), 0.0f, -1.0f, -1.0f);
+
         internal static void RenderFromArrays(Vector2[] vertices, UInt16[] indices, Vector2[] uvs, Color[] colors, Vector2[] settings, Texture2D texture, Material mat, bool clear = true)
         {
-            mat.SetTexture("_MainTex", texture);
-            mat.SetPass(0);
+            // The sprite shaders read unity_SpriteColor and unity_SpriteProps, which only renderers set. Without a renderer,
+            // whatever values are currently bound are used instead (zero in batchmode, a stale tint or flip otherwise).
+            var oldSpriteColor = Shader.GetGlobalVector(s_SpriteColorID);
+            var oldSpriteProps = Shader.GetGlobalVector(s_SpritePropsID);
+            Shader.SetGlobalVector(s_SpriteColorID, Vector4.one);
+            Shader.SetGlobalVector(s_SpritePropsID, k_DefaultSpriteProps);
 
-            if (clear)
-                GL.Clear(true, true, Color.clear);
-
-            GL.PushMatrix();
-            GL.LoadOrtho();
-            GL.Color(new Color(1, 1, 1, 1));
-            GL.Begin(GL.TRIANGLES);
-            for (int i = 0; i < indices.Length; ++i)
+            try
             {
-                ushort index = indices[i];
-                Vector2 vertex = vertices[index];
-                Vector2 uv = uvs[index];
-                GL.TexCoord2(uv.x, uv.y);
-                if (settings != null)
-                {
-                    var setting = settings[index];
-                    GL.MultiTexCoord2(2, setting.x, setting.y);
-                }
-                if (colors != null)
-                    GL.Color(colors[index]);
-                GL.Vertex3(vertex.x, vertex.y, 0);
-            }
-            GL.End();
-            GL.PopMatrix();
+                mat.SetTexture("_MainTex", texture);
+                mat.SetPass(0);
 
-            mat.SetTexture("_MainTex", null);
+                if (clear)
+                    GL.Clear(true, true, Color.clear);
+
+                GL.PushMatrix();
+                GL.LoadOrtho();
+                GL.Color(new Color(1, 1, 1, 1));
+                GL.Begin(GL.TRIANGLES);
+                for (int i = 0; i < indices.Length; ++i)
+                {
+                    ushort index = indices[i];
+                    Vector2 vertex = vertices[index];
+                    Vector2 uv = uvs[index];
+                    GL.TexCoord2(uv.x, uv.y);
+                    if (settings != null)
+                    {
+                        var setting = settings[index];
+                        GL.MultiTexCoord2(2, setting.x, setting.y);
+                    }
+                    if (colors != null)
+                        GL.Color(colors[index]);
+                    GL.Vertex3(vertex.x, vertex.y, 0);
+                }
+                GL.End();
+                GL.PopMatrix();
+
+                mat.SetTexture("_MainTex", null);
+            }
+            finally
+            {
+                Shader.SetGlobalVector(s_SpriteColorID, oldSpriteColor);
+                Shader.SetGlobalVector(s_SpritePropsID, oldSpriteProps);
+            }
         }
 
         /// <summary>Draws a vector sprite using the provided material.</summary>

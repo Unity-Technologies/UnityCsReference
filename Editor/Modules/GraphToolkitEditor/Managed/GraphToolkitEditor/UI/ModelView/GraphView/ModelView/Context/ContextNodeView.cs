@@ -311,7 +311,7 @@ namespace Unity.GraphToolkit.Editor
                 copyPasteData.Nodes.OfTypeToPooledList<BlockNodeModel, AbstractNodeModel>(out var blocks);
 
             GraphView.Dispatch(new InsertBlocksInContextCommand(
-                ContextNodeModel, -1, blocks, false, true, operationName));
+                ContextNodeModel, -1, blocks, false, true, ViewSelection.GetPasteUndoString(operationName)));
 
             return true;
         }

@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace UnityEditor.Shaders
 {
-    // Object used to handle undo/redo operations.
+    // Object used to handle undo/redo operations, and to keep unsaved changes across a failed Apply on close.
     class ShaderBuildSettingsPendingState : ScriptableObject
     {
         [SerializeField] internal bool m_FastBuildEnabled;

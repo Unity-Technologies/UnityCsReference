@@ -113,15 +113,19 @@ namespace UnityEditor
 
             CalcValidLayers();
 
+            if (s_Styles == null)
+                s_Styles = new Styles();
+
+            var rowHeight = s_Styles.menuItem.fixedHeight > 0f ? s_Styles.menuItem.fixedHeight : EditorGUI.kSingleLineHeight;
             var rowCount = (s_LayerNames.Count + 2 + 1 + 1);
 
-            var windowHeight = rowCount * EditorGUI.kSingleLineHeight + k_SeparatorHeight;
+            var windowHeight = rowCount * rowHeight + k_SeparatorHeight;
 
             int sortingLayerCount = InternalEditorUtility.GetSortingLayerCount();
             if (sortingLayerCount > 1)
             {
-                windowHeight += k_SeparatorHeight + EditorGUI.kSingleLineHeight;
-                windowHeight += sortingLayerCount * EditorGUI.kSingleLineHeight;
+                windowHeight += k_SeparatorHeight + rowHeight;
+                windowHeight += sortingLayerCount * rowHeight;
             }
             m_ContentHeight = windowHeight;
             windowHeight += 2 * k_FrameWidth;
@@ -176,7 +180,7 @@ namespace UnityEditor
         {
             DrawListBackground(rect, even);
             GUI.Label(rect, GUIContent.Temp(text), s_Styles.listHeaderStyle);
-            rect.y += EditorGUI.kSingleLineHeight;
+            rect.y += rect.height;
             even = !even;
         }
 
@@ -189,7 +193,8 @@ namespace UnityEditor
 
         private void Draw(float listElementWidth)
         {
-            var drawPos = new Rect(0, 0, listElementWidth, EditorGUI.kSingleLineHeight);
+            var rowHeight = s_Styles.menuItem.fixedHeight > 0f ? s_Styles.menuItem.fixedHeight : EditorGUI.kSingleLineHeight;
+            var drawPos = new Rect(0, 0, listElementWidth, rowHeight);
 
             bool even = false;
 
@@ -197,15 +202,15 @@ namespace UnityEditor
 
             // Everything & nothing entries
             DoSpecialLayer(drawPos, true, ref even);
-            drawPos.y += EditorGUI.kSingleLineHeight;
+            drawPos.y += rowHeight;
             DoSpecialLayer(drawPos, false, ref even);
-            drawPos.y += EditorGUI.kSingleLineHeight;
+            drawPos.y += rowHeight;
 
             // Layers
             for (var i = 0; i < s_LayerNames.Count; ++i)
             {
                 DoOneLayer(drawPos, i, ref even);
-                drawPos.y += EditorGUI.kSingleLineHeight;
+                drawPos.y += rowHeight;
             }
 
             // Sorting layers, if anything else than the single default one is present
@@ -217,7 +222,7 @@ namespace UnityEditor
                 for (var i = 0; i < sortingLayerCount; ++i)
                 {
                     DoOneSortingLayer(drawPos, i, ref even);
-                    drawPos.y += EditorGUI.kSingleLineHeight;
+                    drawPos.y += rowHeight;
                 }
             }
 

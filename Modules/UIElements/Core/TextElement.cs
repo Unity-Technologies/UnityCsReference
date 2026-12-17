@@ -483,6 +483,8 @@ namespace UnityEngine.UIElements
             if (m_EditingManipulator != null)
                 m_EditingManipulator.editingUtilities.text = this.text;
         }
+
+        internal ReadOnlySpan<char> textSpan => m_IsTextBufferDirty ? textBuffer.AsReadOnlySpan() : (m_Text ?? string.Empty).AsSpan();
         
         [MultilineTextField(displayName = "Text", lines = 3)]
         [UxmlAttribute("text"), UxmlAttributeBindingPath(nameof(text))]
@@ -924,8 +926,6 @@ namespace UnityEngine.UIElements
             // Always sync the manipulator if it exists even if the element is read-only or disabled. See issue UUM-8802
             if (m_EditingManipulator != null)
                 m_EditingManipulator.editingUtilities.text = newValue;
-            else if (uitkTextHandle.IsCachedPermanentATG)
-                TextEditingService.SetText(uitkTextHandle.textGenerationInfo, newValue);
 
             SyncTouchScreenKeyboard();
         }

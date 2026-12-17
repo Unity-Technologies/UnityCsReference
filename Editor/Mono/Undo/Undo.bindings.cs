@@ -128,11 +128,6 @@ namespace UnityEditor
             RecordObjectCreation(objectToUndo, name, true);
         }
 
-        internal static void RegisterCreatedObjectUndoToFrontOfUndoQueue(Object objectToUndo, string name)
-        {
-            RecordObjectCreationToFrontOfUndoQueue(objectToUndo, name);
-        }
-
         internal static void RecordCreatedObject(Object objectToUndo, string name)
         {
             RecordObjectCreation(objectToUndo, name, false);
@@ -140,9 +135,6 @@ namespace UnityEditor
 
         [FreeFunction]
         private static extern void RecordObjectCreation([NotNull] Object objectToUndo, string name, bool withLegacyHierarchyRegistration);
-
-        [FreeFunction]
-        private static extern void RecordObjectCreationToFrontOfUndoQueue([NotNull] Object objectToUndo, string name);
 
         public static void DestroyObjectImmediate(Object objectToUndo)
         {
@@ -181,11 +173,24 @@ namespace UnityEditor
         }
 
         [FreeFunction("RecordUndoDiff")]
-        public static extern void RecordObject(Object objectToUndo, string name);
+        public static extern void RecordObject([AcceptsDataComponent] Object objectToUndo, string name);
         public static void RecordObjects(Object[] objectsToUndo, string name)
         {
+            // An array element can't carry a data component across the bindings, so each one is recorded on its own
+            if (Array.Exists(objectsToUndo, IsDataComponent))
+            {
+                foreach (var obj in objectsToUndo)
+                {
+                    if (IsDataComponent(obj))
+                        RecordObject(obj, name);
+                }
+                objectsToUndo = Array.FindAll(objectsToUndo, obj => !IsDataComponent(obj));
+            }
+
             RecordObjectsInternal(objectsToUndo, objectsToUndo.Length, name);
         }
+
+        static bool IsDataComponent(Object obj) => !ReferenceEquals(obj, null) && obj.IsDataComponentWrapper();
 
         [StaticAccessor("UndoBindings", StaticAccessorType.DoubleColon)]
         private static extern void RecordObjectsInternal(Object[] objectToUndo, int size, string name);

@@ -97,6 +97,14 @@ partial class MsBuildCompilation
     private CompileTarget _inflightCompileTarget;
     private MSBuildCompilationOptions _inflightCompilationOptions;
 
+    // Outputs a discarded build already wrote; its replacement finds them up to date and would not report them.
+    private readonly List<string> _carriedOverUpdatedOutputFiles = new();
+    private readonly List<string> _carriedOverDeletedOutputFiles = new();
+
+    // Rebuild at most once per request for sources removed during the build, so a persistent CS2001 is still reported.
+    private bool _rebuiltForVanishedSources;
+    private const string k_SourceFileNotFoundCode = "CS2001";
+
     // Computed by the converter during SetAllScripts; written into the shared analyzers props at build start.
     private string[] _globalAnalyzers = Array.Empty<string>();
 
@@ -171,6 +179,7 @@ partial class MsBuildCompilation
         _analysisBuildState?.CancellationTokenSource.Cancel();
         _shouldRestore |= restore;
         _requestedBuild = true;
+        _rebuiltForVanishedSources = false;
 
         // Overlap the build dispatch with any remaining asset-refresh postprocess work: this request
         // typically fires from inside AssetDatabase.PostProcessAllAssets' native caller, and the editor
@@ -325,10 +334,13 @@ partial class MsBuildCompilation
                 PumpCurrentBuild();
 
             // An editor build superseded by a newer request is not a failure: reporting it as one marks
-            // script compilation as failed until the replacement finishes (UUM-161011)
-            if (_currentBuildTask.IsCanceled && _requestedBuild && IsEditorTarget(target))
+            // script compilation as failed until the replacement finishes (UUM-161011). That includes a build
+            // that finished before the request could cancel it: completing it would reload the domain on its own,
+            // outside a pending Play Mode entry that would otherwise wait for the replacement and reload once.
+            if (IsEditorTarget(target) && ShouldReplaceCompletedBuild(_currentBuildTask, out var replaceReason))
             {
-                Console.WriteLine("Build superseded by a newer request; starting the replacement build.");
+                Console.WriteLine(replaceReason);
+                CarryOverOutputFileChanges(_currentBuildTask);
                 _shouldClean |= _inflightClean;
                 _shouldRestore |= _inflightRestore;
                 _currentBuildTask = null;
@@ -352,6 +364,101 @@ partial class MsBuildCompilation
 
     private bool IsInflightBuildFor(BuildTarget buildTarget, CompileTarget target, MSBuildCompilationOptions compilationOptions) =>
         _inflightBuildTarget == buildTarget && _inflightCompileTarget == target && _inflightCompilationOptions == compilationOptions;
+
+    private bool ShouldReplaceCompletedBuild(Task<BuildResultMessage> buildTask, out string reason)
+    {
+        reason = null;
+        if (_requestedBuild && (buildTask.IsCanceled || buildTask.IsCompletedSuccessfully))
+        {
+            reason = buildTask.IsCanceled
+                ? "Build superseded by a newer request; starting the replacement build."
+                : "Build finished before a newer request; starting the replacement build.";
+            return true;
+        }
+
+        if (!_rebuiltForVanishedSources && buildTask.IsCompletedSuccessfully && FailedOnlyOnVanishedSources(buildTask.Result))
+        {
+            _rebuiltForVanishedSources = true;
+            reason = "Build failed only on source files removed while it ran; rebuilding.";
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool FailedOnlyOnVanishedSources(BuildResultMessage buildResult)
+    {
+        var sawVanishedSource = false;
+        foreach (var message in buildResult.GetLogMessages())
+        {
+            if (message.MessageType != LogMessageType.Error)
+                continue;
+            if (!IsVanishedSourceError(message))
+                return false;
+            sawVanishedSource = true;
+        }
+
+        foreach (var projectResult in buildResult.GetProjectResults())
+        {
+            foreach (var message in projectResult.Value.GetLogMessages())
+            {
+                if (message.MessageType != LogMessageType.Error)
+                    continue;
+                if (!IsVanishedSourceError(message))
+                    return false;
+                sawVanishedSource = true;
+            }
+        }
+
+        return sawVanishedSource;
+    }
+
+    // csc reports: Source file '<path>' could not be found.
+    private static bool IsVanishedSourceError(LogMessage message)
+    {
+        if (message.Code != k_SourceFileNotFoundCode || string.IsNullOrEmpty(message.Message))
+            return false;
+
+        var start = message.Message.IndexOf('\'');
+        var end = message.Message.LastIndexOf('\'');
+        if (start < 0 || end <= start + 1)
+            return false;
+
+        return !File.Exists(message.Message.Substring(start + 1, end - start - 1));
+    }
+
+    private void CarryOverOutputFileChanges(Task<BuildResultMessage> buildTask)
+    {
+        if (!buildTask.IsCompletedSuccessfully)
+            return;
+
+        _carriedOverUpdatedOutputFiles.AddRange(buildTask.Result.GetUpdatedOutputFiles());
+        _carriedOverDeletedOutputFiles.AddRange(buildTask.Result.GetDeletedOutputFiles());
+    }
+
+    private void MergeCarriedOverOutputFileChanges(BuildResultMessage buildResult)
+    {
+        if (_carriedOverUpdatedOutputFiles.Count == 0 && _carriedOverDeletedOutputFiles.Count == 0)
+            return;
+
+        var updated = new HashSet<string>(buildResult.GetUpdatedOutputFiles(), StringComparer.OrdinalIgnoreCase);
+        var deleted = new HashSet<string>(buildResult.GetDeletedOutputFiles(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var path in _carriedOverUpdatedOutputFiles)
+        {
+            if (!deleted.Contains(path) && File.Exists(path) && updated.Add(path))
+                buildResult.AddUpdatedOutputFile(path);
+        }
+
+        foreach (var path in _carriedOverDeletedOutputFiles)
+        {
+            if (!updated.Contains(path) && !File.Exists(path) && deleted.Add(path))
+                buildResult.AddDeletedOutputFile(path);
+        }
+
+        _carriedOverUpdatedOutputFiles.Clear();
+        _carriedOverDeletedOutputFiles.Clear();
+    }
 
     private void CompleteInflightBuild() =>
         CompleteBuild(_inflightCompileTarget, GetMsBuildConfiguration(_inflightCompileTarget, _inflightBuildTarget), IsBinLogRequested());
@@ -387,6 +494,9 @@ partial class MsBuildCompilation
     // Must only be called when _currentBuildTask == null and _currentBuildState == null.
     private void DispatchBuild(BuildTarget buildTarget, CompileTarget target, MSBuildCompilationOptions compilationOptions)
     {
+        // Before the build state exists, or the conversion cancels this build
+        RegenerateMissingProjects();
+
         _currentBuildState = new MSBuildCompilationBuildState(CompilerClient);
         _inflightBuildTarget = buildTarget;
         _inflightCompileTarget = target;
@@ -400,7 +510,6 @@ partial class MsBuildCompilation
         // Update deferrable props in parallel before build (defines, references, plugins, search paths, analyzers).
         // If a Build runs before any SetAllScripts populated _globalAnalyzers, fall back to the built-in
         // set so the shared analyzers props isn't written with the built-ins missing.
-        RegenerateMissingProjects();
         var globalAnalyzers = _globalAnalyzers.Length > 0
             ? _globalAnalyzers
             : UnityEditorMSBuildPropsTargetsGeneration.GetBuiltinRoslynAnalyzerPaths();
@@ -428,6 +537,7 @@ partial class MsBuildCompilation
         var buildTask = _currentBuildTask;
         _currentBuildState = null;
         _currentBuildTask = null;
+        _rebuiltForVanishedSources = false;
 
         // Player builds (e.g. BuildAssetBundles) must not touch the editor flag, or entering Play Mode reloads the domain
         var isEditorTarget = IsEditorTarget(target);
@@ -462,6 +572,9 @@ partial class MsBuildCompilation
         // Diagnostics the script updater fixed are not reported; the rebuild reports its own.
         if (IsEditorTarget(target) && TryApplyScriptUpdates(buildResult))
             return EditorCompilation.CompileStatus.Compiling;
+
+        if (isEditorTarget)
+            MergeCarriedOverOutputFileChanges(buildResult);
 
         UnityMSBuildLogger.LogCompilerMessages(buildResult, IsEditorTarget(target), m_ScriptUpdaterMessages);
         if (generateBinLog)
@@ -898,11 +1011,20 @@ partial class MsBuildCompilation
             designTimeExtensions = GetDesignTimeExtensions(),
             playModeTestRunnerEnabled = PlayerSettings.playModeTestRunnerEnabled,
             precompiledAssemblyFileNames = UnityEditorMSBuildPropsTargetsGeneration.GetPrecompiledAssemblyFileNames(EditorUserBuildSettings.activeBuildTarget),
+            allScriptFullPaths = GetPackageScriptFullPaths(allScripts),
+            messages = new List<string>(),
         };
 
         var conversionResult = _converter.Convert(context);
         _globalAnalyzers = conversionResult.GlobalAnalyzers;
         _defineConstraintSymbols = conversionResult.DefineConstraintSymbols;
+
+        // A build in flight read the projects this conversion just rewrote, and on Windows can fail to open one mid-write
+        if (!_converter.LastConvertWasCacheHit && _currentBuildState != null)
+        {
+            _currentBuildState.CancellationTokenSource.Cancel();
+            _requestedBuild = true;
+        }
 
         foreach (var error in context.errors)
         {
@@ -913,6 +1035,25 @@ partial class MsBuildCompilation
         {
             UnityEngine.Debug.LogWarning(warning);
         }
+
+        foreach (var message in context.messages)
+        {
+            Console.WriteLine(message);
+        }
+    }
+
+    private static string[] GetPackageScriptFullPaths(string[] allScripts)
+    {
+        if (allScripts == null)
+            return null;
+
+        var fullPaths = new string[allScripts.Length];
+        for (int i = 0; i < allScripts.Length; i++)
+        {
+            if (allScripts[i].StartsWith("Packages/", StringComparison.Ordinal))
+                fullPaths[i] = AssetPath.GetFullPath(allScripts[i]);
+        }
+        return fullPaths;
     }
 
     // Matches what the IDE packages listed in the csproj before MSBU generated it.
@@ -1218,6 +1359,28 @@ partial class MsBuildCompilation
         foreach (var match in graphBuilder.Match(new[] { ToProjectFullPath(scriptPath) }))
             return match.Key.IsPredefined ? null : match.Key;
         return null;
+    }
+
+    // The converter ignores these asmrefs; like legacy, they are reported when assemblies load rather than on every refresh.
+    public void LogAssemblyDefinitionReferencesWithMissingAssemblies()
+    {
+        if (!EnsureCustomScriptAssemblies())
+            return;
+
+        var assemblyNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var assembly in m_CustomScriptAssemblies)
+        {
+            assemblyNames.Add(assembly.Name);
+        }
+
+        var referencesWithMissingAssemblies = new List<CustomScriptAssemblyReference>();
+        foreach (var asmref in m_CustomScriptAssemblyReferences)
+        {
+            if (string.IsNullOrEmpty(asmref.Reference) || !assemblyNames.Contains(asmref.Reference))
+                referencesWithMissingAssemblies.Add(asmref);
+        }
+
+        EditorCompilationInterface.LogAssemblyDefinitionReferencesWithMissingAssemblies(referencesWithMissingAssemblies);
     }
 
     private static string GetProjectDirectory() => Directory.GetParent(Application.dataPath).FullName;

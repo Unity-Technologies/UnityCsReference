@@ -68,7 +68,7 @@ namespace UnityEditor.Presets
 
         internal extern bool IsCoupled();
 
-        public extern bool CanBeAppliedTo(Object target);
+        public extern bool CanBeAppliedTo([AcceptsDataComponent] Object target);
 
         // Components returned by this method will have their GameObject hideFlags set with DontAllowDestruction.
         // The HideFlags must be set to HideFlags.None before calling Destroy or DestroyImmediate on it.
@@ -77,7 +77,7 @@ namespace UnityEditor.Presets
         internal extern string[] GetTypeExcludedProperties();
 
         [FreeFunction("GetDefaultPresetsForObject")]
-        public static extern Preset[] GetDefaultPresetsForObject([NotNull] Object target);
+        public static extern Preset[] GetDefaultPresetsForObject([NotNull][AcceptsDataComponent] Object target);
 
         [Obsolete("Use GetDefaultPresetsForObject to get the full ordered list of default Presets that would be applied to that Object")]
         public static Preset GetDefaultForObject(Object target)

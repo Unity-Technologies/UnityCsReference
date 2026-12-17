@@ -762,7 +762,8 @@ namespace UnityEditorInternal
                 // Collect all the names and record how many times the same name is used.
                 foreach (Component comp in comps)
                 {
-                    if (comp == null)
+                    // A data component has no methods to call
+                    if (comp == null || comp.isDataComponent)
                         continue;
 
                     var duplicateIndex = 0;
@@ -773,7 +774,7 @@ namespace UnityEditorInternal
 
                 foreach (Component comp in comps)
                 {
-                    if (comp == null)
+                    if (comp == null || comp.isDataComponent)
                         continue;
 
                     var compType = comp.GetType();

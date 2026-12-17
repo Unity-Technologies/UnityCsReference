@@ -234,7 +234,7 @@ namespace UnityEngine.UIElements.StyleSheets
             },
                         {
                 "grid-column",
-                "<integer> [ / [ <integer> | span <integer> ] ]? | span <integer>"
+                "[ auto | <integer> | span <integer> ] [ / [ auto | <integer> | span <integer> ] ]?"
             },
                         {
                 "grid-column-end",
@@ -246,7 +246,7 @@ namespace UnityEngine.UIElements.StyleSheets
             },
                         {
                 "grid-row",
-                "<integer> [ / [ <integer> | span <integer> ] ]? | span <integer>"
+                "[ auto | <integer> | span <integer> ] [ / [ auto | <integer> | span <integer> ] ]?"
             },
                         {
                 "grid-row-end",
@@ -572,7 +572,7 @@ namespace UnityEngine.UIElements.StyleSheets
             },
                         {
                 "ratio",
-                "<number [0,∞]>"
+                "<number [0,∞]> [ / <number [0,∞]> ]?"
             }
                 };
     }

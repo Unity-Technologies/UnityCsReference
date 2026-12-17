@@ -63,7 +63,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public CreateSubgraphCommand()
         {
-            UndoString = "Create Asset Subgraph";
+            UndoString = L10n.Tr("Create Asset Subgraph", null);
         }
 
         /// <summary>
@@ -232,7 +232,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public CreateLocalSubgraphFromSelectionCommand()
         {
-            UndoString = "Create Local Subgraph";
+            UndoString = L10n.Tr("Create Local Subgraph", null);
         }
 
         /// <summary>
@@ -376,7 +376,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public CreateSubgraphNodeFromExistingGraphCommand()
         {
-            UndoString = "Create Subgraph node from graph";
+            UndoString = L10n.Tr("Create Subgraph node from graph", null);
         }
 
         /// <summary>
@@ -455,7 +455,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ConvertAssetToLocalSubgraphCommand()
         {
-            UndoString = "Unpack To Local Subgraph";
+            UndoString = L10n.Tr("Unpack To Local Subgraph", null);
         }
 
         /// <summary>
@@ -539,7 +539,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ConvertLocalToAssetSubgraphCommand()
         {
-            UndoString = "Convert Local To Asset Subgraph";
+            UndoString = L10n.Tr("Convert Local To Asset Subgraph", null);
         }
 
         /// <summary>
@@ -648,14 +648,12 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public Vector2 Position;
 
-        static readonly string k_UndoString = "Expand Subgraph";
-
         /// <summary>
         /// Initializes a new <see cref="ExpandSubgraphCommand"/>.
         /// </summary>
         public ExpandSubgraphCommand()
         {
-            UndoString = k_UndoString;
+            UndoString = L10n.Tr("Expand Subgraph", null);
         }
 
         /// <summary>

@@ -148,7 +148,7 @@ namespace UnityEditor.Networking
                 if (record.state == WebRequestProfilerState.InFlight)
                     ++status.inFlightCount;
 
-                if (record.source == WebRequestProfilerSource.HttpClient)
+                if (IsHttpClient(record.source))
                     status.httpClientSourcePresent = true;
             }
 
@@ -195,7 +195,7 @@ namespace UnityEditor.Networking
             if (filter.state.HasValue && record.state != filter.state.Value)
                 return false;
 
-            if (filter.source.HasValue && record.source != filter.source.Value)
+            if (filter.source.HasValue && IsHttpClient(record.source) != IsHttpClient(filter.source.Value))
                 return false;
 
             if (filter.failedOnly && record.state != WebRequestProfilerState.Failed)
@@ -364,6 +364,11 @@ namespace UnityEditor.Networking
         }
 
         public const string UnknownHost = "(unknown)";
+
+        internal static bool IsHttpClient(WebRequestProfilerSource source)
+        {
+            return source != WebRequestProfilerSource.UnityWebRequest;
+        }
 
         public static string HostOf(string url)
         {

@@ -170,7 +170,12 @@ namespace Unity.Entities
         public void PrefetchNext()
         {
             if (Hint.Likely(ChunkIndexInArchetype + 1 < m_ArchetypeChunkCount))
-                Unity.Burst.Intrinsics.Common.Prefetch(&EntityComponentStore.PerChunkArray.ChunkData[(*m_ArchetypeChunks)[ChunkIndexInArchetype + 1]], Unity.Burst.Intrinsics.Common.ReadWrite.Read);
+            {
+                fixed (EntityComponentStore.PerChunkArray.PerChunkData* perChunkData = &EntityComponentStore.PerChunkArray.ChunkData[(*m_ArchetypeChunks)[ChunkIndexInArchetype + 1]])
+                {
+                    Unity.Burst.Intrinsics.Common.Prefetch(perChunkData, Unity.Burst.Intrinsics.Common.ReadWrite.Read);
+                }
+            }
         }
     }
 }

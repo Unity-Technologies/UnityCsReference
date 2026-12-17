@@ -75,6 +75,7 @@ namespace Unity.Entities
             values[i++] = (int)((byte*)&perChunkData.Archetype - perChunkDataStart);
             values[i++] = (int)((byte*)&perChunkData.EntityCount - perChunkDataStart);
             values[i++] = (int)((byte*)&perChunkData.ListIndex - perChunkDataStart);
+            values[i++] = EntityComponentStore.PerChunkArray.GetInitializedOffsetForStructMatchCheck();
             values[i++] = EntityComponentStore.PerChunkArray.GetPerChunkDataOffsetForStructMatchCheck();
 
             var map = default(HashMapHelper<int>);

@@ -177,6 +177,11 @@ namespace UnityEngine.TextCore
             return compared == currentLength;
         }
 
+        public ReadOnlySpan<char> AsReadOnlySpan()
+        {
+            return m_Length == 0 ? ReadOnlySpan<char>.Empty : m_Buffer.AsReadOnlySpan().Slice(0, m_Length);
+        }
+
         public string Materialize()
         {
             if (m_Length == 0)

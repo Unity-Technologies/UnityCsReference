@@ -384,6 +384,23 @@ internal class StitchedEvents : IDisposable
         return m_continuationToHead.TryGetValue(new EventRef { frameCacheIndex = frameCacheIndex, eventIndex = eventIndex }.key, out head);
     }
 
+    internal bool TryGetContinuationInFrame(EventRef head, int frameCacheIndex, out EventRef continuation)
+    {
+        m_handle.Complete();
+
+        foreach (var pair in m_continuationToHead)
+        {
+            if (pair.Value.Equals(head) && (int)(pair.Key >> 32) == frameCacheIndex)
+            {
+                continuation = new EventRef { frameCacheIndex = frameCacheIndex, eventIndex = (int)(pair.Key & 0xFFFFFFFFL) };
+                return true;
+            }
+        }
+
+        continuation = default;
+        return false;
+    }
+
     /// <summary>
     /// End time of the event in milliseconds from the start of its own frame. For a stitched head this is the
     /// end of its last continuation.

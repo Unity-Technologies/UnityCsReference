@@ -3,6 +3,7 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -53,19 +54,15 @@ namespace UnityEditor
         {
             private readonly Func<Enum, bool> validArch;
             private EditorPluginOSArchitecture currentOS;
-            private readonly GUIContent[] m_ArchitectureNames;
+            EditorPluginCPUArchitecture[] m_Architectures;
+            GUIContent[] m_ArchitectureNames;
 
             public CPUProperty(GUIContent name, string key, EditorPluginCPUArchitecture defaultValue, Func<Enum, bool> validArch)
                 : base(name, key, defaultValue, BuildPipeline.GetEditorTargetName())
             {
                 this.validArch = validArch;
                 this.currentOS = EditorPluginOSArchitecture.AnyOS;
-                int enumLength = Enum.GetNames(typeof(EditorPluginCPUArchitecture)).Length;
-                m_ArchitectureNames = new GUIContent[enumLength];
-                for (int i = 0; i < enumLength; i++)
-                {
-                    m_ArchitectureNames[i] = L10n.TextContent(GetArchitectureName(currentOS, (EditorPluginCPUArchitecture)i), null, null, null);
-                }
+                RebuildArchitectureList(false);
             }
 
             internal override void Reset(PluginImporterInspector inspector)
@@ -83,11 +80,11 @@ namespace UnityEditor
             {
                 EditorGUILayout.BeginHorizontal();
                 EditorGUI.BeginChangeCheck();
-                int selectedIndex = (int)GetCurrentArchitecture(inspector);
+                int selectedIndex = Array.IndexOf(m_Architectures, GetCurrentArchitecture(inspector));
                 selectedIndex = EditorGUILayout.Popup(name, selectedIndex, m_ArchitectureNames);
-                if (EditorGUI.EndChangeCheck())
+                if (EditorGUI.EndChangeCheck() && selectedIndex >= 0)
                 {
-                    value = (EditorPluginCPUArchitecture)selectedIndex;
+                    value = m_Architectures[selectedIndex];
                 }
                 EditorGUILayout.EndHorizontal();
             }
@@ -104,14 +101,33 @@ namespace UnityEditor
 
             public void UpdateArchitectureNames(EditorPluginOSArchitecture osValue)
             {
-                if (currentOS != osValue)
+                // show x86_64 on macOS if the value was already serialized
+                // otherwise don't include this option because Intel arch is not supported on macOS anymore
+                var includeMacOSIntel = osValue == EditorPluginOSArchitecture.OSX &&
+                    value as EditorPluginCPUArchitecture? == EditorPluginCPUArchitecture.x86_64;
+                var listsMacOSIntel = currentOS == EditorPluginOSArchitecture.OSX &&
+                    Array.IndexOf(m_Architectures, EditorPluginCPUArchitecture.x86_64) >= 0;
+                if (currentOS != osValue || includeMacOSIntel != listsMacOSIntel)
                 {
-                    int enumLength = Enum.GetNames(typeof(EditorPluginCPUArchitecture)).Length;
-                    for (int i = 0; i < enumLength; i++)
-                    {
-                        m_ArchitectureNames[i] = L10n.TextContent(GetArchitectureName(osValue, (EditorPluginCPUArchitecture)i), null, null, null);
-                    }
                     currentOS = osValue;
+                    RebuildArchitectureList(includeMacOSIntel);
+                }
+            }
+
+            void RebuildArchitectureList(bool includeMacOSIntel)
+            {
+                var architectures = new List<EditorPluginCPUArchitecture>();
+                foreach (EditorPluginCPUArchitecture architecture in Enum.GetValues(typeof(EditorPluginCPUArchitecture)))
+                {
+                    if (IsSupportedArchitecture(currentOS, architecture) || (includeMacOSIntel && architecture == EditorPluginCPUArchitecture.x86_64))
+                        architectures.Add(architecture);
+                }
+
+                m_Architectures = architectures.ToArray();
+                m_ArchitectureNames = new GUIContent[m_Architectures.Length];
+                for (int i = 0; i < m_Architectures.Length; i++)
+                {
+                    m_ArchitectureNames[i] = L10n.TextContent(GetArchitectureName(currentOS, m_Architectures[i]), null, null, null);
                 }
             }
 
@@ -132,6 +148,11 @@ namespace UnityEditor
                         throw new NotSupportedException("Unknown EditorPluginCPUArchitecture value: " + architecture);
                 }
             }
+        }
+
+        static bool IsSupportedArchitecture(EditorPluginOSArchitecture os, EditorPluginCPUArchitecture architecture)
+        {
+            return os != EditorPluginOSArchitecture.OSX || architecture != EditorPluginCPUArchitecture.x86_64;
         }
 
         private CPUProperty editorCPUProperty;
@@ -160,6 +181,14 @@ namespace UnityEditor
 
                 hasModified = true;
             }
+
+            if ((EditorPluginOSArchitecture)editorOSProperty.value == EditorPluginOSArchitecture.OSX &&
+                editorCPUProperty.value as EditorPluginCPUArchitecture? == EditorPluginCPUArchitecture.x86_64)
+            {
+                EditorGUILayout.HelpBox(L10n.Tr("This plug-in was set to the Intel 64-bit CPU architecture, " +
+                                                "which macOS no longer supports, so the Editor doesn't load it. " +
+                                                "To use this plug-in on macOS, rebuild it for Apple silicon.", null), MessageType.Warning);
+            }
         }
 
         private bool CanSelectArch(Enum value)
@@ -173,7 +202,7 @@ namespace UnityEditor
                     return arch == EditorPluginCPUArchitecture.AnyCPU;
                 case EditorPluginOSArchitecture.OSX:
                 case EditorPluginOSArchitecture.Windows:
-                    return true;
+                    return IsSupportedArchitecture(os, arch);
                 case EditorPluginOSArchitecture.Linux:
                     return arch != EditorPluginCPUArchitecture.ARM64;
                 default:

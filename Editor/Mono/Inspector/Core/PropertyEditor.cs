@@ -1080,7 +1080,11 @@ namespace UnityEditor
             if (sourceGo == null)
                 return;
 
-            m_ComponentsInPrefabSource = sourceGo.GetComponents<Component>();
+            // Removed data components are tracked in m_RemovedDataComponents
+            var componentsInPrefabSource = new List<Component>();
+            sourceGo.GetComponents(componentsInPrefabSource);
+            componentsInPrefabSource.RemoveAll(component => component is { isDataComponent: true });
+            m_ComponentsInPrefabSource = componentsInPrefabSource.ToArray();
             Component[] actuallyRemovedComponents = PrefabUtility.GetRemovedComponents(PrefabUtility.GetPrefabInstanceHandle(go));
             var removedComponentsList = PrefabOverridesUtility.GetRemovedComponentsForSingleGameObject(go);
             for (int i = 0; i < removedComponentsList.Count; i++)
@@ -2969,6 +2973,7 @@ namespace UnityEditor
             Editor editor = GetEditorAcceptingNewComponents(editors);
             if (editor != null)
             {
+                GUILayout.Space(9);
                 EditorGUILayout.BeginHorizontal(GUIContent.none, GUIStyle.none, GUILayout.Height(kAddComponentButtonHeight));
                 {
                     GUILayout.FlexibleSpace();

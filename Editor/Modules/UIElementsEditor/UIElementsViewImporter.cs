@@ -26,7 +26,7 @@ namespace UnityEditor.UIElements
     // Make sure UXML is imported after assets than can be addressed in USS
     [VisibleToOtherModules("UnityEditor.UIBuilderModule")]
     [HelpURL("UIE-VisualTree-landing")]
-    [ScriptedImporter(version: 36, ext: "uxml", importQueueOffset: 1102)]
+    [ScriptedImporter(version: 37, ext: "uxml", importQueueOffset: 1102)]
     [ExcludeFromPreset]
     internal class UIElementsViewImporter : ScriptedImporter
     {
@@ -166,8 +166,8 @@ namespace UnityEditor.UIElements
         {
             if (m_Context != null)
             {
-                var error = FormatError(code, errorType, xmlLineInfo, context);
-                m_Context.LogImportWarning(error);
+                var error = FormatError(assetPath, code, errorType, xmlLineInfo, context);
+                m_Context.LogImportWarning(error, assetPath, xmlLineInfo?.LineNumber ?? 0);
             }
 
             if (asset != null)
@@ -178,20 +178,20 @@ namespace UnityEditor.UIElements
         {
             if (m_Context != null)
             {
-                var error = FormatError(code, errorType, xmlLineInfo, context);
-                m_Context.LogImportError(error);
+                var error = FormatError(assetPath, code, errorType, xmlLineInfo, context);
+                m_Context.LogImportError(error, assetPath, xmlLineInfo?.LineNumber ?? 0);
             }
 
             if (asset != null)
                 asset.importedWithErrors = true;
         }
 
-        public static string FormatError(ImportErrorCode code, ImportErrorType error, IXmlLineInfo xmlLineInfo, object context)
+        public static string FormatError(string assetPath, ImportErrorCode code, ImportErrorType error, IXmlLineInfo xmlLineInfo, object context)
         {
             string message = ErrorMessage(code);
             string lineInfo = xmlLineInfo == null ? ""
                 : string.Format(" ({0},{1})", xmlLineInfo.LineNumber, xmlLineInfo.LinePosition);
-            return string.Format("{0}: {1} - {2}", lineInfo, error,
+            return string.Format("{0}{1}: {2} - {3}", assetPath, lineInfo, error,
                 string.Format(message, context == null ? "<null>" : context.ToString()));
         }
 
@@ -368,7 +368,7 @@ namespace UnityEditor.UIElements
                         vta,
                         ImportErrorType.Semantic,
                         ImportErrorCode.InvalidCssInStyleAttribute,
-                        msg,
+                        e.message,
                         null);
                 }
             }
@@ -567,7 +567,7 @@ namespace UnityEditor.UIElements
                     else
                     {
                         // There is no AssetImportContext here so we have to log the error directly
-                        var error = FormatError(ImportErrorCode.TemplateHasCircularDependency, ImportErrorType.Semantic, templateNode, projectRelativePath);
+                        var error = FormatError(assetPath, ImportErrorCode.TemplateHasCircularDependency, ImportErrorType.Semantic, templateNode, projectRelativePath);
                         Debug.LogError(error);
                     }
 

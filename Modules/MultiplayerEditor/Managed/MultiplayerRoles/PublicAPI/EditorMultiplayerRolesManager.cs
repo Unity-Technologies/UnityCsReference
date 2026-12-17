@@ -229,7 +229,8 @@ namespace Unity.Multiplayer.Editor
 
         internal static bool ShouldStrip(MultiplayerRoleFlags activeMask, Component component)
         {
-            if (!EnableMultiplayerRoles)
+            // A data component has no multiplayer role, as in native stripping
+            if (!EnableMultiplayerRoles || component.isDataComponent)
                 return false;
 
             return (activeMask & GetMultiplayerRoleMaskForComponent(component)) == 0 ||

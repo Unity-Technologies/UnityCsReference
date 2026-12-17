@@ -10,7 +10,7 @@ using Debug = Unity.Scripting.LowLevel.Debug;
 
 namespace Unity.Entities
 {
-    static unsafe class SceneEntityBridge
+    static unsafe partial class SceneEntityBridge
     {
         // The id is the scene's handle and holds no Object, so destroy/dispose detaches it instead of releasing it
         public struct IsScene : IComponentData {}

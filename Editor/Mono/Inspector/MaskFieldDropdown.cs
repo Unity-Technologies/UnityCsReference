@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace UnityEditor
 {
-    internal class MaskFieldDropDown : PopupWindowContent
+    internal class MaskFieldDropDown : EditorGUIDropdownMenu
     {
         internal const int m_LayerCount = 32;
 
@@ -34,13 +34,13 @@ namespace UnityEditor
         bool m_SingleSelection = false;
         EditorUtility.SelectMenuItemFunction m_MaskChangeCallback;
 
-        float m_windowSize = 100.0f;
         public MaskFieldDropDown(SerializedProperty property)
         {
             m_SerializedProperty = property;
             m_Targets = property.serializedObject.targetObjects;
             m_PropertyName = property.propertyPath;
             m_SingleSelection = false;
+            CloseMenuOnClick = false;
         }
 
         public MaskFieldDropDown(string[] optionNames, int[] optionMaskValues, int mask, EditorUtility.SelectMenuItemFunction maskChangeCallback)
@@ -87,6 +87,7 @@ namespace UnityEditor
 
             m_SingleSelection = true;
             m_MaskChangeCallback = maskChangeCallback;
+            CloseMenuOnClick = false;
 
             m_AllLayersMask = 0;
             foreach (var val in optionMaskValues)
@@ -103,132 +104,23 @@ namespace UnityEditor
 
         public override Vector2 GetWindowSize()
         {
-            var rowCount = m_FlagValues == null ? m_OptionNames.Length + 2 : m_OptionNames.Length;
-            return new Vector2(m_windowSize, (EditorGUI.kSingleLineHeight + 2) * rowCount);
-        }
-
-        void DrawEverythingOrNothingSelectedToggle(bool state, string label, GUIStyle style, int value)
-        {
-            var guiRect = EditorGUILayout.GetControlRect(false, EditorGUI.kSingleLineHeight);
-            guiRect.width = GetWindowSize().x;
-            guiRect.x = 0;
-            DrawListBackground(guiRect, value == 0);
-            EditorGUI.BeginChangeCheck();
-            GUI.Toggle(guiRect, state, label, style);
-            if (EditorGUI.EndChangeCheck())
-            {
-                m_SerializedProperty.intValue = value;
-                m_SerializedProperty.serializedObject.ApplyModifiedProperties();
-                m_SerializedProperty.serializedObject.SetIsDifferentCacheDirty();
-                m_SerializedProperty.serializedObject.Update();
-
-                var valueToPopulate = value == 0 ? SelectionModes.None : SelectionModes.All;
-                m_SelectionMatch = new SelectionModes[m_LayerCount];
-                Array.Fill(m_SelectionMatch, valueToPopulate);
-            }
-        }
-
-        private void DrawListBackground(Rect rect, bool even)
-        {
-            GUIStyle backgroundStyle = even ? Styles.listEvenBg : Styles.listOddBg;
-            GUI.Label(rect, GUIContent.none, backgroundStyle);
-        }
-
-        void DrawGUIForArrays()
-        {
-            for (int i = 0; i < m_OptionNames.Length; i++)
-            {
-                bool toggleVal = (m_SelectionMaskValues[0] & m_OptionMaskValues[i]) == m_OptionMaskValues[i];
-                if ((m_SelectionMaskValues[0] != 0 && i == 0) || m_SelectionMaskValues[0] != -1 && i == 1)
-                    toggleVal = false;
-
-                // Check for m_AllLayerMask != 0 was added to cover a case when we have only the first defined Layer, Everything and Nothing.
-                // In this case optionMaskValues when Everything select it will contain [0, -1, 0] and m_AllLayerMask will be 0 when we populate it in the constructor.
-                // So when we click on Nothing we will get 0 but we will continue to show Everything as checked.
-                if((m_SelectionMaskValues[0] == m_AllLayersMask) && i == 1 && m_AllLayersMask != 0 && m_AutoSelectEverything)
-                    toggleVal = true;
-
-                var guiRect = EditorGUILayout.GetControlRect(false, EditorGUI.kSingleLineHeight);
-                guiRect.width = GetWindowSize().x;
-                guiRect.x = 0;
-                DrawListBackground(guiRect, i % 2 == 0);
-
-                EditorGUI.BeginChangeCheck();
-                bool value = GUI.Toggle(guiRect, toggleVal, m_OptionNames[i], Styles.menuItem);
-                if (EditorGUI.EndChangeCheck())
-                {
-                    m_SelectionMaskValues[0] = m_OptionMaskValues[i];
-                    var oldMaskValues = (uint[])m_OptionMaskValues.Clone();
-                    MaskFieldGUI.CalculateMaskValues(m_SelectionMaskValues[0], m_FlagValues, ref m_OptionMaskValues);
-
-                    // If all flag options are selected the mask becomes everythingValue to be consistent with the "Everything" option
-                    // oldMaskValues[i] == (uint)m_AllLayersMask && i == 0 && m_OptionNames[0] != "Nothing" is for case when we clicked nothing and only have the first layer defined.
-                    // It will invert Nothing to Everything if we don't double-check it for Nothing separately.
-                    // Check comment above to see the math why we need it separately.
-                    if ((oldMaskValues[i] == (uint)m_AllLayersMask && i != 0
-                        || oldMaskValues[i] == (uint)m_AllLayersMask && i == 0 && m_OptionNames[0] != "Nothing") && m_AutoSelectEverything)
-                        oldMaskValues[i] = ~0u;
-
-                    m_MaskChangeCallback.Invoke(oldMaskValues, null, i);
-                }
-            }
+            var size = base.GetWindowSize();
+            size.x = Mathf.Clamp(size.x, 100, Screen.currentResolution.width * 0.95f);
+            return size;
         }
 
         public override void OnGUI(Rect rect)
         {
-            if (Event.current.type == EventType.MouseMove)
-                Event.current.Use();
-
-            if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
-            {
-                editorWindow.Close();
-                GUIUtility.ExitGUI();
-            }
-
-            if (m_SingleSelection)
-            {
-                DrawGUIForArrays();
-                return;
-            }
-
-            if (!m_SerializedProperty.isValid)
+            if (!m_SingleSelection && !m_SerializedProperty.isValid)
             {
                 var serializedObject = new SerializedObject(m_Targets);
                 m_SerializedProperty = serializedObject.FindProperty(m_PropertyName);
             }
 
-            if (m_SerializedProperty.propertyType != SerializedPropertyType.LayerMask)
+            if (!m_SingleSelection && m_SerializedProperty.propertyType != SerializedPropertyType.LayerMask)
                 return;
 
-            var isNothing = m_SerializedProperty.intValue == 0;
-            var isEverything = m_SerializedProperty.intValue == -1;
-
-            GUILayout.Space(2);
-
-            var toggleStyle = m_SerializedProperty.hasMultipleDifferentValues && isNothing ? Styles.menuItemMixed : Styles.menuItem;
-            DrawEverythingOrNothingSelectedToggle(isNothing, "Nothing", toggleStyle, 0);
-            toggleStyle = m_SerializedProperty.hasMultipleDifferentValues && isEverything ? Styles.menuItemMixed : Styles.menuItem;
-            DrawEverythingOrNothingSelectedToggle(isEverything, "Everything", toggleStyle, -1);
-
-            for (int i = 0; i < m_OptionNames.Length; i++)
-            {
-                var index = (int)Math.Log((uint) m_OptionMaskValues[i], 2);
-                bool toggleVal = m_SelectionMatch[index] == SelectionModes.All || m_SelectionMatch[index] == SelectionModes.Mixed ? true : false;
-                toggleStyle = m_SelectionMatch[index] == SelectionModes.Mixed ? Styles.menuItemMixed : Styles.menuItem;
-
-                EditorGUI.BeginChangeCheck();
-                var guiRect = EditorGUILayout.GetControlRect(false, EditorGUI.kSingleLineHeight);
-                guiRect.width = GetWindowSize().x;
-                guiRect.x = 0;
-                DrawListBackground(guiRect, i % 2 == 0);
-                var value = GUI.Toggle(guiRect, toggleVal, m_OptionNames[i], toggleStyle);
-
-                if (EditorGUI.EndChangeCheck())
-                {
-                    m_SelectionMatch[index] = value ? SelectionModes.All : SelectionModes.None;
-                    ChangeMaskValues(index, value);
-                }
-            }
+            base.OnGUI(rect);
         }
 
         void ChangeMaskValues(int maskIndex, bool add)
@@ -283,15 +175,102 @@ namespace UnityEditor
                     m_AllLayersMask |= m_OptionMaskValues[i];
             }
 
-            for (int i = 0; i < m_OptionNames.Length; i++)
+            if (m_SingleSelection)
             {
-                var size = Styles.menuItem.CalcSize(new GUIContent(m_OptionNames[i]));
-                if (size.x > m_windowSize)
-                    m_windowSize = size.x;
+                // Array/callback mode: Nothing, Everything and all flag items are already in m_OptionNames.
+                for (int i = 0; i < m_OptionNames.Length; i++)
+                {
+                    int idx = i;
+                    AddItem(
+                        m_OptionNames[idx],
+                        isChecked: () => ComputeArrayToggleVal(idx),
+                        isMixed: () => false,
+                        action: () => OnArrayItemClicked(idx));
+                }
             }
-            m_windowSize = Mathf.Clamp(m_windowSize, 100, Screen.currentResolution.width * 0.95f);
+            else
+            {
+                // SerializedProperty mode (layer mask).
+                AddItem("Nothing",
+                    isChecked: () => m_SerializedProperty.intValue == 0,
+                    isMixed: () => m_SerializedProperty.hasMultipleDifferentValues && m_SerializedProperty.intValue == 0,
+                    action: () =>
+                    {
+                        m_SerializedProperty.intValue = 0;
+                        m_SerializedProperty.serializedObject.ApplyModifiedProperties();
+                        m_SerializedProperty.serializedObject.SetIsDifferentCacheDirty();
+                        m_SerializedProperty.serializedObject.Update();
+                        m_SelectionMatch = new SelectionModes[m_LayerCount];
+                        Array.Fill(m_SelectionMatch, SelectionModes.None);
+                    });
+
+                AddItem("Everything",
+                    isChecked: () => m_SerializedProperty.intValue == -1,
+                    isMixed: () => m_SerializedProperty.hasMultipleDifferentValues && m_SerializedProperty.intValue == -1,
+                    action: () =>
+                    {
+                        m_SerializedProperty.intValue = -1;
+                        m_SerializedProperty.serializedObject.ApplyModifiedProperties();
+                        m_SerializedProperty.serializedObject.SetIsDifferentCacheDirty();
+                        m_SerializedProperty.serializedObject.Update();
+                        m_SelectionMatch = new SelectionModes[m_LayerCount];
+                        Array.Fill(m_SelectionMatch, SelectionModes.All);
+                    });
+
+                for (int i = 0; i < m_OptionNames.Length; i++)
+                {
+                    int idx = i;
+                    AddItem(
+                        m_OptionNames[idx],
+                        isChecked: () =>
+                        {
+                            int index = (int)Math.Log((uint)m_OptionMaskValues[idx], 2);
+                            return m_SelectionMatch[index] is SelectionModes.All or SelectionModes.Mixed;
+                        },
+                        isMixed: () =>
+                        {
+                            int index = (int)Math.Log((uint)m_OptionMaskValues[idx], 2);
+                            return m_SelectionMatch[index] == SelectionModes.Mixed;
+                        },
+                        action: () =>
+                        {
+                            int index = (int)Math.Log((uint)m_OptionMaskValues[idx], 2);
+                            bool newValue = !(m_SelectionMatch[index] is SelectionModes.All or SelectionModes.Mixed);
+                            m_SelectionMatch[index] = newValue ? SelectionModes.All : SelectionModes.None;
+                            ChangeMaskValues(index, newValue);
+                        });
+                }
+            }
 
             Undo.undoRedoEvent += OnUndoRedoPerformed;
+        }
+
+        // Mirrors the toggle-state logic from the former DrawGUIForArrays.
+        bool ComputeArrayToggleVal(int i)
+        {
+            bool toggleVal = (m_SelectionMaskValues[0] & m_OptionMaskValues[i]) == m_OptionMaskValues[i];
+            if ((m_SelectionMaskValues[0] != 0 && i == 0) || (m_SelectionMaskValues[0] != -1 && i == 1))
+                toggleVal = false;
+            // Check for m_AllLayersMask != 0 covers the case where only the first layer is defined:
+            // optionMaskValues for Everything contains [0, -1, 0] and m_AllLayersMask is 0, so clicking
+            // Nothing would incorrectly show Everything as checked without this guard.
+            if (m_SelectionMaskValues[0] == m_AllLayersMask && i == 1 && m_AllLayersMask != 0 && m_AutoSelectEverything)
+                toggleVal = true;
+            return toggleVal;
+        }
+
+        void OnArrayItemClicked(int i)
+        {
+            m_SelectionMaskValues[0] = m_OptionMaskValues[i];
+            var oldMaskValues = (uint[])m_OptionMaskValues.Clone();
+            MaskFieldGUI.CalculateMaskValues(m_SelectionMaskValues[0], m_FlagValues, ref m_OptionMaskValues);
+            // If all flag options are selected the mask becomes everythingValue to be consistent with the "Everything" option.
+            // The second condition handles the edge case where clicking Nothing on a single-layer project would
+            // invert to Everything — the m_OptionNames[0] != "Nothing" guard prevents that.
+            if ((oldMaskValues[i] == (uint)m_AllLayersMask && i != 0
+                || oldMaskValues[i] == (uint)m_AllLayersMask && i == 0 && m_OptionNames[0] != "Nothing") && m_AutoSelectEverything)
+                oldMaskValues[i] = ~0u;
+            m_MaskChangeCallback.Invoke(oldMaskValues, null, i);
         }
 
         public override void OnClose()
@@ -308,7 +287,7 @@ namespace UnityEditor
         }
     }
 
-    internal class StaticFieldDropdown : PopupWindowContent
+    internal class StaticFieldDropdown : EditorGUIDropdownMenu
     {
         #pragma warning disable CS0618
         const int k_LegacyUmbraFlags = (int)(StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
@@ -327,71 +306,14 @@ namespace UnityEditor
         {
             var so = new SerializedObject(targetObjects);
             m_SerializedProperty = so.FindProperty(propertyPath);
-        }
-
-        public override Vector2 GetWindowSize()
-        {
-            var size = Styles.menuItem.CalcSize(new GUIContent("Off Mesh Link Generation"));
-            return new Vector2(size.x, size.y * (m_OptionCount + 2) + 2);
-        }
-
-        void DrawEverythingOrNothingSelectedToggle(bool state, string label, GUIStyle style, bool changedTo)
-        {
-            EditorGUI.BeginChangeCheck();
-            GUILayout.Toggle(state, label, style);
-            if (EditorGUI.EndChangeCheck())
-            {
-                ChangeMaskValues(int.MaxValue, changedTo);
-                var valueToPopulate = changedTo ? SelectionModes.All : SelectionModes.None;
-                m_SelectionMatch = new SelectionModes[m_OptionCount];
-                Array.Fill(m_SelectionMatch, valueToPopulate);
-            }
+            CloseMenuOnClick = false;
         }
 
         public override void OnGUI(Rect rect)
         {
-            if (Event.current.type == EventType.MouseMove)
-                Event.current.Use();
-
             if (m_SerializedProperty.propertyType != SerializedPropertyType.Integer)
                 return;
-
-            if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
-            {
-                editorWindow.Close();
-                GUIUtility.ExitGUI();
-            }
-
-            var isNothing = m_SerializedProperty.intValue == 0;
-            var isEverything = ((uint)m_SerializedProperty.intValue & m_AllLayersMask) == m_AllLayersMask;
-
-            GUILayout.Space(Styles.menuItem.margin.bottom);
-
-            var toggleStyle = m_SerializedProperty.hasMultipleDifferentValues && isNothing ? Styles.menuItemMixed : Styles.menuItem;
-            DrawEverythingOrNothingSelectedToggle(isNothing, "Nothing", toggleStyle, false);
-            toggleStyle = m_SerializedProperty.hasMultipleDifferentValues && isEverything ? Styles.menuItemMixed : Styles.menuItem;
-            DrawEverythingOrNothingSelectedToggle(isEverything, "Everything", toggleStyle, true);
-
-            for (int i = 0; i < m_OptionCount; i++)
-            {
-                bool toggleVal = m_SelectionMatch[i] == SelectionModes.All || m_SelectionMatch[i] == SelectionModes.Mixed ? true : false;
-                toggleStyle = m_SelectionMatch[i] == SelectionModes.Mixed ? Styles.menuItemMixed : Styles.menuItem;
-
-                EditorGUI.BeginChangeCheck();
-                int flagIndex = (int)Math.Pow(2, i);
-                bool isDeprecated = !m_FunctioningOptions.Contains(flagIndex);
-
-                using (new EditorGUI.DisabledScope(isDeprecated))
-                {
-                    var value = GUILayout.Toggle(toggleVal, new GUIContent(m_OptionNames[i], (isDeprecated)?"This static value has been deprecated.":""), toggleStyle);
-
-                    if (EditorGUI.EndChangeCheck())
-                    {
-                        m_SelectionMatch[i] = value ? SelectionModes.All : SelectionModes.None;
-                        ChangeMaskValues(flagIndex, value);
-                    }
-                }
-            }
+            base.OnGUI(rect);
         }
 
         void ChangeMaskValues(int maskIndex, bool add)
@@ -407,7 +329,6 @@ namespace UnityEditor
             m_SerializedProperty.serializedObject.ApplyModifiedProperties();
             m_SerializedProperty.serializedObject.SetIsDifferentCacheDirty();
             m_SerializedProperty.serializedObject.Update();
-            editorWindow.Repaint();
         }
 
         public override void OnOpen()
@@ -453,6 +374,56 @@ namespace UnityEditor
             }
 
             GetMultiSelectionValues(m_SerializedProperty, out m_SelectionMaskValues, out m_SelectionMatch, m_OptionCount);
+
+            AddItem("Nothing",
+                isChecked: () => m_SerializedProperty.intValue == 0,
+                isMixed: () => m_SerializedProperty.hasMultipleDifferentValues && m_SerializedProperty.intValue == 0,
+                action: () =>
+                {
+                    ChangeMaskValues(int.MaxValue, false);
+                    m_SelectionMatch = new SelectionModes[m_OptionCount];
+                    Array.Fill(m_SelectionMatch, SelectionModes.None);
+                });
+
+            AddItem("Everything",
+                isChecked: () => ((uint)m_SerializedProperty.intValue & m_AllLayersMask) == m_AllLayersMask,
+                isMixed: () => m_SerializedProperty.hasMultipleDifferentValues && ((uint)m_SerializedProperty.intValue & m_AllLayersMask) == m_AllLayersMask,
+                action: () =>
+                {
+                    ChangeMaskValues(int.MaxValue, true);
+                    m_SelectionMatch = new SelectionModes[m_OptionCount];
+                    Array.Fill(m_SelectionMatch, SelectionModes.All);
+                });
+
+            for (int i = 0; i < m_OptionCount; i++)
+            {
+                int idx = i;
+                int flagIndex = (int)Math.Pow(2, idx);
+                bool isDeprecated = !m_FunctioningOptions.Contains(flagIndex);
+
+                if (isDeprecated)
+                {
+                    AddDisabledItem(
+                        m_OptionNames[idx],
+                        isChecked: () => m_SelectionMatch[idx] is SelectionModes.All or SelectionModes.Mixed,
+                        isMixed: () => m_SelectionMatch[idx] == SelectionModes.Mixed,
+                        tooltip: "This static value has been deprecated.");
+                }
+                else
+                {
+                    AddItem(
+                        m_OptionNames[idx],
+                        isChecked: () => m_SelectionMatch[idx] is SelectionModes.All or SelectionModes.Mixed,
+                        isMixed: () => m_SelectionMatch[idx] == SelectionModes.Mixed,
+                        action: () =>
+                        {
+                            bool newValue = !(m_SelectionMatch[idx] is SelectionModes.All or SelectionModes.Mixed);
+                            m_SelectionMatch[idx] = newValue ? SelectionModes.All : SelectionModes.None;
+                            ChangeMaskValues(flagIndex, newValue);
+                        });
+                }
+            }
+
             Undo.undoRedoEvent += OnUndoRedoPerformed;
         }
 
@@ -470,20 +441,6 @@ namespace UnityEditor
 
     internal class MaskDropDownUtils
     {
-        internal static class Styles
-        {
-            internal static readonly GUIStyle menuItem = new GUIStyle("MenuItem");
-            internal static readonly GUIStyle menuItemMixed = new GUIStyle("MenuItemMixed");
-            internal static readonly GUIStyle listEvenBg = "ObjectPickerResultsOdd";
-            internal static readonly GUIStyle listOddBg = "ObjectPickerResultsEven";
-
-            static Styles()
-            {
-                menuItem.padding = new RectOffset(menuItem.padding.left, menuItem.padding.right, 0, 0);
-                menuItemMixed.padding = new RectOffset(menuItemMixed.padding.left, menuItemMixed.padding.right, 0, 0);
-            }
-        }
-
         internal enum SelectionModes
         {
             None = 0,

@@ -231,42 +231,51 @@ namespace Unity.U2D.Physics
             if (s_ViewHidden && !disableDrawOverride)
                 isRenderingAllowed = false;
 
-            // Is rendering allowed?
-            if (isRenderingAllowed)
+            // The draw results memory is only valid during this call so the arrays read from it are only valid until it returns.
+            PhysicsWorld.DrawResults.CreateSafetyHandle();
+            try
             {
-                using (s_DrawWorldsAddRenderCommandsMarker.Auto())
+                // Is rendering allowed?
+                if (isRenderingAllowed)
                 {
-
-                    // Yes, so create/grow the drawer groups (the world array can grow on demand at runtime).
-                    var worldIndex = physicsWorld.m_Index1 - 1;
-                    if (s_DrawerGroups == null || s_DrawerGroups.Length <= worldIndex)
-                        Array.Resize(ref s_DrawerGroups, PhysicsWorld.allocatedWorldCapacity);
-
-                    // Create the renderer command buffer.
-                    s_RendererCommandBuffer ??= new CommandBuffer { name = s_RenderCommandBufferName };
-
-                    // Only draw the results if they're valid.
-                    if (drawResults.isValid)
+                    using (s_DrawWorldsAddRenderCommandsMarker.Auto())
                     {
-                        // Fetch/Initialize the drawer group.
-                        var drawerGroup = s_DrawerGroups[worldIndex];
-                        drawerGroup ??= s_DrawerGroups[worldIndex] = new DrawerGroup();
 
-                        // Draw the drawer group.
-                        drawerGroup.Draw(rendererCommandBuffer: s_RendererCommandBuffer, drawResults: ref drawResults, thickness: thickness, fillAlpha: fillAlpha, transformPlane: transformPlane, transformPlaneCustomMatrix: in transformPlaneCustomMatrix);
+                        // Yes, so create/grow the drawer groups (the world array can grow on demand at runtime).
+                        var worldIndex = physicsWorld.m_Index1 - 1;
+                        if (s_DrawerGroups == null || s_DrawerGroups.Length <= worldIndex)
+                            Array.Resize(ref s_DrawerGroups, PhysicsWorld.allocatedWorldCapacity);
+
+                        // Create the renderer command buffer.
+                        s_RendererCommandBuffer ??= new CommandBuffer { name = s_RenderCommandBufferName };
+
+                        // Only draw the results if they're valid.
+                        if (drawResults.isValid)
+                        {
+                            // Fetch/Initialize the drawer group.
+                            var drawerGroup = s_DrawerGroups[worldIndex];
+                            drawerGroup ??= s_DrawerGroups[worldIndex] = new DrawerGroup();
+
+                            // Draw the drawer group.
+                            drawerGroup.Draw(rendererCommandBuffer: s_RendererCommandBuffer, drawResults: ref drawResults, thickness: thickness, fillAlpha: fillAlpha, transformPlane: transformPlane, transformPlaneCustomMatrix: in transformPlaneCustomMatrix);
+                        }
+                    }
+                }
+
+                // Is rendering allowed or are we always drawing worlds?
+                if (isRenderingAllowed || alwaysDrawWorlds)
+                {
+                    using (s_DrawWorldsWorldDrawEventMarker.Auto())
+                    {
+
+                        // Yes, so call the world draw results event.
+                        PhysicsEvents.InvokeWorldDrawResultsEvent(physicsWorld, ref drawResults);
                     }
                 }
             }
-
-            // Is rendering allowed or are we always drawing worlds?
-            if (isRenderingAllowed || alwaysDrawWorlds)
-            { 
-                using (s_DrawWorldsWorldDrawEventMarker.Auto())
-                {
-
-                    // Yes, so call the world draw results event.
-                    PhysicsEvents.InvokeWorldDrawResultsEvent(physicsWorld, ref drawResults);
-                }
+            finally
+            {
+                PhysicsWorld.DrawResults.ReleaseSafetyHandle();
             }
         }
 

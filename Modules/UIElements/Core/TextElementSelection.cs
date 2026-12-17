@@ -208,8 +208,6 @@ namespace UnityEngine.UIElements
 
         TextSelectingManipulator m_SelectingManipulator;
 
-        internal void SyncSelectionStateFromNative() => m_SelectingManipulator?.m_SelectingUtilities.SyncStateFromNative();
-
         bool m_IsSelectable;
 
         /// <summary>

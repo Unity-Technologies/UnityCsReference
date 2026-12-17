@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -20,8 +21,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal abstract class SetInspectedObjectFieldCommand : UndoableCommand
     {
-        const string k_UndoStringSingular = "Set Property";
-
         /// <summary>
         /// The value of the field represented as an <see cref="object"/>.
         /// </summary>
@@ -45,7 +44,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public SetInspectedObjectFieldCommand()
         {
-            UndoString = k_UndoStringSingular;
+            UndoString = L10n.Tr("Set Property", null);
         }
 
         /// <summary>
@@ -56,7 +55,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="field">The field to set.</param>
         public SetInspectedObjectFieldCommand(object value, IReadOnlyList<object> inspectedObjects, FieldInfo field)
         {
-            UndoString = k_UndoStringSingular;
+            UndoString = L10n.Tr("Set Property", null);
 
             Value = value;
             InspectedObjects = inspectedObjects ?? Array.Empty<object>();

@@ -106,6 +106,11 @@ namespace UnityEditor.Modules
 
             if ((options & BuildOptions.EnableDeepProfilingSupport) != 0)
                 config.Set("profiler-enable-deep-profiling-support", "1");
+
+            var namedBuildTarget = NamedBuildTarget.FromActiveSettings(target);
+            if (PlayerSettings.GetScriptingBackend(namedBuildTarget) == ScriptingImplementation.CoreCLR &&
+                PlayerSettings.GetInvariantGlobalization(namedBuildTarget))
+                config.Set("coreclr-config-property-globalization-invariant", "1");
         }
 
         protected virtual string GetIl2CppDataBackupFolderName(BuildPostProcessArgs args) => $"{args.installPath.ToNPath().FileNameWithoutExtension}{kBackupFolderPostfix}";
@@ -537,6 +542,7 @@ namespace UnityEditor.Modules
             DataFolder = GetDataFolderFor(args),
             ManagedStackTracesIncludeFileAndLineNumbers = PlayerSettings.GetManagedStackTraceInformation(GetNamedBuildTarget(args)) == ManagedStackTraceInformation.MethodFileLineNumber,
             EnableCodeCoverage = IsBuildOptionSet(args.options, BuildOptions.EnableCodeCoverage),
+            InvariantGlobalization = PlayerSettings.GetInvariantGlobalization(GetNamedBuildTarget(args)),
             GenerateNativePluginsForAssembliesSettings = GetGenerateNativePluginsForAssembliesSettings(args),
             Services = new ()
             {

@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Pool;
 
@@ -27,18 +28,12 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public IReadOnlyList<VariableNodeModel> VariableNodeModels;
 
-        const string k_UndoString = "Convert Constants And Variables";
-        const string k_UndoStringCToVSingular = "Convert Constant To Variable";
-        const string k_UndoStringCToVPlural = "Convert Constants To Variables";
-        const string k_UndoStringVToCSingular = "Convert Variable To Constant";
-        const string k_UndoStringVToCPlural = "Convert Variables To Constants";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="ConvertConstantNodesAndVariableNodesCommand" /> class.
         /// </summary>
         public ConvertConstantNodesAndVariableNodesCommand()
         {
-            UndoString = k_UndoString;
+            UndoString = L10n.Tr("Convert Constants And Variables", null);
         }
 
         /// <summary>
@@ -60,27 +55,27 @@ namespace Unity.GraphToolkit.Editor
             {
                 if (variableCount == 1)
                 {
-                    UndoString = k_UndoStringVToCSingular;
+                    UndoString = L10n.Tr("Convert Variable To Constant", null);
                 }
                 else
                 {
-                    UndoString = k_UndoStringVToCPlural;
+                    UndoString = L10n.Tr("Convert Variables To Constants", null);
                 }
             }
             else if (variableCount == 0)
             {
                 if (constantCount == 1)
                 {
-                    UndoString = k_UndoStringCToVSingular;
+                    UndoString = L10n.Tr("Convert Constant To Variable", null);
                 }
                 else
                 {
-                    UndoString = k_UndoStringCToVPlural;
+                    UndoString = L10n.Tr("Convert Constants To Variables", null);
                 }
             }
             else
             {
-                UndoString = k_UndoString;
+                UndoString = L10n.Tr("Convert Constants And Variables", null);
             }
         }
 
@@ -180,21 +175,18 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ItemizeNodeCommand : ModelCommand<ISingleOutputPortNodeModel>
     {
-        const string k_UndoStringSingular = "Itemize Node";
-        const string k_UndoStringPlural = "Itemize Nodes";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="ItemizeNodeCommand"/> class.
         /// </summary>
         public ItemizeNodeCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Itemize Node", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ItemizeNodeCommand"/> class.
         /// </summary>
         /// <param name="models">The nodes to itemize.</param>
         public ItemizeNodeCommand(IReadOnlyList<ISingleOutputPortNodeModel> models)
-            : base(k_UndoStringSingular, k_UndoStringPlural, models) { }
+            : base(L10n.Tr("Itemize Node", null), L10n.Tr("Itemize Nodes", null), models) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ItemizeNodeCommand"/> class.
@@ -268,8 +260,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ChangeVariableDeclarationCommand : ModelCommand<VariableNodeModel>
     {
-        const string k_UndoStringSingular = "Change Variable";
-
         /// <summary>
         /// The new variable declaration for the nodes.
         /// </summary>
@@ -279,7 +269,7 @@ namespace Unity.GraphToolkit.Editor
         /// Initializes a new instance of the <see cref="ChangeVariableDeclarationCommand"/> class.
         /// </summary>
         public ChangeVariableDeclarationCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Change Variable", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ChangeVariableDeclarationCommand"/> class.
@@ -287,7 +277,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="models">The variable node for which to change the variable declaration.</param>
         /// <param name="variable">The new variable declaration.</param>
         public ChangeVariableDeclarationCommand(IReadOnlyList<VariableNodeModel> models, VariableDeclarationModelBase variable)
-            : base(k_UndoStringSingular, k_UndoStringSingular, models)
+            : base(L10n.Tr("Change Variable", null), L10n.Tr("Change Variable", null), models)
         {
             Variable = variable;
         }
@@ -341,7 +331,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ToggleSetVariableNodeCommand()
         {
-            UndoString = "Toggle Set Variable Node";
+            UndoString = L10n.Tr("Toggle Set Variable Node", null);
         }
 
         /// <summary>

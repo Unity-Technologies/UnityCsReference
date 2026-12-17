@@ -48,11 +48,11 @@ namespace UnityEditor
 
         [NativeMethod("ApplyPropertyModificationToObject", IsFreeFunction = true)]
         [NativeHeader("Editor/Src/Prefabs/PropertyModification.h")]
-        extern internal static void ApplyPropertyModificationToObject([NotNull] Object target, PropertyModification value);
+        extern internal static void ApplyPropertyModificationToObject([NotNull][AcceptsDataComponent] Object target, PropertyModification value);
 
         [NativeMethod("ApplyPropertyModificationsToObject", IsFreeFunction = true)]
         [NativeHeader("Editor/Src/Prefabs/PropertyModification.h")]
-        extern internal static void ApplyPropertyModificationsToObject([NotNull] Object target, PropertyModification[] value);
+        extern internal static void ApplyPropertyModificationsToObject([NotNull][AcceptsDataComponent] Object target, PropertyModification[] value);
 
         [RequiredByNativeCode]
         internal static PropertyModification CreateNew(Object target, string propertyPath, string value, Object objectReference)

@@ -114,7 +114,7 @@ internal partial class ATGTextJobSystem
         textElement.uitkTextHandle.EnsureIsReadyForJobs();
 
         if (textElement.PostProcessTextVertices != null)
-            textElement.uitkTextHandle.CacheTextGenerationInfoWithEditingState();
+            textElement.uitkTextHandle.CacheTextGenerationInfo();
 
         // Password and placeholders do not support rich text
         if (textElement.enableRichText && !textElement.edition.isPassword && !textElement.showPlaceholderText && textElement.textBuffer.length > 0)
@@ -284,6 +284,8 @@ internal partial class ATGTextJobSystem
                     textJobDatas.RemoveAt(i);
             }
 
+            FontAsset.CreateHbFaceIfNeeded();
+
             if (k_IsMultiThreaded)
             {
                 var jobHandle = textJob.ScheduleParallelByRef(textJobDatas.Count, 1, default);
@@ -403,8 +405,6 @@ internal partial class ATGTextJobSystem
                 mgc.meshGenerator.DrawText(managedJobData.vertices, managedJobData.indices, managedJobData.atlases, managedJobData.renderModes, managedJobData.sdfScales, usesPerGlyphTcs);
                 managedJobData.textElement.OnGenerateTextOverNative(mgc);
                 managedJobData.textElement.uitkTextHandle.UpdateATGTextEventHandler();
-                if (managedJobData.textElement.uitkTextHandle.editingStateNeedsSync)
-                    managedJobData.textElement.uitkTextHandle.SyncEditingStateToNative();
 
                 mgc.End();
             }

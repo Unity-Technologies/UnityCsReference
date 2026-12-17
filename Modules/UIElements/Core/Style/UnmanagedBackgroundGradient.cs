@@ -149,6 +149,9 @@ namespace UnityEngine.UIElements
 
         public static implicit operator BackgroundGradient(UnmanagedBackgroundGradient u) => u.ToManaged();
 
+        // Unlike BackgroundGradient.Equals, this compares the angle unit on purpose: computed style change
+        // detection uses it, so a unit-only change still repaints, reaches StyleDiff and goes through
+        // StartTransition, which then declines it because the managed values are equal.
         public bool Equals(UnmanagedBackgroundGradient other)
         {
             if (type != other.type) return false;

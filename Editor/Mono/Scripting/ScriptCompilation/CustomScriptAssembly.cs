@@ -258,7 +258,7 @@ namespace UnityEditor.Scripting.ScriptCompilation
         // Unity packages not yet migrated to AutoStatics cleanup, so
         // exclude from editor/FEP code-reload analysis so enabling Fast Enter Play Mode doesn't
         // fail compilation if mutable. Please remove a package from this list once it has been fixed.
-        static readonly string[] k_AutoStaticsCleanupExcludedPackages = new string[]
+        internal static readonly string[] k_AutoStaticsCleanupExcludedPackages = new string[]
         {
             "com.unity.2d.sprite",
             "com.unity.2d.tilemap",
@@ -304,6 +304,7 @@ namespace UnityEditor.Scripting.ScriptCompilation
             "com.unity.serialization",
             "com.unity.shaderanalysis",
             "com.unity.shadergraph",
+            "com.unity.sysroot.base",
             "com.unity.test-framework",
             "com.unity.test-framework.performance",
             "com.unity.textmeshpro",

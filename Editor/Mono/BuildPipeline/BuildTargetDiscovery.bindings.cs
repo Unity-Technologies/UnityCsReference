@@ -49,7 +49,8 @@ namespace UnityEditor
             // removed: ProtectedGraphicsMem = (1 << 19),
             IsMTRenderingDisabledByDefault  = (1 << 20),
             ConfigurableNormalMapEncoding   = (1 << 21),
-            ConfigurableDefaultTextureCompressionFormat = (1 << 22)
+            ConfigurableDefaultTextureCompressionFormat = (1 << 22),
+            DefaultsToInvariantGlobalization = (1 << 24)
         }
 
         [StructLayout(LayoutKind.Sequential)]

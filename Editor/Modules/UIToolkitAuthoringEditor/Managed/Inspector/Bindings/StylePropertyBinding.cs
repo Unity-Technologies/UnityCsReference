@@ -419,7 +419,8 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
                     break;
                 }
 
-                SetInlineStylePropertyCommand<T>.Execute(CommandSources.Inspector, styleDiff.currentTarget, binding.stylePropertyId, setter, value);
+                var keepVariablesSetter = GetSetterKeepingVariables(setter, styleDiff.currentTarget?.variableContext);
+                SetInlineStylePropertyCommand<T>.Execute(CommandSources.Inspector, styleDiff.currentTarget, binding.stylePropertyId, keepVariablesSetter, value);
                 break;
             }
             case StyleDiff.ContextType.StyleSheet:
@@ -433,7 +434,8 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
                     break;
                 }
 
-                SetStyleSheetPropertyCommand<T>.Execute(CommandSources.Inspector, styleDiff.currentStyleSheet, styleDiff.currentRule, binding.stylePropertyId, setter, value);
+                var keepVariablesSetter = GetSetterKeepingVariables(setter, styleDiff.currentTarget?.variableContext);
+                SetStyleSheetPropertyCommand<T>.Execute(CommandSources.Inspector, styleDiff.currentStyleSheet, styleDiff.currentRule, binding.stylePropertyId, keepVariablesSetter, value);
 
                 // Update selector element
                 styleDiff.currentTarget?.UpdateInlineRule(styleDiff.currentStyleSheet, styleDiff.currentRule, styleDiff.currentTarget.variableContext);
@@ -1430,6 +1432,36 @@ sealed partial class StylePropertyBinding : CustomBinding, ITrackablePropertyPro
             times.Add(new TimeValue(seconds, TimeUnit.Second));
         }
         property.SetTimeValueList(sheet, times);
+    }
+
+    // The shadow fields edit one component at a time, so the other components keep their var() references.
+    static Action<StyleProperty, StyleSheet, T> GetSetterKeepingVariables<T>(Action<StyleProperty, StyleSheet, T> setter, StyleVariableContext variableContext)
+    {
+        if (variableContext == null)
+            return setter;
+
+        if (typeof(T) == typeof(BoxShadow) || typeof(T) == typeof(StyleBoxShadow))
+            return GetBoxShadowSetterKeepingVariables<T>(variableContext) as Action<StyleProperty, StyleSheet, T>;
+        if (typeof(T) == typeof(TextShadow) || typeof(T) == typeof(StyleTextShadow))
+            return GetTextShadowSetterKeepingVariables<T>(variableContext) as Action<StyleProperty, StyleSheet, T>;
+
+        return setter;
+    }
+
+    static Delegate GetBoxShadowSetterKeepingVariables<T>(StyleVariableContext variableContext)
+    {
+        Action<StyleProperty, StyleSheet, BoxShadow> setBoxShadow = (property, sheet, value) => property.SetBoxShadow(sheet, value, variableContext);
+        if (typeof(T) == typeof(BoxShadow))
+            return setBoxShadow;
+        return new Action<StyleProperty, StyleSheet, StyleBoxShadow>((property, sheet, value) => SetStyleValue(property, sheet, value, setBoxShadow));
+    }
+
+    static Delegate GetTextShadowSetterKeepingVariables<T>(StyleVariableContext variableContext)
+    {
+        Action<StyleProperty, StyleSheet, TextShadow> setTextShadow = (property, sheet, value) => property.SetTextShadow(sheet, value, variableContext);
+        if (typeof(T) == typeof(TextShadow))
+            return setTextShadow;
+        return new Action<StyleProperty, StyleSheet, StyleTextShadow>((property, sheet, value) => SetStyleValue(property, sheet, value, setTextShadow));
     }
 
     static void SetStyleValue<TStyleValue, TValue>(StyleProperty property, StyleSheet sheet, TStyleValue styleValue, Action<StyleProperty, StyleSheet, TValue> setterDelegate)

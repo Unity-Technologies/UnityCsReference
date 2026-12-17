@@ -695,7 +695,9 @@ namespace UnityEngine.UIElements.UIR
             m_Settings.text = text;
             m_Settings.fontAsset = font;
             m_Settings.textSettings = textSettings;
-            m_Settings.fontSize = (int)Mathf.Round(fontSize);
+            var scale = currentElement.scaledPixelsPerPoint;
+            m_Settings.fontSize = (int)Math.Round(fontSize * scale, MidpointRounding.AwayFromZero);
+            m_Settings.pixelsPerPoint = scale;
             m_Settings.color = color;
             m_Settings.textWrappingMode = TextWrappingMode.NoWrap;
 
@@ -760,7 +762,9 @@ namespace UnityEngine.UIElements.UIR
             m_NativeSettings.SetTextBuffer(m_NativeTextBuffer.buffer, m_NativeTextBuffer.length);
             m_NativeSettings.fontAsset = font.nativeFontAsset;
             m_NativeSettings.textSettings = textSettings.nativeTextSettings;
-            m_NativeSettings.fontSize = (int)Mathf.Round(fontSize) * 64;
+            var scale = currentElement.scaledPixelsPerPoint;
+            m_NativeSettings.fontSize = (int)Math.Round(fontSize * scale * 64, MidpointRounding.AwayFromZero);
+            m_NativeSettings.pixelsPerPointFixed64 = (int)Math.Round(scale * 64);
             m_NativeSettings.color = color;
             m_NativeSettings.wordWrapEnabled = false;
 

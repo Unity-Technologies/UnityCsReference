@@ -108,6 +108,8 @@ namespace UnityEditor.Search.Providers
             fetchDescription = (item, context) =>
             {
                 var go = ObjectFromItem(item);
+                if (!go)
+                    return item.description;
                 if (item.options.HasAny(SearchItemOptions.Compacted))
                     return go.name;
                 return (item.description = SearchUtils.GetHierarchyPath(go));

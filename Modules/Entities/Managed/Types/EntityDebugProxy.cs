@@ -38,7 +38,7 @@ namespace Unity.Entities
             unsafe
             {
                 // Chunk metadata is created with the first world.
-                if (EntityComponentStore.PerChunkArray.ChunkData == null)
+                if (!EntityComponentStore.PerChunkArray.ChunkData.IsInitialized)
                     return null;
 
                 var access = EntityComponentStore.GetEntityDataAccess(entity);

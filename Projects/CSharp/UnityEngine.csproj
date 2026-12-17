@@ -1915,6 +1915,9 @@
     <Compile Include="..\..\Modules\Entities\Managed\RuntimeApplication.cs">
       <Link>Modules\Entities\Managed\RuntimeApplication.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\Entities\Managed\SceneEntityBridge.bindings.cs">
+      <Link>Modules\Entities\Managed\SceneEntityBridge.bindings.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\Entities\Managed\SceneEntityBridge.cs">
       <Link>Modules\Entities\Managed\SceneEntityBridge.cs</Link>
     </Compile>

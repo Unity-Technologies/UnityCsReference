@@ -572,9 +572,10 @@ namespace Unity.UIToolkit.Editor
 
         void OnPropertyFieldReset()
         {
+            // A binding type with its own property drawer (such as LocalizedString) has none of the default fields.
             m_BindingPropertyField = m_RootPropertyField.Q<UxmlAttributeField>(BindingPropertyFieldName);
             // insert the binding class field after the binding property field
-            var bindingPropertyIndex = m_BindingPropertyField.parent.IndexOf(m_BindingPropertyField);
+            var bindingPropertyIndex = m_BindingPropertyField?.parent.IndexOf(m_BindingPropertyField) ?? -1;
             if (bindingPropertyIndex != -1)
             {
                 m_BindingPropertyField.parent.Insert(bindingPropertyIndex + 1,  m_BindingTypeDropdown);
@@ -582,8 +583,15 @@ namespace Unity.UIToolkit.Editor
                 seperator.AddToClassList("unity-inspector__divider");
                 m_BindingPropertyField.parent.Insert(bindingPropertyIndex + 2, seperator);
             }
+            else
+            {
+                m_RootPropertyField.Insert(0, m_BindingTypeDropdown);
+                var separator = new VisualElement();
+                separator.AddToClassList("unity-inspector__divider");
+                m_RootPropertyField.Insert(1, separator);
+            }
 
-            m_TargetPropertyTypeName = m_BindingPropertyField.Q<Label>("BindingPropertyTypeNameLabel");
+            m_TargetPropertyTypeName = m_BindingPropertyField?.Q<Label>("BindingPropertyTypeNameLabel");
 
             if (Mode != BindingViewMode.Create)
             {
@@ -596,17 +604,23 @@ namespace Unity.UIToolkit.Editor
                 }
             }
 
-            var sourceToUiConvertersField = m_RootPropertyField.Q<UxmlAttributeField>(BindingConvertersToUiFieldName).Q<PropertyField>();
-            sourceToUiConvertersField.reset += () =>
+            var sourceToUiConvertersField = m_RootPropertyField.Q<UxmlAttributeField>(BindingConvertersToUiFieldName)?.Q<PropertyField>();
+            if (sourceToUiConvertersField != null)
             {
-                sourceToUiConvertersField.Q<BindingConvertersField>().EditedElement = m_AttributesView.Context.element;
-            };
+                sourceToUiConvertersField.reset += () =>
+                {
+                    sourceToUiConvertersField.Q<BindingConvertersField>().EditedElement = m_AttributesView.Context.element;
+                };
+            }
 
-            var uiToSourceConvertersField = m_RootPropertyField.Q<UxmlAttributeField>(BindingConvertersToSourceFieldName).Q<PropertyField>();
-            uiToSourceConvertersField.reset += () =>
+            var uiToSourceConvertersField = m_RootPropertyField.Q<UxmlAttributeField>(BindingConvertersToSourceFieldName)?.Q<PropertyField>();
+            if (uiToSourceConvertersField != null)
             {
-                uiToSourceConvertersField.Q<BindingConvertersField>().EditedElement = m_AttributesView.Context.element;
-            };
+                uiToSourceConvertersField.reset += () =>
+                {
+                    uiToSourceConvertersField.Q<BindingConvertersField>().EditedElement = m_AttributesView.Context.element;
+                };
+            }
 
             UpdateControls();
         }

@@ -246,6 +246,7 @@ namespace UnityEditor
             public static readonly GUIContent il2cppCompilerConfiguration = L10n.TextContent("C++ Compiler Configuration", "The C++ compiler configuration used when compiling IL2CPP generated code.", null, null);
             public static readonly GUIContent il2cppCodeGeneration = L10n.TextContent("IL2CPP Code Generation", "Determines whether IL2CPP should generate code optimized for runtime performance or build size/iteration.", null, null);
             public static readonly GUIContent[] il2cppCodeGenerationNames =  new GUIContent[] { L10n.TextContent("Optimize for runtime speed", null, null, null), L10n.TextContent("Optimize for code size and build time", null, null, null) };
+            public static readonly GUIContent invariantGlobalization = L10n.TextContent("Invariant Globalization", "Reduces build size by removing culture data. Culture-sensitive formatting, comparison and casing behave like the invariant culture.", null, null);
             public static readonly GUIContent managedStackTraceInformation = L10n.TextContent("Managed Stack Trace Information", "Which information to include in managed stack traces. Including file names and line numbers adds debug information to the build, which increases its size.", null, null);
             public static readonly GUIContent il2CppLTOMode = L10n.TextContent("IL2CPP LTO Mode", "Link Time Optimization mode. Full LTO produces smaller and faster code but takes longer to link. Thin LTO is faster to link with nearly equivalent optimization.", null, null);
             public static readonly GUIContent il2CppLTOModeDisabled = L10n.TextContent("IL2CPP LTO Mode", "LTO is only applied in Master builds. Switch the C++ Compiler Configuration to Master to enable LTO.", null, null);
@@ -505,6 +506,7 @@ namespace UnityEditor
         SerializedProperty m_EditorAssembliesCompatibilityLevel;
         SerializedProperty m_Il2CppCompilerConfiguration;
         SerializedProperty m_Il2CppCodeGeneration;
+        SerializedProperty m_InvariantGlobalization;
         SerializedProperty m_ManagedStackTraceInformation;
         SerializedProperty m_Il2CppLTOMode;
         SerializedProperty m_ScriptingDefines;
@@ -1053,6 +1055,7 @@ namespace UnityEditor
             m_EditorAssembliesCompatibilityLevel = FindPropertyAssert("editorAssembliesCompatibilityLevel");
             m_Il2CppCompilerConfiguration   = FindPropertyAssert("il2cppCompilerConfiguration");
             m_Il2CppCodeGeneration          = FindPropertyAssert("il2cppCodeGeneration");
+            m_InvariantGlobalization        = FindPropertyAssert("invariantGlobalization");
             m_ManagedStackTraceInformation  = FindPropertyAssert("il2cppStacktraceInformation");
             m_Il2CppLTOMode                 = FindPropertyAssert("il2cppLTOMode");
             m_ScriptingDefines              = FindPropertyAssert("scriptingDefineSymbols");
@@ -3907,6 +3910,14 @@ namespace UnityEditor
                 return Il2CppCodeGeneration.OptimizeSpeed;
         }
 
+        private bool GetCurrentInvariantGlobalizationForTarget(NamedBuildTarget namedBuildTarget)
+        {
+            if (m_InvariantGlobalization.TryGetMapEntry(namedBuildTarget.TargetName, out var entry))
+                return entry.FindPropertyRelative("second").boolValue;
+            else
+                return BuildTargetDiscovery.PlatformGroupHasFlag(namedBuildTarget.ToBuildTargetGroup(), TargetAttributes.DefaultsToInvariantGlobalization);
+        }
+
         private ManagedStackTraceInformation GetCurrentManagedStackTraceInformationOptionForTarget(NamedBuildTarget namedBuildTarget)
         {
             if (m_ManagedStackTraceInformation.TryGetMapEntry(namedBuildTarget.TargetName, out var entry))
@@ -4156,6 +4167,22 @@ namespace UnityEditor
                                 if (currentCodeGeneration != newCodeGeneration)
                                     m_Il2CppCodeGeneration.SetMapValue(platform.namedBuildTarget.TargetName, (int)newCodeGeneration);
                             }
+                        }
+                    }
+                }
+
+                // Invariant Globalization
+                using (new EditorGUI.DisabledScope(m_SerializedObject.isEditingMultipleObjects))
+                {
+                    using (var horizontal = new EditorGUILayout.HorizontalScope())
+                    {
+                        using (var propertyScope = new EditorGUI.PropertyScope(horizontal.rect, GUIContent.none, m_InvariantGlobalization))
+                        {
+                            var currentInvariantGlobalization = GetCurrentInvariantGlobalizationForTarget(platform.namedBuildTarget);
+                            var newInvariantGlobalization = EditorGUILayout.Toggle(SettingsContent.invariantGlobalization, currentInvariantGlobalization);
+
+                            if (currentInvariantGlobalization != newInvariantGlobalization)
+                                m_InvariantGlobalization.SetMapValue(platform.namedBuildTarget.TargetName, newInvariantGlobalization);
                         }
                     }
                 }

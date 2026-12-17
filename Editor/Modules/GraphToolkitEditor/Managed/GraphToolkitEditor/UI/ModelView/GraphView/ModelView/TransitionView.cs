@@ -350,7 +350,7 @@ namespace Unity.GraphToolkit.Editor
                     sourceTransitionSupportModels.Add(tsm);
             }
 
-            GraphView.Dispatch(new PasteTransitionSupportsCommand(pasteTransitionsAsNewCommandName, transitionSupportModels, sourceTransitionSupportModels, additivePaste));
+            GraphView.Dispatch(new PasteTransitionSupportsCommand(L10n.Tr("Paste Transitions as New", null), transitionSupportModels, sourceTransitionSupportModels, additivePaste));
 
             return true;
         }

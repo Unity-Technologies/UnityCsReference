@@ -572,6 +572,44 @@ namespace UnityEngine.UIElements
             GetPropertyPaths(dataSource, dataSource?.GetType(), depth, maxResults, listResult);
         }
 
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        internal static bool GetFilteredPropertyPaths(object dataSource, Type type, int depth, int maxResults, int maxVisits, Func<PropertyPathInfo, bool> filter, List<PropertyPathInfo> resultList, out int visits)
+        {
+            visits = 0;
+            if (dataSource != null)
+                type = dataSource.GetType();
+
+            if (type == null)
+                return false;
+
+            var bag = PropertyBag.GetPropertyBag(type);
+            if (bag == null)
+                return false;
+
+            var visitor = k_AutoCompleteVisitors.Get();
+
+            try
+            {
+                visitor.propertyPathList = resultList;
+                visitor.maxDepth = depth;
+                visitor.maxResults = maxResults;
+                visitor.maxVisits = maxVisits;
+                visitor.filter = filter;
+
+                if (dataSource == null)
+                    bag.Accept(visitor);
+                else
+                    bag.Accept(visitor, ref dataSource);
+
+                visits = visitor.visits;
+                return visitor.wasCut;
+            }
+            finally
+            {
+                k_AutoCompleteVisitors.Release(visitor);
+            }
+        }
+
         static void GetPropertyPaths(object dataSource, Type type, int depth, List<PropertyPathInfo> resultList)
         {
             GetPropertyPaths(dataSource, type, depth, int.MaxValue, resultList);

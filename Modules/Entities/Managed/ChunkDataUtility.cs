@@ -4,6 +4,7 @@
 
 using System;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using UnityEngine.Assertions;
 using Unity.Burst;
 using Unity.Burst.CompilerServices;
@@ -77,6 +78,34 @@ namespace Unity.Entities
                     return i;
 
             return -1;
+        }
+
+        // Always on, in every build: -1 would make the caller read and write outside the chunk.
+        // A null archetype is what an entity that doesn't exist resolves to.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int GetIndexInTypeArrayOrThrow(Archetype* archetype, TypeIndex typeIndex)
+        {
+            if (Hint.Unlikely(archetype == null))
+                ThrowEntityDoesNotExist();
+            var index = GetIndexInTypeArray(archetype, typeIndex);
+            if (Hint.Unlikely(index < 0))
+                ThrowEntityDoesNotHaveComponent(typeIndex);
+            return index;
+        }
+
+        // Burst turns these into an abort that logs the message in players, which beats corrupting memory.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        [IgnoreWarning(1370)]
+        internal static void ThrowEntityDoesNotExist()
+        {
+            throw new ArgumentException("The entity does not exist.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        [IgnoreWarning(1370)]
+        internal static void ThrowEntityDoesNotHaveComponent(TypeIndex typeIndex)
+        {
+            throw new ArgumentException($"A component with type:{typeIndex} has not been added to the entity.");
         }
 
         // When type arrays are pre-sorted, this can be used to search linearly for a match
@@ -211,7 +240,7 @@ namespace Unity.Entities
 
         public static byte* GetComponentDataWithTypeRO(ChunkIndex chunk, Archetype* archetype, int baseEntityIndex, TypeIndex typeIndex)
         {
-            var indexInTypeArray = GetIndexInTypeArray(archetype, typeIndex);
+            var indexInTypeArray = GetIndexInTypeArrayOrThrow(archetype, typeIndex);
 
             var offset = archetype->Offsets[indexInTypeArray];
             var sizeOf = archetype->SizeOfs[indexInTypeArray];
@@ -221,7 +250,7 @@ namespace Unity.Entities
 
         public static byte* GetComponentDataWithTypeRW(ChunkIndex chunk, Archetype* archetype, int baseEntityIndex, TypeIndex typeIndex, uint globalSystemVersion)
         {
-            var indexInTypeArray = GetIndexInTypeArray(archetype, typeIndex);
+            var indexInTypeArray = GetIndexInTypeArrayOrThrow(archetype, typeIndex);
 
             var offset = archetype->Offsets[indexInTypeArray];
             var sizeOf = archetype->SizeOfs[indexInTypeArray];

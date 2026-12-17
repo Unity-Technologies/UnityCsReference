@@ -286,10 +286,11 @@ namespace UnityEngine.UIElements
         /// Compares two ToggleButtonGroupState.
         /// </summary>
         /// <param name="other">The option set to be compared against.</param>
-        /// <returns>True if both option sets are the same, otherwise returns false.</returns>
+        /// <returns>Zero if both option sets are the same. Otherwise, a negative or positive value that orders the option sets by length, then by option states.</returns>
         public int CompareTo(ToggleButtonGroupState other)
         {
-            return other == this ? 1 : -1;
+            var lengthComparison = m_Length.CompareTo(other.m_Length);
+            return lengthComparison != 0 ? lengthComparison : m_Data.CompareTo(other.m_Data);
         }
 
         /// <summary>

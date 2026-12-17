@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.IMGUI.Controls;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Pool;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
@@ -50,6 +51,8 @@ internal class VisualElementEditingStage : PreviewSceneStage, ISerializationCall
     private GlobalObjectId m_PanelSettings;
     private DisplayState m_DisplayState;
     bool m_DocumentDeleted;
+    private EntityId[] m_CutDocumentIds;
+    private int[] m_CutAssetIds;
 
     private GUIContent m_HeaderContent;
 
@@ -199,6 +202,7 @@ internal class VisualElementEditingStage : PreviewSceneStage, ISerializationCall
             m_Session = new UIDocumentSession(disposed.Document, AuthoringContext.Global);
 
         var session = GetOrCreateSession();
+        RestoreCutEntries(session);
         session.DocumentCloned += OnDocumentCloned;
         session.DocumentDeleted += OnDocumentDeleted;
         session.PanelRepainted += OnPanelRepainted;
@@ -230,10 +234,32 @@ internal class VisualElementEditingStage : PreviewSceneStage, ISerializationCall
         if (m_Session == null)
             return;
 
+        SaveCutEntries();
         m_Session.DocumentCloned -= OnDocumentCloned;
         m_Session.DocumentDeleted -= OnDocumentDeleted;
         m_Session.PanelRepainted -= OnPanelRepainted;
         m_Session.DisposeKeepingPanelOwner();
+    }
+
+    // The session and its clipboard do not survive a disable, so the stage carries the cut over to the next one.
+    void SaveCutEntries()
+    {
+        if (m_Session is not { IsDisposed: false })
+            return;
+
+        using var documentIdsHandle = ListPool<EntityId>.Get(out var documentIds);
+        using var assetIdsHandle = ListPool<int>.Get(out var assetIds);
+        m_Session.Clipboard.GetCutEntries(documentIds, assetIds);
+        m_CutDocumentIds = documentIds.ToArray();
+        m_CutAssetIds = assetIds.ToArray();
+    }
+
+    void RestoreCutEntries(UIDocumentSession session)
+    {
+        if (m_CutDocumentIds is { Length: > 0 } && m_CutAssetIds != null)
+            session.Clipboard.SetCutEntries(m_CutDocumentIds, m_CutAssetIds);
+        m_CutDocumentIds = null;
+        m_CutAssetIds = null;
     }
 
     protected internal override bool OnOpenStage()
@@ -428,6 +454,7 @@ internal class VisualElementEditingStage : PreviewSceneStage, ISerializationCall
 
         m_PanelSettings = GlobalObjectId.GetGlobalObjectIdSlow(context.PanelSettings);
         m_Options = context.SubDocumentOptions;
+        SaveCutEntries();
     }
 
     public void OnAfterDeserialize()

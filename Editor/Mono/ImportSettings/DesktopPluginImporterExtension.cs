@@ -69,12 +69,15 @@ namespace UnityEditor
 
         class DesktopMultiCPUProperty : Property
         {
-            private readonly DesktopPluginCPUArchitecture[] m_SupportedArchitectures;
-            private readonly GUIContent[] m_SupportedArchitectureNames;
+            private readonly BuildTarget m_BuildTarget;
+            private DesktopPluginCPUArchitecture[] m_SupportedArchitectures;
+            private GUIContent[] m_SupportedArchitectureNames;
 
             public DesktopMultiCPUProperty(BuildTarget buildTarget, params DesktopPluginCPUArchitecture[] supportedArchitectures) :
                 base(cpuKey, cpuKey, DesktopPluginCPUArchitecture.AnyCPU, BuildPipeline.GetBuildTargetName(buildTarget))
             {
+                m_BuildTarget = buildTarget;
+
                 // Add "None" and "AnyCPU" architectures to the supported architecture list
                 m_SupportedArchitectures = new DesktopPluginCPUArchitecture[supportedArchitectures.Length + 2];
                 m_SupportedArchitectures[0] = DesktopPluginCPUArchitecture.None;
@@ -84,11 +87,33 @@ namespace UnityEditor
                     m_SupportedArchitectures[i + 1] = supportedArchitectures[i];
 
                 m_SupportedArchitectures[m_SupportedArchitectures.Length - 1] = DesktopPluginCPUArchitecture.AnyCPU;
+                UpdateArchitectureNames();
+            }
 
-                architectureCount = m_SupportedArchitectures.Length;
-                m_SupportedArchitectureNames = new GUIContent[architectureCount];
-                for (int i = 0; i < architectureCount; i++)
-                    m_SupportedArchitectureNames[i] = L10n.TextContent(GetArchitectureNameInGUI(buildTarget, m_SupportedArchitectures[i]), null, null, null);
+            void UpdateArchitectureNames()
+            {
+                m_SupportedArchitectureNames = new GUIContent[m_SupportedArchitectures.Length];
+                for (int i = 0; i < m_SupportedArchitectures.Length; i++)
+                    m_SupportedArchitectureNames[i] = L10n.TextContent(GetArchitectureNameInGUI(m_BuildTarget, m_SupportedArchitectures[i]), null, null, null);
+            }
+
+            void UpdateSupportedArchitectures(PluginImporterInspector inspector)
+            {
+                if (m_BuildTarget != BuildTarget.StandaloneOSX)
+                    return;
+
+                var includeMacOSIntel = IsMacOSIntelSelected(inspector);
+                if (includeMacOSIntel == (Array.IndexOf(m_SupportedArchitectures, DesktopPluginCPUArchitecture.x86_64) >= 0))
+                    return;
+
+                var architectures = new List<DesktopPluginCPUArchitecture>(m_SupportedArchitectures);
+                if (includeMacOSIntel)
+                    architectures.Insert(1, DesktopPluginCPUArchitecture.x86_64);
+                else
+                    architectures.Remove(DesktopPluginCPUArchitecture.x86_64);
+
+                m_SupportedArchitectures = architectures.ToArray();
+                UpdateArchitectureNames();
             }
 
             DesktopPluginCPUArchitecture GetCurrentArchitecture(PluginImporterInspector inspector)
@@ -126,6 +151,7 @@ namespace UnityEditor
                 GUILayout.Space(10);
                 EditorGUI.BeginChangeCheck();
 
+                UpdateSupportedArchitectures(inspector);
                 int selectedIndex = GetArchitectureIndex(GetCurrentArchitecture(inspector));
                 selectedIndex = EditorGUILayout.Popup(name, selectedIndex, m_SupportedArchitectureNames);
 
@@ -135,6 +161,20 @@ namespace UnityEditor
                     inspector.SetPlatformCompatibility(platformName, m_SupportedArchitectures[selectedIndex] != DesktopPluginCPUArchitecture.None);
                 }
                 EditorGUILayout.EndHorizontal();
+
+                if (IsMacOSIntelSelected(inspector))
+                {
+                    EditorGUILayout.HelpBox(L10n.Tr("This plug-in was set to the Intel 64-bit CPU architecture, " +
+                                                    "which macOS no longer supports. " +
+                                                    "To use this plug-in on macOS, rebuild it for Apple silicon.", null), MessageType.Warning);
+                }
+            }
+
+            bool IsMacOSIntelSelected(PluginImporterInspector inspector)
+            {
+                return m_BuildTarget == BuildTarget.StandaloneOSX &&
+                    value as DesktopPluginCPUArchitecture? == DesktopPluginCPUArchitecture.x86_64 &&
+                    inspector.GetPlatformCompatibility(platformName) == PluginImporterInspector.Compatibility.Compatible;
             }
         }
 
@@ -145,7 +185,7 @@ namespace UnityEditor
         // Linux has 1 build target and 2 supported CPU architectures
         private readonly DesktopMultiCPUProperty m_Linux;
 
-        // macOS has multiple architectures, but one target.
+        // macOS has 1 build target and only supports Apple silicon
         private readonly DesktopMultiCPUProperty m_MacOS;
 
         // For Managed plugins the only options for CPU architecture should be "None" or "AnyCPU", so it can be DesktopSingleCPUProperty
@@ -164,10 +204,10 @@ namespace UnityEditor
             m_Windows64 = new DesktopMultiCPUProperty(BuildTarget.StandaloneWindows64, DesktopPluginCPUArchitecture.x86_64, DesktopPluginCPUArchitecture.ARM64);
 
             m_Linux = new DesktopMultiCPUProperty(BuildTarget.StandaloneLinux64, DesktopPluginCPUArchitecture.x86_64, DesktopPluginCPUArchitecture.ARM64);
-            m_MacOS = new DesktopMultiCPUProperty(BuildTarget.StandaloneOSX, DesktopPluginCPUArchitecture.x86_64, DesktopPluginCPUArchitecture.ARM64);
+            m_MacOS = new DesktopMultiCPUProperty(BuildTarget.StandaloneOSX, DesktopPluginCPUArchitecture.ARM64);
 
             // Windows 32-bit (x86) and Windows 64-bit (ARM64/x86_64) are separate targets, so they have separate checkboxes
-            // Linux only has x64 architecture and Mac has a single target for both 64-bit architectures (ARM64/Intel-64bit)
+            // Linux and macOS each have a single 64-bit target
             m_Windows32Managed = new DesktopSingleCPUProperty(L10n.TextContent("Windows x86", null, null, null), BuildTarget.StandaloneWindows);
             m_Windows64Managed = new DesktopSingleCPUProperty(L10n.TextContent("Windows 64-bit", null, null, null), BuildTarget.StandaloneWindows64);
             m_LinuxManaged = new DesktopSingleCPUProperty(L10n.TextContent("Linux x64", null, null, null),BuildTarget.StandaloneLinux64);
@@ -358,8 +398,8 @@ namespace UnityEditor
                 case DesktopPluginCPUArchitecture.None :
                     return "None";
 
-                case DesktopPluginCPUArchitecture.x86 :
-                    return buildTarget == BuildTarget.StandaloneOSX ? "Intel 32-bit" : "x86";
+                case DesktopPluginCPUArchitecture.x86:
+                    return "x86";
 
                 case DesktopPluginCPUArchitecture.x86_64:
                     return buildTarget == BuildTarget.StandaloneOSX ? "Intel 64-bit" : "x64";

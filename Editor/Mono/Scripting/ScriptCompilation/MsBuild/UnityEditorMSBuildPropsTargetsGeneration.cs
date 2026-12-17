@@ -36,8 +36,10 @@ class UnityEditorMSBuildPropsTargetsGeneration
     {
         public List<string> EditorPluginPaths { get; set; }
         public List<string> PlayerPluginPaths { get; set; }
+        public HashSet<string> TestOnlyPlayerPluginPaths { get; set; }
         public HashSet<string> AllPlugins { get; set; }
         public string[] EditorModulePaths { get; set; }
+        public string[] EditorOnlyModulePaths { get; set; }
         public string[] PlayerModulePaths { get; set; }
         public string[] DisabledModulePaths { get; set; }
     }
@@ -68,6 +70,7 @@ class UnityEditorMSBuildPropsTargetsGeneration
             {
                 cache.PlayerPluginPaths[i] = Path.GetFullPath(FileUtil.GetPhysicalPath(cache.PlayerPluginPaths[i]));
             }
+            cache.TestOnlyPlayerPluginPaths = GetTestOnlyPlugins(cache.PlayerPluginPaths, buildTarget);
 
             cache.AllPlugins = new HashSet<string>();
             foreach (var plugin in GetAllPlugins())
@@ -77,6 +80,7 @@ class UnityEditorMSBuildPropsTargetsGeneration
 
             // Cache module paths
             cache.EditorModulePaths = GetModulesAssemblyPaths(true, buildTarget, out var disabledModulePaths);
+            cache.EditorOnlyModulePaths = GetEditorOnlyPrecompiledAssemblyPaths();
             cache.PlayerModulePaths = GetModulesAssemblyPaths(false, buildTarget, out _);
             cache.DisabledModulePaths = disabledModulePaths;
 
@@ -104,6 +108,7 @@ class UnityEditorMSBuildPropsTargetsGeneration
 
         UpdateUnityEditorVersion();
         UpdateDefinesProps(buildTarget, compilationOptions);
+        UpdateAutoStaticsCleanupAnalysisDefine();
         UpdateReferencesProps(buildTarget);
         UpdatePluginsProps(buildTarget);
         UpdateSystemSearchPaths(buildTarget);
@@ -239,23 +244,30 @@ class UnityEditorMSBuildPropsTargetsGeneration
         var editorApiCompatibility =
             PlayerSettings.EditorAssemblyCompatibilityToApiCompatibility(PlayerSettings
                 .GetEditorAssembliesCompatibilityLevel());
-        var editorOnlyCompatibleDefines = AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
-            editorScriptCompilationOptions, buildTarget, subtarget, editorApiCompatibility));
+        var editorExtensionDefines = GetCompilationExtensionDefines(buildTarget, true);
+        var editorOnlyCompatibleDefines = AppendExtraDefines(AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
+            editorScriptCompilationOptions, buildTarget, subtarget, editorApiCompatibility)), editorExtensionDefines);
         var playerApiCompatibility = GetPlayerApiCompatibility(buildTarget, subtarget);
-        var editorRuntimeCompatibleDefines = AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
-            editorScriptCompilationOptions, buildTarget, subtarget, playerApiCompatibility));
+        var editorRuntimeCompatibleDefines = AppendExtraDefines(AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
+            editorScriptCompilationOptions, buildTarget, subtarget, playerApiCompatibility)), editorExtensionDefines);
 
         // An editor build's options are not a player build's, so its player defines would differ and churn the file.
         var playerAssembliesDefines = buildingForEditor
             ? null
-            : AppendExtraDefines(AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
-                scriptCompilationOptions, buildTarget, subtarget, playerApiCompatibility)), extraPlayerScriptingDefines);
+            : AppendExtraDefines(
+                AppendExtraDefines(
+                    AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(scriptCompilationOptions, buildTarget, subtarget, playerApiCompatibility)),
+                    GetCompilationExtensionDefines(buildTarget, false)),
+                extraPlayerScriptingDefines);
+        var playerCompilationExtensionReferences = buildingForEditor ? null : GetCompilationExtensionReferences(buildTarget);
 
         // Before the deferrable props, which include the restore inputs that a framework change has to rewrite too.
         UpdateTargetFrameworkProps(editorApiCompatibility, playerApiCompatibility);
 
         // Get search paths
         var searchPaths = BuildPlayerDataGenerator.GetStaticSearchPaths(buildTarget);
+
+        UpdateAutoStaticsCleanupAnalysisDefine();
 
         // `globalAnalyzers` was already resolved by the converter during SetAllScripts; nothing to do here.
         PropsGenerator.Instance.UpdateDeferrablePropsInParallel(
@@ -265,10 +277,11 @@ class UnityEditorMSBuildPropsTargetsGeneration
             defineConstraintSymbols,
             cache.EditorModulePaths,
             cache.PlayerModulePaths,
+            cache.EditorOnlyModulePaths,
             cache.EditorPluginPaths,
             cache.PlayerPluginPaths,
             cache.AllPlugins,
-            GetTestOnlyPlugins(cache.PlayerPluginPaths),
+            cache.TestOnlyPlayerPluginPaths,
             searchPaths,
             globalAnalyzers,
             buildTarget.ToString(),
@@ -276,7 +289,8 @@ class UnityEditorMSBuildPropsTargetsGeneration
             PlayerSettings.UseDeterministicCompilation,
             BeeScriptCompilation.GetCompilerMessagesCulture(),
             GetNoWarnCodes(buildTarget),
-            cache.DisabledModulePaths);
+            cache.DisabledModulePaths,
+            playerCompilationExtensionReferences);
     }
 
     private static string GetCurrentDotNETRuntimeId()
@@ -474,7 +488,7 @@ class UnityEditorMSBuildPropsTargetsGeneration
     {
         var editorBuildReferences = GetModulesAssemblyPaths(true, buildTarget, out var disabledModulePaths);
         var playerBuildReferences = GetModulesAssemblyPaths(false, buildTarget, out _);
-        PropsGenerator.Instance.UpdateReferencesProps(editorBuildReferences, playerBuildReferences, disabledModulePaths);
+        PropsGenerator.Instance.UpdateReferencesProps(editorBuildReferences, playerBuildReferences, disabledModulePaths, GetEditorOnlyPrecompiledAssemblyPaths());
     }
 
     private static void UpdatePluginsProps(BuildTarget buildTarget)
@@ -497,11 +511,18 @@ class UnityEditorMSBuildPropsTargetsGeneration
             allPlugins.Add(Path.GetFullPath(FileUtil.GetPhysicalPath(plugin)));
         }
 
-        PropsGenerator.Instance.UpdatePluginsProps(editorBuildReferences, playerBuildReferences, allPlugins, GetTestOnlyPlugins(playerBuildReferences));
+        PropsGenerator.Instance.UpdatePluginsProps(editorBuildReferences, playerBuildReferences, allPlugins, GetTestOnlyPlugins(playerBuildReferences, buildTarget));
     }
 
-    private static HashSet<string> GetTestOnlyPlugins(List<string> playerPluginPaths)
+    // nunit.framework, and the plugins whose define constraints only hold when the build includes test assemblies
+    private static HashSet<string> GetTestOnlyPlugins(List<string> playerPluginPaths, BuildTarget buildTarget)
     {
+        var pluginsWithoutTests = new HashSet<string>();
+        foreach (var plugin in GetPluginsAssemblyPaths(false, buildTarget, includeTestAssemblies: false))
+        {
+            pluginsWithoutTests.Add(Path.GetFullPath(FileUtil.GetPhysicalPath(plugin)));
+        }
+
         var testOnlyPlugins = new HashSet<string>();
 
         // Like TestBuildAssemblyFilter, which keeps nunit in players when the setting is on
@@ -510,7 +531,8 @@ class UnityEditorMSBuildPropsTargetsGeneration
 
         foreach (var plugin in playerPluginPaths)
         {
-            if (string.Equals(Path.GetFileName(plugin), TestRunnerHelpers.NunitAssemblyName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Path.GetFileName(plugin), TestRunnerHelpers.NunitAssemblyName, StringComparison.OrdinalIgnoreCase) ||
+                !pluginsWithoutTests.Contains(plugin))
             {
                 testOnlyPlugins.Add(plugin);
             }
@@ -530,10 +552,13 @@ class UnityEditorMSBuildPropsTargetsGeneration
         PropsGenerator.Instance.UpdateVersionProps(editorVersion);
     }
 
-    private static PrecompiledAssembly[] GetPrecompiledAssemblies(bool isEditor, BuildTarget buildTarget)
+    private static PrecompiledAssembly[] GetPrecompiledAssemblies(bool isEditor, BuildTarget buildTarget, bool includeTestAssemblies = true)
     {
         var editorOptions = EditorScriptCompilationOptions.BuildingForEditor | EditorScriptCompilationOptions.BuildingWithAsserts | EditorScriptCompilationOptions.BuildingWithInstrumentation;
-        return new PrecompiledAssemblyProvider().GetPrecompiledAssemblies((isEditor ? editorOptions : EditorScriptCompilationOptions.BuildingEmpty) | EditorScriptCompilationOptions.BuildingIncludingTestAssemblies, buildTarget, Array.Empty<string>());
+        var options = isEditor ? editorOptions : EditorScriptCompilationOptions.BuildingEmpty;
+        if (includeTestAssemblies)
+            options |= EditorScriptCompilationOptions.BuildingIncludingTestAssemblies;
+        return new PrecompiledAssemblyProvider().GetPrecompiledAssemblies(options, buildTarget, Array.Empty<string>());
     }
 
     internal static string[] GetPrecompiledAssemblyFileNames(BuildTarget buildTarget)
@@ -552,9 +577,9 @@ class UnityEditorMSBuildPropsTargetsGeneration
         return result;
     }
 
-    private static List<string> GetPluginsAssemblyPaths(bool isEditor, BuildTarget buildTarget)
+    private static List<string> GetPluginsAssemblyPaths(bool isEditor, BuildTarget buildTarget, bool includeTestAssemblies = true)
     {
-        var assemblies = GetPrecompiledAssemblies(isEditor, buildTarget);
+        var assemblies = GetPrecompiledAssemblies(isEditor, buildTarget, includeTestAssemblies);
 
         var pluginPaths = new List<string>();
         foreach (var assembly in assemblies)
@@ -598,14 +623,15 @@ class UnityEditorMSBuildPropsTargetsGeneration
         var editorApiCompatibility =
             PlayerSettings.EditorAssemblyCompatibilityToApiCompatibility(PlayerSettings
                 .GetEditorAssembliesCompatibilityLevel());
-        var editorOnlyCompatibleDefines = AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
-            editorScriptCompilationOptions, buildTarget, subtarget, editorApiCompatibility));
+        var editorExtensionDefines = GetCompilationExtensionDefines(buildTarget, true);
+        var editorOnlyCompatibleDefines = AppendExtraDefines(AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
+            editorScriptCompilationOptions, buildTarget, subtarget, editorApiCompatibility)), editorExtensionDefines);
 
         var playerApiCompatibility = GetPlayerApiCompatibility(buildTarget, subtarget);
-        var editorRuntimeCompatibleDefines = AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
-            editorScriptCompilationOptions, buildTarget, subtarget, playerApiCompatibility));
-        var playerAssembliesDefines = AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
-            scriptCompilationOptions, buildTarget, subtarget, playerApiCompatibility));
+        var editorRuntimeCompatibleDefines = AppendExtraDefines(AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
+            editorScriptCompilationOptions, buildTarget, subtarget, playerApiCompatibility)), editorExtensionDefines);
+        var playerAssembliesDefines = AppendExtraDefines(AppendCSharpVersionDefines(InternalEditorUtility.GetCompilationDefines(
+            scriptCompilationOptions, buildTarget, subtarget, playerApiCompatibility)), GetCompilationExtensionDefines(buildTarget, false));
         PropsGenerator.Instance.UpdateDefinesProps(editorOnlyCompatibleDefines, playerAssembliesDefines);
         PropsGenerator.Instance.UpdateEditorRuntimeApiDefines(editorOnlyCompatibleDefines, editorRuntimeCompatibleDefines);
         UpdateTargetFrameworkProps(editorApiCompatibility, playerApiCompatibility);
@@ -628,6 +654,72 @@ class UnityEditorMSBuildPropsTargetsGeneration
         return apiCompatibilityLevel == ApiCompatibilityLevel.NET ? NetCoreReferenceFinder.TargetFramework : "netstandard2.1";
 #pragma warning restore CS0618
     }
+    private static void UpdateAutoStaticsCleanupAnalysisDefine()
+    {
+        var excluded = new List<string>(CustomScriptAssembly.k_AutoStaticsCleanupExcludedPackages);
+        if (EditorSettings.IsDomainReloadDisabled)
+            excluded.AddRange(GetImmutablePackageRoots());
+        PropsGenerator.Instance.UpdateAutoStaticsCleanupAnalysisDefine(EditorSettings.IsDomainReloadDisabled, excluded.ToArray());
+    }
+
+    // Like CustomScriptAssembly.AssemblyFlags; a source build resolves built-in packages outside Library/PackageCache
+    private static List<string> GetImmutablePackageRoots()
+    {
+        var roots = new List<string>();
+        foreach (var package in PackageManager.PackageInfo.GetAllRegisteredPackages())
+        {
+            if (string.IsNullOrEmpty(package.resolvedPath) || string.IsNullOrEmpty(package.assetPath))
+                continue;
+            if (!AssetDatabase.TryGetAssetFolderInfo(package.assetPath, out _, out var immutable) || !immutable)
+                continue;
+            roots.Add(package.resolvedPath.Replace('\\', '/').TrimEnd('/') + "/");
+        }
+        roots.Sort(StringComparer.Ordinal);
+        return roots;
+    }
+
+    // Mirrors EditorCompilation.GetCompilationExtensionDefines; InternalEditorUtility.GetCompilationDefines lacks these.
+    private static string[] GetCompilationExtensionDefines(BuildTarget buildTarget, bool buildingForEditor)
+    {
+        var compilationExtension = CreateCompilationExtension(buildTarget);
+        if (compilationExtension == null)
+            return Array.Empty<string>();
+
+        return buildingForEditor
+            ? compilationExtension.GetAdditionalEditorDefines()
+            : compilationExtension.GetAdditionalDefines();
+    }
+
+    // Mirrors PlatformSupportModuleHelpers.AddAdditionalPlatformSupportData, which the legacy pipeline applies to player assemblies only.
+    private static string[] GetCompilationExtensionReferences(BuildTarget buildTarget)
+    {
+        var compilationExtension = CreateCompilationExtension(buildTarget);
+        if (compilationExtension == null)
+            return Array.Empty<string>();
+
+        // References are emitted by file name
+        var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var references = new List<string>();
+        AddUniqueReferences(compilationExtension.GetAdditionalAssemblyReferences(), fileNames, references);
+        AddUniqueReferences(compilationExtension.GetWindowsMetadataReferences(), fileNames, references);
+        return references.ToArray();
+    }
+
+    private static void AddUniqueReferences(string[] candidates, HashSet<string> fileNames, List<string> references)
+    {
+        if (candidates == null)
+            return;
+
+        foreach (var reference in candidates)
+        {
+            if (!string.IsNullOrEmpty(reference) && fileNames.Add(Path.GetFileName(reference)))
+                references.Add(reference);
+        }
+    }
+
+    private static ICompilationExtension CreateCompilationExtension(BuildTarget buildTarget)
+        => SDKPlatformCompilationUtil.CreateActiveCompilationExtension(
+            ModuleManager.FindPlatformSupportModule(ModuleManager.GetTargetStringFromBuildTarget(buildTarget)));
 
     // Mirrors EditorCompilation.CreateScriptAssemblySettings: assemblies that are not editor-only use the player's level.
     private static ApiCompatibilityLevel GetPlayerApiCompatibility(BuildTarget buildTarget, int subtarget)
@@ -734,6 +826,22 @@ class UnityEditorMSBuildPropsTargetsGeneration
 
         disabledModulePaths = disabledModules.ToArray();
         return modulePaths.ToArray();
+    }
+
+    // UnityEditor.Graphs and the editor platform extensions, which GetModulesAssemblyPaths adds for editor builds
+    private static string[] GetEditorOnlyPrecompiledAssemblyPaths()
+    {
+        var paths = new List<string>();
+        foreach (var assembly in new PrecompiledAssemblyProvider().GetAllPrecompiledAssemblies())
+        {
+            if ((assembly.Flags & AssemblyFlags.UserAssembly) != AssemblyFlags.UserAssembly &&
+                (assembly.Flags & AssemblyFlags.EditorOnly) == AssemblyFlags.EditorOnly &&
+                !string.IsNullOrEmpty(assembly.Path))
+            {
+                paths.Add(assembly.Path);
+            }
+        }
+        return paths.ToArray();
     }
 
     // Platform modules register these as internal precompiled assemblies, which GetAllPrecompiledAssemblies

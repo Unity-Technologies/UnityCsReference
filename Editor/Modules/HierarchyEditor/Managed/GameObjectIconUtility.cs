@@ -133,7 +133,10 @@ namespace Unity.Hierarchy.Editor
                     }
                     else
                     {
-                        var thumbnail = AssetPreview.GetMiniThumbnail(targetComponent);
+                        // GetMiniThumbnail needs a native object and a data component has none, so its icon comes from its struct type, as in the Inspector header
+                        var thumbnail = targetComponent.isDataComponent
+                            ? AssetPreview.GetMiniTypeThumbnail(PrefabUtility.GetDataComponentType(targetComponent.GetEntityId()))
+                            : AssetPreview.GetMiniThumbnail(targetComponent);
                         if (thumbnail != null)
                             icon = GetHierarchyIcon(item, thumbnail);
                     }

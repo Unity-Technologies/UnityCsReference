@@ -369,7 +369,7 @@ namespace Unity.GraphToolkit.Editor
                     };
                 }
 
-                GraphView.Dispatch(new InsertBlocksInContextCommand(contextDatas, false, true, operationName));
+                GraphView.Dispatch(new InsertBlocksInContextCommand(contextDatas, false, true, ViewSelection.GetPasteUndoString(operationName)));
             }
             else
             {
@@ -392,7 +392,7 @@ namespace Unity.GraphToolkit.Editor
                 foreach (var node in copyPasteData.Nodes)
                     blocksToPaste[cpt++] = (BlockNodeModel)node;
 
-                GraphView.Dispatch(new InsertBlocksInContextCommand(BlockNodeModel.ContextNodeModel, index, blocksToPaste, false, true, operationName));
+                GraphView.Dispatch(new InsertBlocksInContextCommand(BlockNodeModel.ContextNodeModel, index, blocksToPaste, false, true, ViewSelection.GetPasteUndoString(operationName)));
             }
 
             return true;

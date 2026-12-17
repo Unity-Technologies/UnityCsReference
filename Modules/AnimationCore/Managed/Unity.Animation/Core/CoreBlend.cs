@@ -1174,7 +1174,15 @@ namespace Unity.Animations
         /// The pass and frame flags of the stream are the flags of <paramref name="input1"/>, plus the flags of
         /// <paramref name="input2"/> if <paramref name="weight"/> is greater than 0. Because the method always keeps
         /// the flags of <paramref name="input1"/>, a channel stays flagged even when <paramref name="weight"/> is 1.
+        ///
+        /// The following example samples two clips at the same time into two streams, then blends the two streams
+        /// into a third stream. To run it, add a `MonoBehaviour` named `SampleClipExampleTarget` that has a `float`
+        /// field named `intensity`, or replace the component and the field with the ones that your animation clips
+        /// animate.
         /// </remarks>
+        /// <example nocheck="true">
+        /// <code lang="cs"><![CDATA[{code Modules/AnimationCore/Tests/UTFTests/Playmode/DocumentationExamples/BlendTwoClipsExample.cs#BlendTwoClips}]]></code>
+        /// </example>
         /// <param name="stream">The stream that receives the result. The method overwrites its previous
         /// contents.</param>
         /// <param name="input1">The first stream to blend.</param>

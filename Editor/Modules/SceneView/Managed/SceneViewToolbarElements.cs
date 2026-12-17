@@ -296,7 +296,7 @@ namespace UnityEditor.Toolbars
             tooltip = L10n.Tr("Toggle skybox, fog, and various other effects.", null);
 
             #pragma warning disable UAL0015 // rebuilt/resubscribed wholesale on the next reload via this object's own lifecycle; a stale value in the interim is never observed
-            dropdownClicked += () => PopupWindow.Show(worldBound, new SceneFXWindow(sceneView));
+            dropdownClicked += () => SceneFXWindow.Show(worldBound, sceneView);
             #pragma warning restore UAL0015
 
             this.RegisterValueChangedCallback(delegate(ChangeEvent<bool> evt)

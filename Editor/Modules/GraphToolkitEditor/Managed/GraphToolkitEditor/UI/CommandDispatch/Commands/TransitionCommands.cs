@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -42,7 +43,7 @@ namespace Unity.GraphToolkit.Editor
             StateMachine = stateMachine;
             State = state;
             TransitionSupportType = transitionSupportType;
-            UndoString = "Create Transition";
+            UndoString = L10n.Tr("Create Transition", null);
         }
 
         /// <summary>
@@ -134,7 +135,7 @@ namespace Unity.GraphToolkit.Editor
             ToStateModel = toStateModel;
             ToStateAnchorSide = toStateAnchorSide;
             ToStateAnchorOffset = toStateAnchorOffset;
-            UndoString = "Create Transition";
+            UndoString = L10n.Tr("Create Transition", null);
         }
 
         /// <summary>
@@ -252,7 +253,7 @@ namespace Unity.GraphToolkit.Editor
             ToStateAnchorSide = toStateAnchorSide;
             ToStateAnchorOffset = toStateAnchorOffset;
             Guid = guid;
-            UndoString = "Create State";
+            UndoString = L10n.Tr("Create State", null);
         }
 
         /// <summary>
@@ -377,7 +378,7 @@ namespace Unity.GraphToolkit.Editor
             AnchorOffset = anchorOffset;
             Side = fromTo;
             TargetStateModel = targetStateModel;
-            UndoString = "Move Transition";
+            UndoString = L10n.Tr("Move Transition", null);
         }
 
         /// <summary>
@@ -432,9 +433,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class PasteSelfTransitionSupportsCommand : UndoableCommand
     {
-        const string k_SingularUndoString = "Paste Transition";
-        const string k_PluralUndoString = "Paste Transitions";
-
         /// <summary>
         /// The state machine to create the transition supports in.
         /// </summary>
@@ -468,7 +466,7 @@ namespace Unity.GraphToolkit.Editor
             State = state;
             PastedTransitionSupportModels = transitionSupportModels;
             IsAdditivePaste = isAdditivePaste;
-            UndoString = PastedTransitionSupportModels?.Count > 1 ? k_PluralUndoString : k_SingularUndoString;
+            UndoString = PastedTransitionSupportModels?.Count > 1 ? L10n.Tr("Paste Transitions", null) : L10n.Tr("Paste Transition", null);
         }
 
         /// <summary>
@@ -572,7 +570,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="additivePaste">Whether to paste the transition from the source transition supports additively or to replace the existing transitions.</param>
         public PasteTransitionSupportsCommand(string undoString, IReadOnlyList<TransitionSupportModel> destinationTransitionSupportModels, IReadOnlyList<TransitionSupportModel> sourceTransitionSupportModels, bool additivePaste)
         {
-            UndoString = !string.IsNullOrEmpty(undoString) ? undoString : "Paste";
+            UndoString = !string.IsNullOrEmpty(undoString) ? undoString : L10n.Tr("Paste", null);
 
             DestinationTransitionSupportModels = destinationTransitionSupportModels;
             SourceTransitionSupportModels = sourceTransitionSupportModels;

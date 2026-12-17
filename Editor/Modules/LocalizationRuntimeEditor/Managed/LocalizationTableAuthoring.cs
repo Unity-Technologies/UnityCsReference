@@ -128,8 +128,6 @@ static class LocalizationTableAuthoring
         var table = AddLocaleTable(collection, locale);
         if (table == null)
             return null;
-        // Join any surrounding undo group (an import registers one) so rolling back does not orphan the new asset.
-        Undo.RegisterCreatedObjectUndo(table, "Add Localization Table");
         AssetProviderEditors.RegisterCollection(collection);
         EditorUtility.SetDirty(collection);
         AssetDatabase.SaveAssetIfDirty(collection);

@@ -4,6 +4,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using Unity.Collections;
 using UnityEngine.Scripting.APIUpdating;
 using static Unity.U2D.Physics.Scripting2D;
 
@@ -335,6 +336,12 @@ namespace Unity.U2D.Physics
         /// </summary>
         public readonly struct BodyUpdateCallbackTargets : IDisposable
         {
+            // Create the targets array once so every copy shares it and its safety handle.
+            internal BodyUpdateCallbackTargets(InternalBodyUpdateCallbackTargets internalTargets)
+            {
+                m_BodyUpdateCallbackTargets = internalTargets.bodyUpdateCallbackTargets.ToNativeArray<BodyUpdateTarget>();
+            }
+
             /// <summary>
             /// Body update event target for callbacks.
             /// </summary>
@@ -371,21 +378,28 @@ namespace Unity.U2D.Physics
             /// <summary>
             /// The body update targets.
             /// </summary>
-            public ReadOnlySpan<BodyUpdateTarget> bodyUpdateCallbackTargets => m_BodyUpdateCallbackTargets.ToReadOnlySpan<BodyUpdateTarget>();
+            public ReadOnlySpan<BodyUpdateTarget> bodyUpdateCallbackTargets => m_BodyUpdateCallbackTargets.IsCreated ? m_BodyUpdateCallbackTargets.AsReadOnlySpan() : default;
 
             /// <summary>
             /// Dispose of any allocated memory. This must be called if any targets are returned otherwise memory leaks will occur.
             /// </summary>
             public void Dispose()
             {
-                m_BodyUpdateCallbackTargets.Dispose();
+                DisposeResultArray(in m_BodyUpdateCallbackTargets);
             }
 
             #region Internal
 
-            readonly PhysicsBuffer m_BodyUpdateCallbackTargets;
+            readonly NativeArray<BodyUpdateTarget> m_BodyUpdateCallbackTargets;
 
             #endregion
+        }
+
+        // The body update callback targets as returned by the native engine, used to create a BodyUpdateCallbackTargets.
+        [StructLayout(LayoutKind.Sequential)]
+        internal readonly struct InternalBodyUpdateCallbackTargets
+        {
+            public readonly PhysicsBuffer bodyUpdateCallbackTargets;
         }
 
         /// <summary>
@@ -393,6 +407,13 @@ namespace Unity.U2D.Physics
         /// </summary>
         public readonly struct TriggerCallbackTargets : IDisposable
         {
+            // Create the targets arrays once so every copy shares them and their safety handles.
+            internal TriggerCallbackTargets(InternalTriggerCallbackTargets internalTargets)
+            {
+                m_BeginCallbackTargets = internalTargets.beginCallbackTargets.ToNativeArray<TriggerBeginTarget>();
+                m_EndCallbackTargets = internalTargets.endCallbackTargets.ToNativeArray<TriggerEndTarget>();
+            }
+
             /// <summary>
             /// Trigger begin event target for callbacks.
             /// </summary>
@@ -492,28 +513,36 @@ namespace Unity.U2D.Physics
             /// <summary>
             /// The begin targets.
             /// </summary>
-            public ReadOnlySpan<TriggerBeginTarget> BeginCallbackTargets => m_BeginCallbackTargets.ToReadOnlySpan<TriggerBeginTarget>();
+            public ReadOnlySpan<TriggerBeginTarget> BeginCallbackTargets => m_BeginCallbackTargets.IsCreated ? m_BeginCallbackTargets.AsReadOnlySpan() : default;
 
             /// <summary>
             /// The end targets.
             /// </summary>
-            public ReadOnlySpan<TriggerEndTarget> EndCallbackTargets => m_EndCallbackTargets.ToReadOnlySpan<TriggerEndTarget>();
+            public ReadOnlySpan<TriggerEndTarget> EndCallbackTargets => m_EndCallbackTargets.IsCreated ? m_EndCallbackTargets.AsReadOnlySpan() : default;
 
             /// <summary>
             /// Dispose of any allocated memory. This must be called if any targets are returned otherwise memory leaks will occur.
             /// </summary>
             public void Dispose()
             {
-                m_BeginCallbackTargets.Dispose();
-                m_EndCallbackTargets.Dispose();
+                DisposeResultArray(in m_BeginCallbackTargets);
+                DisposeResultArray(in m_EndCallbackTargets);
             }
 
             #region Internal
 
-            readonly PhysicsBuffer m_BeginCallbackTargets;
-            readonly PhysicsBuffer m_EndCallbackTargets;
+            readonly NativeArray<TriggerBeginTarget> m_BeginCallbackTargets;
+            readonly NativeArray<TriggerEndTarget> m_EndCallbackTargets;
 
             #endregion
+        }
+
+        // The trigger callback targets as returned by the native engine, used to create a TriggerCallbackTargets.
+        [StructLayout(LayoutKind.Sequential)]
+        internal readonly struct InternalTriggerCallbackTargets
+        {
+            public readonly PhysicsBuffer beginCallbackTargets;
+            public readonly PhysicsBuffer endCallbackTargets;
         }
 
         /// <summary>
@@ -521,6 +550,13 @@ namespace Unity.U2D.Physics
         /// </summary>
         public readonly struct ContactCallbackTargets : IDisposable
         {
+            // Create the targets arrays once so every copy shares them and their safety handles.
+            internal ContactCallbackTargets(InternalContactCallbackTargets internalTargets)
+            {
+                m_BeginCallbackTargets = internalTargets.beginCallbackTargets.ToNativeArray<ContactBeginTarget>();
+                m_EndCallbackTargets = internalTargets.endCallbackTargets.ToNativeArray<ContactEndTarget>();
+            }
+
             /// <summary>
             /// Contact begin event target for callbacks.
             /// </summary>
@@ -620,28 +656,36 @@ namespace Unity.U2D.Physics
             /// <summary>
             /// The begin targets.
             /// </summary>
-            public ReadOnlySpan<ContactBeginTarget> BeginCallbackTargets => m_BeginCallbackTargets.ToReadOnlySpan<ContactBeginTarget>();
+            public ReadOnlySpan<ContactBeginTarget> BeginCallbackTargets => m_BeginCallbackTargets.IsCreated ? m_BeginCallbackTargets.AsReadOnlySpan() : default;
 
             /// <summary>
             /// The end targets.
             /// </summary>
-            public ReadOnlySpan<ContactEndTarget> EndCallbackTargets => m_EndCallbackTargets.ToReadOnlySpan<ContactEndTarget>();
+            public ReadOnlySpan<ContactEndTarget> EndCallbackTargets => m_EndCallbackTargets.IsCreated ? m_EndCallbackTargets.AsReadOnlySpan() : default;
 
             /// <summary>
             /// Dispose of any allocated memory. This must be called if any targets are returned otherwise memory leaks will occur.
             /// </summary>
             public void Dispose()
             {
-                m_BeginCallbackTargets.Dispose();
-                m_EndCallbackTargets.Dispose();
+                DisposeResultArray(in m_BeginCallbackTargets);
+                DisposeResultArray(in m_EndCallbackTargets);
             }
 
             #region Internal
 
-            readonly PhysicsBuffer m_BeginCallbackTargets;
-            readonly PhysicsBuffer m_EndCallbackTargets;
+            readonly NativeArray<ContactBeginTarget> m_BeginCallbackTargets;
+            readonly NativeArray<ContactEndTarget> m_EndCallbackTargets;
 
             #endregion
+        }
+
+        // The contact callback targets as returned by the native engine, used to create a ContactCallbackTargets.
+        [StructLayout(LayoutKind.Sequential)]
+        internal readonly struct InternalContactCallbackTargets
+        {
+            public readonly PhysicsBuffer beginCallbackTargets;
+            public readonly PhysicsBuffer endCallbackTargets;
         }
 
         /// <summary>
@@ -649,6 +693,12 @@ namespace Unity.U2D.Physics
         /// </summary>
         public readonly struct JointThresholdCallbackTargets : IDisposable
         {
+            // Create the targets array once so every copy shares it and its safety handle.
+            internal JointThresholdCallbackTargets(InternalJointThresholdCallbackTargets internalTargets)
+            {
+                m_JointThresholdCallbackTargets = internalTargets.jointThresholdCallbackTargets.ToNativeArray<JointThresholdTarget>();
+            }
+
             /// <summary>
             /// Joint threshold event target for callbacks.
             /// </summary>
@@ -685,21 +735,28 @@ namespace Unity.U2D.Physics
             /// <summary>
             /// The joint threshold targets.
             /// </summary>
-            public ReadOnlySpan<JointThresholdTarget> jointThresholdCallbackTargets => m_JointThresholdCallbackTargets.ToReadOnlySpan<JointThresholdTarget>();
+            public ReadOnlySpan<JointThresholdTarget> jointThresholdCallbackTargets => m_JointThresholdCallbackTargets.IsCreated ? m_JointThresholdCallbackTargets.AsReadOnlySpan() : default;
 
             /// <summary>
             /// Dispose of any allocated memory. This must be called if any targets are returned otherwise memory leaks will occur.
             /// </summary>
             public void Dispose()
             {
-                m_JointThresholdCallbackTargets.Dispose();
+                DisposeResultArray(in m_JointThresholdCallbackTargets);
             }
 
             #region Internal
 
-            readonly PhysicsBuffer m_JointThresholdCallbackTargets;
+            readonly NativeArray<JointThresholdTarget> m_JointThresholdCallbackTargets;
 
             #endregion
+        }
+
+        // The joint threshold callback targets as returned by the native engine, used to create a JointThresholdCallbackTargets.
+        [StructLayout(LayoutKind.Sequential)]
+        internal readonly struct InternalJointThresholdCallbackTargets
+        {
+            public readonly PhysicsBuffer jointThresholdCallbackTargets;
         }
 
         #endregion

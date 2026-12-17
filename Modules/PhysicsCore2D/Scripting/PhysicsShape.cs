@@ -2011,7 +2011,7 @@ namespace Unity.U2D.Physics
         public readonly float tangentSpeed { get => PhysicsShape_GetTangentSpeed(this); set => PhysicsShape_SetTangentSpeed(this, value); }
 
         /// <summary>
-        /// Custom debug draw color. Any color value other than <see cref="UnityEngine.Color.clear"/> (RGBA=0) will be used to render the shape..
+        /// Custom debug draw color. Any color value other than <see cref="UnityEngine.Color.clear"/> (RGBA=0) will be used to render the shape.
         /// This value is passed back when using the <see cref="PhysicsWorld"/> drawing.
         /// The alpha value here is always ignored.
         /// This is assigned to the current <see cref="PhysicsShape.surfaceMaterial"/>.

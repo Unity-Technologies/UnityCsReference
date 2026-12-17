@@ -7,6 +7,7 @@ using System.Linq;
 using JetBrains.Annotations;
 using Unity.Collections;
 using Unity.CSO;
+using UnityEditor;
 
 namespace Unity.GraphToolkit.Editor
 {
@@ -16,16 +17,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class CollapseNodeCommand : ModelCommand<AbstractNodeModel, bool>
     {
-        const string k_CollapseUndoStringSingular = "Collapse Node";
-        const string k_CollapseUndoStringPlural = "Collapse Nodes";
-        const string k_ExpandUndoStringSingular = "Expand Node";
-        const string k_ExpandUndoStringPlural = "Expand Nodes";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="CollapseNodeCommand"/> class.
         /// </summary>
         public CollapseNodeCommand()
-            : base("Collapse Or Expand Node") { }
+            : base(L10n.Tr("Collapse Or Expand Node", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CollapseNodeCommand"/> class.
@@ -33,8 +29,8 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="value">True if the nodes should be collapsed, false otherwise.</param>
         /// <param name="nodes">The nodes to expand or collapse.</param>
         public CollapseNodeCommand(bool value, IReadOnlyList<AbstractNodeModel> nodes)
-            : base(value ? k_CollapseUndoStringSingular : k_ExpandUndoStringSingular,
-                   value ? k_CollapseUndoStringPlural : k_ExpandUndoStringPlural, value, nodes)
+            : base(value ? L10n.Tr("Collapse Node", null) : L10n.Tr("Expand Node", null),
+                   value ? L10n.Tr("Collapse Nodes", null) : L10n.Tr("Expand Nodes", null), value, nodes)
         { }
 
         /// <summary>
@@ -83,16 +79,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ShowNodePreviewCommand : ModelCommand<AbstractNodeModel, bool>
     {
-        const string k_HidePreviewUndoStringSingular = "Hide Node Preview";
-        const string k_HidePreviewUndoStringPlural = "Hide Node Previews";
-        const string k_ShowPreviewUndoStringSingular = "Show Node Preview";
-        const string k_ShowPreviewUndoStringPlural = "Show Node Previews";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="ShowNodePreviewCommand"/> class.
         /// </summary>
         public ShowNodePreviewCommand()
-            : base("Show or Hide Node Preview") { }
+            : base(L10n.Tr("Show or Hide Node Preview", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ShowNodePreviewCommand"/> class.
@@ -100,8 +91,8 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="value">True if the node previews should be hidden, false otherwise.</param>
         /// <param name="nodes">The nodes which node previews are to be hidden or shown.</param>
         public ShowNodePreviewCommand(bool value, IReadOnlyList<AbstractNodeModel> nodes)
-            : base(value ? k_ShowPreviewUndoStringSingular : k_HidePreviewUndoStringSingular,
-                   value ? k_ShowPreviewUndoStringPlural : k_HidePreviewUndoStringPlural, value, nodes)
+            : base(value ? L10n.Tr("Show Node Preview", null) : L10n.Tr("Hide Node Preview", null),
+                   value ? L10n.Tr("Show Node Previews", null) : L10n.Tr("Hide Node Previews", null), value, nodes)
         { }
 
         /// <summary>
@@ -149,9 +140,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class RenameElementsCommand : UndoableCommand
     {
-        const string k_SingleElementRenamedName = "Rename Element";
-        const string k_MultipleElementsRenamedName = "Rename Elements";
-
         /// <summary>
         /// The graph elements to rename.
         /// </summary>
@@ -167,7 +155,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public RenameElementsCommand()
         {
-            UndoString = k_SingleElementRenamedName;
+            UndoString = L10n.Tr("Rename Element", null);
         }
 
         /// <summary>
@@ -188,9 +176,9 @@ namespace Unity.GraphToolkit.Editor
         {
             Models = models;
             if (models?.Count == 1)
-                UndoString = k_SingleElementRenamedName;
+                UndoString = L10n.Tr("Rename Element", null);
             else
-                UndoString = k_MultipleElementsRenamedName;
+                UndoString = L10n.Tr("Rename Elements", null);
 
             ElementName = name;
         }
@@ -247,7 +235,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public UpdateConstantValueCommand()
         {
-            UndoString = "Update Value";
+            UndoString = L10n.Tr("Update Value", null);
         }
 
         /// <summary>
@@ -319,7 +307,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public UpdateConstantsValueCommand()
         {
-            UndoString = "Update Values";
+            UndoString = L10n.Tr("Update Values", null);
         }
 
         /// <summary>
@@ -370,26 +358,22 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class DisconnectWiresCommand : ModelCommand<AbstractNodeModel>
     {
-        const string k_UndoStringSingular = "Disconnect Wires";
-        const string k_UndoStringPlural = "Disconnect Wires";
-        const string k_UndoStringTransitions = "Disconnect All Transitions";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="DisconnectWiresCommand"/> class.
         /// </summary>
         public DisconnectWiresCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Disconnect Wires", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DisconnectWiresCommand"/> class.
         /// </summary>
         /// <param name="nodeModels">The nodes to disconnect.</param>
         public DisconnectWiresCommand(IReadOnlyList<AbstractNodeModel> nodeModels)
-            : base(k_UndoStringSingular, k_UndoStringPlural, nodeModels)
+            : base(L10n.Tr("Disconnect Wires", null), L10n.Tr("Disconnect Wires", null), nodeModels)
         {
             // States and regular nodes never live in the same graph, so the first model decides the wording.
             if (nodeModels is { Count: > 0 } && nodeModels[0] is StateModel)
-                UndoString = k_UndoStringTransitions;
+                UndoString = L10n.Tr("Disconnect All Transitions", null);
         }
 
         /// <summary>
@@ -438,21 +422,18 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class DisconnectWiresOnPortCommand : ModelCommand<PortModel>
     {
-        const string k_UndoStringSingular = "Disconnect Wire(s) on Port";
-        const string k_UndoStringPlural = "Disconnect Wire(s) on Port";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="DisconnectWiresOnPortCommand"/> class.
         /// </summary>
         public DisconnectWiresOnPortCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Disconnect Wire(s) on Port", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DisconnectWiresOnPortCommand"/> class.
         /// </summary>
         /// <param name="portModels">The ports to disconnect.</param>
         public DisconnectWiresOnPortCommand(IReadOnlyList<PortModel> portModels)
-            : base(k_UndoStringSingular, k_UndoStringPlural, portModels) { }
+            : base(L10n.Tr("Disconnect Wire(s) on Port", null), L10n.Tr("Disconnect Wire(s) on Port", null), portModels) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DisconnectWiresOnPortCommand"/> class.
@@ -500,9 +481,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class DeleteAndReconnectCommand : ModelCommand<GraphElementModel>
     {
-        const string k_UndoStringSingular = "Delete Element";
-        const string k_UndoStringPlural = "Delete Elements";
-
         public readonly IReadOnlyList<(PortModel output, PortModel input)> WiresToReconnect;
 
 
@@ -511,7 +489,7 @@ namespace Unity.GraphToolkit.Editor
         /// Initializes a new instance of the <see cref="DeleteAndReconnectCommand"/> class.
         /// </summary>
         public DeleteAndReconnectCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Delete Element", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DeleteAndReconnectCommand"/> class.
@@ -519,7 +497,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="wiresToReconnect">The nodes to bypass.</param>
         /// <param name="elementsToRemove">The nodes to delete.</param>
         public DeleteAndReconnectCommand(IReadOnlyList<(PortModel output, PortModel input)> wiresToReconnect, IReadOnlyList<GraphElementModel> elementsToRemove)
-            : base(k_UndoStringSingular, k_UndoStringPlural, elementsToRemove)
+            : base(L10n.Tr("Delete Element", null), L10n.Tr("Delete Elements", null), elementsToRemove)
         {
             WiresToReconnect = wiresToReconnect;
         }
@@ -566,14 +544,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ChangeNodeStateCommand : ModelCommand<AbstractNodeModel, ModelState>
     {
-        const string k_UndoStringSingular = "Change Node State";
-        const string k_UndoStringPlural = "Change Nodes State";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="ChangeNodeStateCommand"/> class.
         /// </summary>
         public ChangeNodeStateCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Change Node State", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ChangeNodeStateCommand"/> class.
@@ -581,7 +556,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="state">The new node state.</param>
         /// <param name="nodeModels">The nodes to modify.</param>
         public ChangeNodeStateCommand(ModelState state, IReadOnlyList<AbstractNodeModel> nodeModels)
-            : base(k_UndoStringSingular, k_UndoStringPlural, state, nodeModels) { }
+            : base(L10n.Tr("Change Node State", null), L10n.Tr("Change Nodes State", null), state, nodeModels) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ChangeNodeStateCommand"/> class.
@@ -641,7 +616,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ChangeNodeModeCommand()
         {
-            UndoString = "Change Node Mode";
+            UndoString = L10n.Tr("Change Node Mode", null);
         }
 
         /// <summary>

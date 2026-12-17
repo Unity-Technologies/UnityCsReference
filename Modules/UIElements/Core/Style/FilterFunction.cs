@@ -157,8 +157,14 @@ namespace UnityEngine.UIElements
             if (a.type != b.type)
                 return false;
             if (a.type == FilterParameterType.Float)
-                return a.floatValue == b.floatValue && a.unit == b.unit;
+                return a.floatValue == b.floatValue;
             return a.colorValue == b.colorValue;
+        }
+
+        // Unlike equality, also compares the authored unit, so that 90deg and 0.25turn differ.
+        internal bool IdenticalTo(FilterParameter other)
+        {
+            return this == other && (type != FilterParameterType.Float || unit == other.unit);
         }
 
         /// <undoc/>
@@ -182,7 +188,7 @@ namespace UnityEngine.UIElements
         /// <undoc/>
         public override int GetHashCode()
         {
-            return type == FilterParameterType.Float ? HashCode.Combine(floatValue, unit) : colorValue.GetHashCode();
+            return type == FilterParameterType.Float ? floatValue.GetHashCode() : colorValue.GetHashCode();
         }
 
         /// <undoc/>
@@ -437,6 +443,8 @@ namespace UnityEngine.UIElements
         /// <undoc/>
         public static bool operator==(FilterFunction lhs, FilterFunction rhs)
         {
+            if (lhs.m_Type != rhs.m_Type || lhs.m_ParameterCount != rhs.m_ParameterCount)
+                return false;
             if (lhs.m_CustomDefinition != rhs.m_CustomDefinition)
                 return false;
 
@@ -455,6 +463,22 @@ namespace UnityEngine.UIElements
             return !(lhs == rhs);
         }
 
+        // Unlike equality, also compares the authored units of the parameters.
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        internal bool IdenticalTo(FilterFunction other)
+        {
+            if (this != other)
+                return false;
+
+            for (int i = 0; i < FixedBuffer4<FilterParameter>.Length; ++i)
+            {
+                if (!m_Parameters[i].IdenticalTo(other.m_Parameters[i]))
+                    return false;
+            }
+
+            return true;
+        }
+
         /// <undoc/>
         public bool Equals(FilterFunction other)
         {
@@ -471,7 +495,9 @@ namespace UnityEngine.UIElements
         {
             unchecked
             {
-                return (m_Parameters.GetHashCode() * 397) ^ (m_CustomDefinition != null ? m_CustomDefinition.GetHashCode() : 0);
+                var hash = ((int)m_Type * 397) ^ m_ParameterCount;
+                hash = (hash * 397) ^ m_Parameters.GetHashCode();
+                return (hash * 397) ^ (m_CustomDefinition != null ? m_CustomDefinition.GetHashCode() : 0);
             }
         }
 
@@ -543,6 +569,8 @@ namespace UnityEngine.UIElements
         /// <undoc/>
         public static bool operator==(UnmanagedFilterFunction lhs, UnmanagedFilterFunction rhs)
         {
+            if (lhs.m_Type != rhs.m_Type || lhs.m_ParameterCount != rhs.m_ParameterCount)
+                return false;
             if (lhs.m_CustomDefinition != rhs.m_CustomDefinition)
                 return false;
 
@@ -561,6 +589,24 @@ namespace UnityEngine.UIElements
             return !(lhs == rhs);
         }
 
+        // Unlike equality, also compares the authored units of the parameters.
+        internal bool IdenticalTo(UnmanagedFilterFunction other)
+        {
+            if (this != other)
+                return false;
+
+            // The indexer returns a ref into the buffer, so index local copies rather than the readonly fields.
+            var parameters = m_Parameters;
+            var otherParameters = other.m_Parameters;
+            for (int i = 0; i < FixedBuffer4<FilterParameter>.Length; ++i)
+            {
+                if (!parameters[i].IdenticalTo(otherParameters[i]))
+                    return false;
+            }
+
+            return true;
+        }
+
         /// <undoc/>
         public bool Equals(UnmanagedFilterFunction other)
         {
@@ -577,7 +623,9 @@ namespace UnityEngine.UIElements
         {
             unchecked
             {
-                return (m_Parameters.GetHashCode() * 397) ^ (m_CustomDefinition != EntityId.None ? m_CustomDefinition.GetHashCode() : 0);
+                var hash = ((int)m_Type * 397) ^ m_ParameterCount;
+                hash = (hash * 397) ^ m_Parameters.GetHashCode();
+                return (hash * 397) ^ (m_CustomDefinition != EntityId.None ? m_CustomDefinition.GetHashCode() : 0);
             }
         }
     }

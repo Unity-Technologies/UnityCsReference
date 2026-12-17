@@ -796,12 +796,12 @@ namespace UnityEditor
             }
         }
 
-        static void WriteCacheServerEndpointIfChanged(string endpoint, bool tls)
+        static void WriteV1EndpointIfChanged(string endpoint, bool tls)
         {
-            if (endpoint != EditorSettings.cacheServerEndpoint)
-                EditorSettings.cacheServerEndpoint = endpoint;
-            if (tls != EditorSettings.cacheServerEnableTls)
-                EditorSettings.cacheServerEnableTls = tls;
+            if (endpoint != EditorSettings.cacheServerV1Endpoint)
+                EditorSettings.cacheServerV1Endpoint = endpoint;
+            if (tls != EditorSettings.cacheServerV1EnableTls)
+                EditorSettings.cacheServerV1EnableTls = tls;
         }
 
         private void DoCacheServerSettings()
@@ -830,8 +830,6 @@ namespace UnityEditor
             {
                 bool useV2Client = EditorSettings.cacheServerUseV2Client;
                 showV2 = AcceleratorGUI.VersionPopup(Content.cacheServerVersionLabel, ref useV2Client, selectsRunningClient: true);
-                if (useV2Client != EditorSettings.cacheServerUseV2Client)
-                    WriteCacheServerEndpointIfChanged(AcceleratorGUI.EndpointForVersion(EditorSettings.cacheServerEndpoint, useV2Client), EditorSettings.cacheServerEnableTls);
                 EditorSettings.cacheServerUseV2Client = useV2Client;
 
                 if (showV2)
@@ -841,10 +839,10 @@ namespace UnityEditor
                     cloud = hosting == AcceleratorV2Hosting.UnityCloud;
                     if (!cloud)
                     {
-                        string endpoint = EditorSettings.cacheServerEndpoint;
-                        bool tls = EditorSettings.cacheServerEnableTls;
-                        AcceleratorGUI.SelfHostedUrlGUI(ref endpoint, ref tls);
-                        WriteCacheServerEndpointIfChanged(endpoint, tls);
+                        string endpoint = EditorSettings.cacheServerV2Endpoint;
+                        AcceleratorGUI.SelfHostedUrlGUI(ref endpoint);
+                        if (endpoint != EditorSettings.cacheServerV2Endpoint)
+                            EditorSettings.cacheServerV2Endpoint = endpoint;
                     }
                 }
             }
@@ -875,13 +873,13 @@ namespace UnityEditor
                 {
                     if (!showV2)
                     {
-                        string endpoint = EditorSettings.cacheServerEndpoint;
-                        bool tls = EditorSettings.cacheServerEnableTls;
+                        string endpoint = EditorSettings.cacheServerV1Endpoint;
+                        bool tls = EditorSettings.cacheServerV1EnableTls;
                         EditorGUI.BeginChangeCheck();
                         AcceleratorGUI.V1EndpointGUI(Content.cacheServerIPLabel, ref endpoint, ref tls);
                         if (EditorGUI.EndChangeCheck())
                             m_CacheServerConnectionState = CacheServerConnectionState.Unknown;
-                        WriteCacheServerEndpointIfChanged(endpoint, tls);
+                        WriteV1EndpointIfChanged(endpoint, tls);
                     }
 
                     EditorGUILayout.BeginHorizontal();
@@ -890,21 +888,18 @@ namespace UnityEditor
                     if (AcceleratorGUI.CheckConnectionClicked(GUILayout.Button(Content.checkConnection, GUILayout.Width(150))))
                     {
                         EditorGUI.CommitActiveDelayedTextField();
-                        string endpoint = EditorSettings.cacheServerEndpoint;
+                        string endpoint = showV2 ? EditorSettings.cacheServerV2Endpoint : EditorSettings.cacheServerV1Endpoint;
                         m_CacheServerConnectionMessage = null;
                         if (cloud)
                         {
                             m_CacheServerConnectionState = AcceleratorGUI.CheckCloudConnection(out m_CacheServerConnectionMessage)
                                 ? CacheServerConnectionState.Success : CacheServerConnectionState.Failure;
                         }
-                        else if (!string.IsNullOrEmpty(endpoint) && AssetPipelinePreferences.ParseCacheServerAddress(endpoint, out var ip, out var port))
+                        else
                         {
-                            bool canConnect = AssetDatabase.CanConnectToCacheServerUsingTls(ip, port, EditorSettings.cacheServerEnableTls, showV2);
-                            bool isConnected = AssetDatabase.IsConnectedToCacheServer();
-                            if (canConnect)
-                                m_CacheServerConnectionState = CacheServerConnectionState.Success;
-                            else
-                                m_CacheServerConnectionState = CacheServerConnectionState.Failure;
+                            bool canConnect = AcceleratorGUI.CanConnectToSelfHosted(endpoint, EditorSettings.cacheServerV1EnableTls, showV2);
+                            m_CacheServerConnectionState = canConnect ? CacheServerConnectionState.Success : CacheServerConnectionState.Failure;
+                            m_CacheServerConnectionMessage = AcceleratorGUI.ConnectionMessage(canConnect, endpoint);
 
                             //We have to check if we're out of sync. here.
                             //If we can connect, but we're not connected, we need to update some UI
@@ -912,13 +907,7 @@ namespace UnityEditor
                             //need to update some UI.
                             //Calling RefreshSettings here fixes that, and this check encapsulates the
                             //above 2 conditions.
-                            if (canConnect != isConnected)
-                                AssetDatabase.RefreshSettings();
-                        }
-                        else
-                        {
-                            m_CacheServerConnectionState = CacheServerConnectionState.Failure;
-                            if (AssetDatabase.IsConnectedToCacheServer())
+                            if (canConnect != AssetDatabase.IsConnectedToCacheServer())
                                 AssetDatabase.RefreshSettings();
                         }
                         AcceleratorGUI.CheckConnectionFinished();

@@ -60,6 +60,7 @@ namespace PlayerBuildProgramLibrary.Data
         // True when the Managed Stack Trace Information player setting asks for file names and line numbers (MethodFileLineNumber).
         public bool ManagedStackTracesIncludeFileAndLineNumbers;
         public bool EnableCodeCoverage;
+        public bool InvariantGlobalization;
         public GenerateNativePluginsForAssembliesSettings GenerateNativePluginsForAssembliesSettings;
         public Services Services;
         public string[] ManagedAssemblies;

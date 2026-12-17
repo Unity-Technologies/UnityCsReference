@@ -3,8 +3,10 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
+using System.Collections.Generic;
 using UnityEditor.Search.Providers;
 using UnityEngine;
+using UnityEngine.Pool;
 using UnityEngine.UIElements;
 
 namespace UnityEditor.Search
@@ -230,14 +232,14 @@ namespace UnityEditor.Search
             var recordUndo = m_SearchColumn.undoTargets != null;
             var undoGroup = recordUndo ? Undo.GetCurrentGroup() : -1;
             var undoName = recordUndo ? GetUndoName() : null;
-            var recorded = false;
+            var recordedTargets = recordUndo ? new List<UnityEngine.Object>() : null;
             try
             {
                 if (m_ColumnInvokeArgs.value is not SerializedProperty prop)
                     m_ColumnInvokeArgs.value = newValue;
 
                 if (recordUndo)
-                    recorded |= RecordUndoTargets(m_ColumnInvokeArgs, undoName);
+                    RecordUndoTargets(m_ColumnInvokeArgs, undoName, recordedTargets);
                 m_SearchColumn.setter(m_ColumnInvokeArgs);
 
                 if (m_ViewModel.selection.Count <= 1)
@@ -254,7 +256,7 @@ namespace UnityEditor.Search
 
                     var multipleSetterArgs = new SearchColumnEventArgs(se, m_ViewModel.context, m_SearchColumn) { value = m_ColumnInvokeArgs.value, multiple = true };
                     if (recordUndo)
-                        recorded |= RecordUndoTargets(multipleSetterArgs, undoName);
+                        RecordUndoTargets(multipleSetterArgs, undoName, recordedTargets);
                     m_SearchColumn.setter(multipleSetterArgs);
                 }
 
@@ -263,8 +265,11 @@ namespace UnityEditor.Search
             }
             finally
             {
-                if (recorded)
+                if (recordedTargets?.Count > 0)
                 {
+                    // Setters can record undo under their own name, and the recording takes the last name given.
+                    // This call ensures we use the desired undo name.
+                    RecordObjectsNamed(recordedTargets, undoName);
                     Undo.CollapseUndoOperations(undoGroup);
                     Undo.SetCurrentGroupName(undoName);
                 }
@@ -282,7 +287,15 @@ namespace UnityEditor.Search
             return $"Modify {label}";
         }
 
-        bool RecordUndoTargets(in SearchColumnEventArgs args, string undoName)
+        static void RecordObjectsNamed(List<UnityEngine.Object> targets, string undoName)
+        {
+            // Setters may destroy the objects they edit.
+            targets.RemoveAll(target => !target);
+            if (targets.Count > 0)
+                Undo.RecordObjects(targets.ToArray(), undoName);
+        }
+
+        void RecordUndoTargets(in SearchColumnEventArgs args, string undoName, List<UnityEngine.Object> recordedTargets)
         {
             UnityEngine.Object[] targets;
             try
@@ -293,13 +306,13 @@ namespace UnityEditor.Search
             {
                 // A user-defined delegate must not prevent the setter from running.
                 Debug.LogException(e);
-                return false;
+                return;
             }
 
             if (targets == null || targets.Length == 0)
-                return false;
+                return;
 
-            var validTargets = new System.Collections.Generic.List<UnityEngine.Object>(targets.Length);
+            using var _ = ListPool<UnityEngine.Object>.Get(out var validTargets);
             foreach (var target in targets)
             {
                 // Ignore null and destroyed objects, and duplicates.
@@ -308,10 +321,10 @@ namespace UnityEditor.Search
             }
 
             if (validTargets.Count == 0)
-                return false;
+                return;
 
             Undo.RecordObjects(validTargets.ToArray(), undoName);
-            return true;
+            recordedTargets.AddRange(validTargets);
         }
 
         private void UpdateStyles()

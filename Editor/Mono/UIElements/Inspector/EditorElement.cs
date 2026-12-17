@@ -98,6 +98,8 @@ namespace UnityEditor.UIElements
         VisualElement m_DecoratorsElement;
         IMGUIContainer m_Footer;
 
+        const string k_EmptyClassName = "editor-element-inspector--empty";
+
         bool m_WasVisible;
         bool m_IsCulled;
 
@@ -135,11 +137,11 @@ namespace UnityEditor.UIElements
             }
 
             Init(editors);
-            AddToClassList("editor-element-inspector");
         }
 
         void InitCulled(Editor[] editors)
         {
+            RemoveFromClassList("editor-element-inspector");
             PopulateCache(editors);
 
             var container = inspectorWindow.CreateIMGUIContainer(() =>
@@ -159,9 +161,12 @@ namespace UnityEditor.UIElements
 
         void Init(Editor[] editors)
         {
+            AddToClassList("editor-element-inspector");
+            RemoveFromClassList(k_EmptyClassName);
             PopulateCache(editors);
             m_EditorTarget = editor.target;
             m_EditorTargetEntityId = editor.targetEntityId;
+            EnableInClassList("game-object-inspector", m_EditorTarget is GameObject);
             var editorTitle = editor.GetInspectorTitle(editor.targetCount > 1);
 
             m_Header = BuildHeaderElement(editorTitle, out m_HeaderIMGUIContainer);
@@ -253,6 +258,7 @@ namespace UnityEditor.UIElements
 
             m_EditorTarget = editorTarget;
             m_EditorTargetEntityId = editor.targetEntityId;
+            EnableInClassList("game-object-inspector", m_EditorTarget is GameObject);
             m_EditorIndex = editorIndex;
 
             m_HeaderIMGUIContainer.onGUIHandler = HeaderOnGUI;
@@ -418,6 +424,7 @@ namespace UnityEditor.UIElements
             var editors = PopulateCache();
             if (!IsEditorValid())
             {
+                EnableInClassList(k_EmptyClassName, true);
                 if (m_InspectorElement != null)
                 {
                     SetElementVisible(m_InspectorElement, false);
@@ -440,6 +447,7 @@ namespace UnityEditor.UIElements
             var target = editor.target;
             if (editor.hasDestroyedObjectTarget && !NativeClassExtensionUtilities.ExtendsANativeType(target))
             {
+                EnableInClassList(k_EmptyClassName, true);
                 if (m_InspectorElement != null)
                 {
                     SetElementVisible(m_InspectorElement, false);
@@ -450,6 +458,8 @@ namespace UnityEditor.UIElements
                 }
                 return;
             }
+
+            EnableInClassList(k_EmptyClassName, false);
 
             // Active polling of "open for edit" changes.
             // If the header is moving to UI Toolkit, we may have to rely on a scheduler instead.
@@ -662,6 +672,7 @@ namespace UnityEditor.UIElements
         {
             IMGUIContainer footerElement = inspectorWindow.CreateIMGUIContainer(FooterOnGUI, editorTitle + "Footer");
             footerElement.style.height = kFooterDefaultHeight;
+            footerElement.AddToClassList("editor-element-inspector__footer");
             return footerElement;
         }
 

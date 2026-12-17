@@ -118,22 +118,24 @@ namespace UnityEngine.UIElements
         private EventCallbackInternal[] m_Array = Array.Empty<EventCallbackInternal>();
         private int m_Count;
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool Contains(Delegate callback, long eventTypeId)
+        public int FindGroup(EventCallbackInternal[] callbacks, int count)
         {
-            return Find(callback, eventTypeId) >= 0;
-        }
-
-        public int FindGroup(EventCallbackInternal callback)
-        {
-            for (int i = 0; i < m_Count; i++)
+            for (int i = 0; i + count <= m_Count; i++)
             {
-                if (m_Array[i] == callback)
-                {
+                if (IsGroupAt(i, callbacks, count))
                     return i;
-                }
             }
             return -1;
+        }
+
+        private bool IsGroupAt(int index, EventCallbackInternal[] callbacks, int count)
+        {
+            for (int j = 0; j < count; j++)
+            {
+                if (m_Array[index + j] != callbacks[j])
+                    return false;
+            }
+            return true;
         }
 
         public int Find(EventCallbackInternal callback)
@@ -148,11 +150,13 @@ namespace UnityEngine.UIElements
             return -1;
         }
 
-        public int Find(Delegate callback, long eventTypeId)
+        public int FindLocal(Delegate callback, long eventTypeId)
         {
             for (int i = 0; i < m_Count; i++)
             {
-                if (m_Array[i].eventTypeId == eventTypeId && m_Array[i].userCallback == callback)
+                if (m_Array[i].eventTypeId == eventTypeId &&
+                    (m_Array[i].callbackOptions & CallbackOptionsInternal.Local) != 0 &&
+                    m_Array[i].userCallback == callback)
                 {
                     return i;
                 }
@@ -480,6 +484,14 @@ namespace UnityEngine.UIElements
                 return false;
             }
 
+            private bool FindTemporaryByValue<TArg>(in TArg value, out EventArgValue arg)
+            {
+                for (arg = m_FirstArg; arg != null; arg = arg.nextArg)
+                    if (IsTemporaryId(arg.argId) && arg.ValueEquals(in value))
+                        return true;
+                return false;
+            }
+
             public bool Remove(int argId)
             {
                 EventArgValue prevArg = null;
@@ -501,7 +513,7 @@ namespace UnityEngine.UIElements
             public int AcquireTemporary<TArg>(in TArg value)
             {
                 // Identical args are very common. Collapse the temp args as much as possible.
-                if (FindByValue(in value, out var arg))
+                if (FindTemporaryByValue(in value, out var arg))
                 {
                     arg.temporaryCount++;
                     return arg.argId;
@@ -642,17 +654,14 @@ namespace UnityEngine.UIElements
             ref var dynamicCallbackList = ref GetDynamicCallbackList(callback.callbackOptions);
 
             EventCallbackList callbackList = dynamicCallbackList.GetCallbackListForReading();
-            var index = callbackList.Find(callback.userCallback, callback.eventTypeId);
+            var index = callbackList.FindLocal(callback.userCallback, callback.eventTypeId);
             if (index >= 0)
             {
                 var oldCallback = callbackList[index];
-                if ((oldCallback.callbackOptions & CallbackOptionsInternal.Local) != 0)
-                {
-                    if (dynamicCallbackList.isInvoking)
-                        k_UnregisteredLocalCallbacksDuringInvoke.Add((this, oldCallback));
-                    else
-                        ReleaseLocalCallback(oldCallback);
-                }
+                if (dynamicCallbackList.isInvoking)
+                    k_UnregisteredLocalCallbacksDuringInvoke.Add((this, oldCallback));
+                else
+                    ReleaseLocalCallback(oldCallback);
                 // Don't modify the callback directly, as it may be in the temporary list or shared!
                 callbackList[index] = callback;
                 return;
@@ -708,25 +717,21 @@ namespace UnityEngine.UIElements
             if (dynamicCallbackList.isInvoking)
             {
                 var callbackList = dynamicCallbackList.GetCallbackListForRemovingDuringInvoke();
-                int index = callbackList.Find(userCallback, eventTypeId);
+                int index = callbackList.FindLocal(userCallback, eventTypeId);
                 if (index < 0)
                     return false;
 
-                var callback = callbackList[index];
-                if ((callback.callbackOptions & CallbackOptionsInternal.Local) != 0)
-                    k_UnregisteredLocalCallbacksDuringInvoke.Add((this, callback));
+                k_UnregisteredLocalCallbacksDuringInvoke.Add((this, callbackList[index]));
                 callbackList.RemoveAt(index);
             }
             else
             {
                 var callbackList = dynamicCallbackList.GetCallbackListForRemovingOutsideInvoke();
-                int index = callbackList.Find(userCallback, eventTypeId);
+                int index = callbackList.FindLocal(userCallback, eventTypeId);
                 if (index < 0)
                     return false;
 
-                var callback = callbackList[index];
-                if ((callback.callbackOptions & CallbackOptionsInternal.Local) != 0)
-                    ReleaseLocalCallback(callback);
+                ReleaseLocalCallback(callbackList[index]);
                 callbackList.RemoveAt(index);
             }
             return true;

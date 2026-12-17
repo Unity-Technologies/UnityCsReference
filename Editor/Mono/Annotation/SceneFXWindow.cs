@@ -2,119 +2,34 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
-using System;
-using Unity.Scripting.LifecycleManagement;
-using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace UnityEditor
 {
-    internal class SceneFXWindow : PopupWindowContent
+    internal static class SceneFXWindow
     {
-        private class Styles
+        public static void Show(UnityEngine.Rect rect, SceneView sceneView)
         {
-            public readonly GUIStyle menuItem = "MenuItem";
-        }
+            var menu  = new EditorGUIDropdownMenu();
+            var state = sceneView.sceneViewState;
 
-        [NoAutoStaticsCleanup] // safe: lazily rebuilt GUI styles cache, recreated on demand
-        private static Styles s_Styles;
-        private readonly SceneView m_SceneView;
+            menu.CloseMenuOnClick = false;
 
-        const float kFrameWidth = 1f;
+            menu.AddItem("Skybox",           () => state.showSkybox,          null, () => { state.showSkybox          = !state.showSkybox;          sceneView.Repaint(); });
 
-        public override Vector2 GetWindowSize()
-        {
-            var windowHeight = 2f * kFrameWidth + EditorGUI.kSingleLineHeight * 7;
-            if (UnityEngine.VFX.VFXManager.activateVFX)
-            {
-                windowHeight += EditorGUI.kSingleLineHeight;
-            }
-            var windowSize = new Vector2(160, windowHeight);
-            return windowSize;
-        }
+            if (SupportedRenderingFeatures.active.supportsClouds)
+                menu.AddItem("Clouds",       () => state.showClouds,          null, () => { state.showClouds          = !state.showClouds;          sceneView.Repaint(); });
 
-        public SceneFXWindow(SceneView sceneView)
-        {
-            m_SceneView = sceneView;
-        }
-
-        public override void OnGUI(Rect rect)
-        {
-            if (m_SceneView == null || m_SceneView.sceneViewState == null)
-                return;
-
-            // We do not use the layout event
-            if (Event.current.type == EventType.Layout)
-                return;
-
-            if (s_Styles == null)
-                s_Styles = new Styles();
-
-            // Content
-            Draw(rect);
-
-            // Use mouse move so we get hover state correctly in the menu item rows
-            if (Event.current.type == EventType.MouseMove)
-                Event.current.Use();
-
-            // Escape closes the window
-            if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
-            {
-                editorWindow.Close();
-                GUIUtility.ExitGUI();
-            }
-        }
-
-        private void Draw(Rect rect)
-        {
-            if (m_SceneView == null || m_SceneView.sceneViewState == null)
-                return;
-
-            var drawPos = new Rect(kFrameWidth, kFrameWidth, rect.width - 2 * kFrameWidth, EditorGUI.kSingleLineHeight);
-
-            var state = m_SceneView.sceneViewState;
-
-            DrawListElement(drawPos, "Skybox", state.showSkybox, value => state.showSkybox = value);
-            drawPos.y += EditorGUI.kSingleLineHeight;
-
-            if(SupportedRenderingFeatures.active.supportsClouds)
-            {
-                DrawListElement(drawPos, "Clouds", state.showClouds, value => state.showClouds = value);
-                drawPos.y += EditorGUI.kSingleLineHeight;
-            }
-
-            DrawListElement(drawPos, "Fog", state.showFog, value => state.showFog = value);
-            drawPos.y += EditorGUI.kSingleLineHeight;
-
-            DrawListElement(drawPos, "Flares", state.showFlares, value => state.showFlares = value);
-            drawPos.y += EditorGUI.kSingleLineHeight;
-
-            DrawListElement(drawPos, "Always Refresh", state.alwaysRefresh, value => state.alwaysRefresh = value);
-            drawPos.y += EditorGUI.kSingleLineHeight;
-
-            DrawListElement(drawPos, "Post Processing", state.showImageEffects, value => state.showImageEffects = value);
-            drawPos.y += EditorGUI.kSingleLineHeight;
-
-            DrawListElement(drawPos, "Particle Systems", state.showParticleSystems, value => state.showParticleSystems = value);
-            drawPos.y += EditorGUI.kSingleLineHeight;
-
+            menu.AddItem("Fog",              () => state.showFog,             null, () => { state.showFog             = !state.showFog;             sceneView.Repaint(); });
+            menu.AddItem("Flares",           () => state.showFlares,          null, () => { state.showFlares          = !state.showFlares;          sceneView.Repaint(); });
+            menu.AddItem("Always Refresh",   () => state.alwaysRefresh,       null, () => { state.alwaysRefresh       = !state.alwaysRefresh;       sceneView.Repaint(); });
+            menu.AddItem("Post Processing",  () => state.showImageEffects,    null, () => { state.showImageEffects    = !state.showImageEffects;    sceneView.Repaint(); });
+            menu.AddItem("Particle Systems", () => state.showParticleSystems, null, () => { state.showParticleSystems = !state.showParticleSystems; sceneView.Repaint(); });
 
             if (UnityEngine.VFX.VFXManager.activateVFX)
-            {
-                DrawListElement(drawPos, "Visual Effect Graphs", state.showVisualEffectGraphs, value => state.showVisualEffectGraphs = value);
-                drawPos.y += EditorGUI.kSingleLineHeight;
-            }
-        }
+                menu.AddItem("Visual Effect Graphs", () => state.showVisualEffectGraphs, null, () => { state.showVisualEffectGraphs = !state.showVisualEffectGraphs; sceneView.Repaint(); });
 
-        void DrawListElement(Rect rect, string toggleName, bool value, Action<bool> setValue)
-        {
-            EditorGUI.BeginChangeCheck();
-            bool result = GUI.Toggle(rect, value, EditorGUIUtility.TempContent(toggleName), s_Styles.menuItem);
-            if (EditorGUI.EndChangeCheck())
-            {
-                setValue(result);
-                m_SceneView.Repaint();
-            }
+            PopupWindow.Show(rect, menu);
         }
     }
 }

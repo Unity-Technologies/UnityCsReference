@@ -23,7 +23,7 @@ namespace UnityEngine.UIElements
         [NoAutoStaticsCleanup] // cleaned by ClearStyleCache on unloading
         private static Dictionary<Int64, ComputedStyle> s_ComputedStyleCache = new Dictionary<Int64, ComputedStyle>();
         [NoAutoStaticsCleanup] // cleaned by ClearStyleCache on unloading
-        private static Dictionary<int, StyleVariableContext> s_StyleVariableContextCache = new Dictionary<int, StyleVariableContext>();
+        private static Dictionary<Int64, StyleVariableContext> s_StyleVariableContextCache = new Dictionary<Int64, StyleVariableContext>();
         [NoAutoStaticsCleanup] // cleaned by ClearStyleCache on unloading
         private static Dictionary<Int64, DerivedVariableContext> s_DerivedVariableContextCache = new Dictionary<Int64, DerivedVariableContext>();
 
@@ -92,12 +92,12 @@ namespace UnityEngine.UIElements
             s_ValidatedThisPass.Add(hash);
         }
 
-        public static bool TryGetValue(int hash, out StyleVariableContext data)
+        public static bool TryGetVariableContext(Int64 hash, out StyleVariableContext data)
         {
             return s_StyleVariableContextCache.TryGetValue(hash, out data);
         }
 
-        public static void SetValue(int hash, StyleVariableContext data)
+        public static void SetVariableContext(Int64 hash, StyleVariableContext data)
         {
             s_StyleVariableContextCache[hash] = data;
         }
@@ -743,10 +743,10 @@ namespace UnityEngine.UIElements
             }
 
             var hash = m_InlineVarContext.GetVariableHash();
-            if (!StyleCache.TryGetValue(hash, out StyleVariableContext ctx))
+            if (!StyleCache.TryGetVariableContext(hash, out StyleVariableContext ctx))
             {
                 ctx = new StyleVariableContext(m_InlineVarContext);
-                StyleCache.SetValue(hash, ctx);
+                StyleCache.SetVariableContext(hash, ctx);
             }
 
             m_InlineVarContext.Clear();
@@ -767,7 +767,7 @@ namespace UnityEngine.UIElements
             matchingRulesHash = (matchingRulesHash * 397) ^ currentPixelsPerPoint.GetHashCode();
 
             var parentVariableContext = m_StyleMatchingContext.variableContext;
-            int oldVariablesHash = parentVariableContext.GetVariableHash();
+            Int64 oldVariablesHash = parentVariableContext.GetVariableHash();
             int customPropertiesCount = 0;
             Int64 derivedContextKey = oldVariablesHash;
             for (int i = 0; i < matches.Length; i++)
@@ -851,10 +851,10 @@ namespace UnityEngine.UIElements
             var variablesHash = m_ProcessVarContext.GetVariableHash();
             if (variablesHash != parentContext.GetVariableHash())
             {
-                if (!StyleCache.TryGetValue(variablesHash, out context))
+                if (!StyleCache.TryGetVariableContext(variablesHash, out context))
                 {
                     context = new StyleVariableContext(m_ProcessVarContext);
-                    StyleCache.SetValue(variablesHash, context);
+                    StyleCache.SetVariableContext(variablesHash, context);
                 }
             }
             m_ProcessVarContext.Clear();

@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using JetBrains.Annotations;
 using Unity.CSO;
 using Unity.Scripting.LifecycleManagement;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Assertions;
 using UnityEngine.Pool;
@@ -210,8 +211,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class CreateWireCommand : UndoableCommand
     {
-        const string k_UndoString = "Create Wire";
-
         /// <summary>
         /// Destination port.
         /// </summary>
@@ -232,7 +231,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public CreateWireCommand()
         {
-            UndoString = k_UndoString;
+            UndoString = L10n.Tr("Create Wire", null);
         }
 
         /// <summary>
@@ -331,9 +330,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class MoveWireCommand : ModelCommand<WireModel>
     {
-        const string k_UndoStringSingular = "Move Wire";
-        const string k_UndoStringPlural = "Move Wires";
-
         /// <summary>
         /// The port where to move the wire(s).
         /// </summary>
@@ -350,7 +346,7 @@ namespace Unity.GraphToolkit.Editor
         /// Initializes a new instance of the <see cref="MoveWireCommand" /> class.
         /// </summary>
         public MoveWireCommand()
-            : base(k_UndoStringSingular)
+            : base(L10n.Tr("Move Wire", null))
         {
         }
 
@@ -361,7 +357,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="wireSide">The side of the wire(s) to move to the port.</param>
         /// <param name="wiresToMove">The list of wires to move.</param>
         public MoveWireCommand(PortModel newPortModel, WireSide wireSide, IReadOnlyList<WireModel> wiresToMove)
-            : base(k_UndoStringSingular, k_UndoStringPlural, wiresToMove)
+            : base(L10n.Tr("Move Wire", null), L10n.Tr("Move Wires", null), wiresToMove)
         {
             WireSideToMove = wireSide;
             NewPortModel = newPortModel;
@@ -470,21 +466,18 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class DeleteWireCommand : ModelCommand<WireModel>
     {
-        const string k_UndoStringSingular = "Delete Wire";
-        const string k_UndoStringPlural = "Delete Wires";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="DeleteWireCommand" /> class.
         /// </summary>
         public DeleteWireCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Delete Wire", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DeleteWireCommand" /> class.
         /// </summary>
         /// <param name="wiresToDelete">The list of wires to delete.</param>
         public DeleteWireCommand(IReadOnlyList<WireModel> wiresToDelete)
-            : base(k_UndoStringSingular, k_UndoStringPlural, wiresToDelete)
+            : base(L10n.Tr("Delete Wire", null), L10n.Tr("Delete Wires", null), wiresToDelete)
         {
         }
 
@@ -544,7 +537,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ReorderWireCommand()
         {
-            UndoString = "Reorder Wire";
+            UndoString = L10n.Tr("Reorder Wire", null);
         }
 
         /// <summary>
@@ -560,16 +553,16 @@ namespace Unity.GraphToolkit.Editor
             switch (Type)
             {
                 case ReorderType.MoveFirst:
-                    UndoString = "Move Wire First";
+                    UndoString = L10n.Tr("Move Wire First", null);
                     break;
                 case ReorderType.MoveUp:
-                    UndoString = "Move Wire Up";
+                    UndoString = L10n.Tr("Move Wire Up", null);
                     break;
                 case ReorderType.MoveDown:
-                    UndoString = "Move Wire Down";
+                    UndoString = L10n.Tr("Move Wire Down", null);
                     break;
                 case ReorderType.MoveLast:
-                    UndoString = "Move Wire Last";
+                    UndoString = L10n.Tr("Move Wire Last", null);
                     break;
             }
         }
@@ -619,7 +612,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public SplitWireAndInsertExistingNodeCommand()
         {
-            UndoString = "Insert Node On Wire";
+            UndoString = L10n.Tr("Insert Node On Wire", null);
         }
 
         /// <summary>
@@ -694,9 +687,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ConvertWiresToPortalsCommand : UndoableCommand
     {
-        const string k_UndoStringSingular = "Convert Wire to Portal";
-        const string k_UndoStringPlural = "Convert Wires to Portals";
-
         static readonly Vector2 k_EntryPortalBaseOffset = Vector2.right * 75;
         static readonly Vector2 k_ExitPortalBaseOffset = Vector2.left * 250;
         public static readonly int portalHeight = 24;
@@ -716,7 +706,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ConvertWiresToPortalsCommand()
         {
-            UndoString = k_UndoStringSingular;
+            UndoString = L10n.Tr("Convert Wire to Portal", null);
         }
 
         /// <summary>
@@ -728,7 +718,7 @@ namespace Unity.GraphToolkit.Editor
         {
             WireData = wireData;
             GraphView = graphView;
-            UndoString = (WireData?.Count ?? 0) <= 1 ? k_UndoStringSingular : k_UndoStringPlural;
+            UndoString = (WireData?.Count ?? 0) <= 1 ? L10n.Tr("Convert Wire to Portal", null) : L10n.Tr("Convert Wires to Portals", null);
         }
 
         /// <summary>

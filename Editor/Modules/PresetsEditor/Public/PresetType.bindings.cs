@@ -86,7 +86,7 @@ namespace UnityEditor.Presets
         public extern bool IsValidDefault();
         public extern string GetManagedTypeName();
 
-        private extern void Init_Internal([NotNull] Object target);
+        private extern void Init_Internal([NotNull][AcceptsDataComponent] Object target);
         private extern void InitFromType_Internal([NotNull] Type type);
 
         public bool Equals(PresetType other)

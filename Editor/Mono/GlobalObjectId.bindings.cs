@@ -29,7 +29,7 @@ namespace UnityEditor
 
         // Converts an Object reference to a global unique ID
         [FreeFunction]
-        extern public static GlobalObjectId GetGlobalObjectIdSlow(UnityEngine.Object targetObject);
+        extern public static GlobalObjectId GetGlobalObjectIdSlow([AcceptsDataComponent] UnityEngine.Object targetObject);
 
         [FreeFunction]
         extern public static void GetGlobalObjectIdsSlow(UnityEngine.Object[] objects, [Out] GlobalObjectId[] outputIdentifiers);

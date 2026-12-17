@@ -21,7 +21,7 @@ namespace UnityEngine
         extern internal static void SetTransformParent([NotNull] Transform transform, Transform newParent, bool worldPositionStays, string name);
 
         [FreeFunction("RecordUndoDiff")]
-        extern internal static void RecordObject(Object objectToUndo, string name);
+        extern internal static void RecordObject([AcceptsDataComponent] Object objectToUndo, string name);
 
         [FreeFunction("RecordUndoDiff")]
         extern internal static void RecordObjects(Object[] objectsToUndo, string name);

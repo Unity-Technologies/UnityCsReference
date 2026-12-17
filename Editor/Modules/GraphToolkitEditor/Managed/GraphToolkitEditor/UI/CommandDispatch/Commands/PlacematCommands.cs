@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -30,7 +31,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public CreatePlacematCommand()
         {
-            UndoString = "Create Placemat";
+            UndoString = L10n.Tr("Create Placemat", null);
         }
 
         /// <summary>
@@ -101,18 +102,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ChangePlacematOrderCommand : ModelCommand<PlacematModel>
     {
-        const string k_MovePlacematForwardStringSingular = "Move Placemat Forward";
-        const string k_MovePlacematForwardStringPlural = "Move Placemats Forward";
-
-        const string k_MovePlacematBackwardStringSingular = "Move Placemat Backward";
-        const string k_MovePlacematBackwardStringPlural = "Move Placemats Backward";
-
-        const string k_MovePlacematTopStringSingular = "Move Placemat To Front";
-        const string k_MovePlacematTopStringPlural = "Move Placemats To Front";
-
-        const string k_MovePlacematBottomStringSingular = "Move Placemat To Back";
-        const string k_MovePlacematBottomStringPlural = "Move Placemats To Back";
-
         /// <summary>
         /// The type of reordering required.
         /// </summary>
@@ -124,22 +113,22 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="orderingAction">The type of reordering required.</param>
         /// <param name="models">The models to reorder.</param>
         public ChangePlacematOrderCommand(ZOrderMove orderingAction, IReadOnlyList<PlacematModel> models) :
-            base("Change placemat order", "Change placemats order", models)
+            base(L10n.Tr("Change placemat order", null), L10n.Tr("Change placemats order", null), models)
         {
             OrderingAction = orderingAction;
             switch (orderingAction)
             {
                 case ZOrderMove.Forward:
-                    UndoString = models?.Count > 1 ? k_MovePlacematForwardStringPlural : k_MovePlacematForwardStringSingular;
+                    UndoString = models?.Count > 1 ? L10n.Tr("Move Placemats Forward", null) : L10n.Tr("Move Placemat Forward", null);
                     break;
                 case ZOrderMove.Backward:
-                    UndoString = models?.Count > 1 ? k_MovePlacematBackwardStringPlural : k_MovePlacematBackwardStringSingular;
+                    UndoString = models?.Count > 1 ? L10n.Tr("Move Placemats Backward", null) : L10n.Tr("Move Placemat Backward", null);
                     break;
                 case ZOrderMove.ToFront:
-                    UndoString = models?.Count > 1 ? k_MovePlacematTopStringPlural : k_MovePlacematTopStringSingular;
+                    UndoString = models?.Count > 1 ? L10n.Tr("Move Placemats To Front", null) : L10n.Tr("Move Placemat To Front", null);
                     break;
                 case ZOrderMove.ToBack:
-                    UndoString = models?.Count > 1 ? k_MovePlacematBottomStringPlural : k_MovePlacematBottomStringSingular;
+                    UndoString = models?.Count > 1 ? L10n.Tr("Move Placemats To Back", null) : L10n.Tr("Move Placemat To Back", null);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(orderingAction), orderingAction, null);
@@ -178,8 +167,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class DeleteAndSelectPlacematContentCommand : UndoableCommand
     {
-        const string k_UndoString = "Delete and Select Contents";
-
         public IReadOnlyList<PlacematModel> PlacematModels;
         public GraphView GraphView;
 
@@ -188,7 +175,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public DeleteAndSelectPlacematContentCommand()
         {
-            UndoString = k_UndoString;
+            UndoString = L10n.Tr("Delete and Select Contents", null);
         }
 
         /// <summary>

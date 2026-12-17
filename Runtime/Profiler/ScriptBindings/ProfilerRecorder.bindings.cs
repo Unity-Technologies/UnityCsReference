@@ -192,7 +192,7 @@ namespace Unity.Profiling
         {
             fixed(char* c = statName)
             {
-                return new ProfilerRecorder(category, c, statName.Length, capacity, options | ProfilerRecorderOptions.StartImmediately);
+                return new ProfilerRecorder(category, c, statName?.Length ?? 0, capacity, options | ProfilerRecorderOptions.StartImmediately);
             }
         }
 

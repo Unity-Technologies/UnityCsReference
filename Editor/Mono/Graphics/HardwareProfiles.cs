@@ -54,7 +54,8 @@ namespace UnityEditor.HardwareProfiles
             "HasBuggySpecConstStore",
             "HasBuggyLog2VariablePrecision",
             "HasBuggySubpassMerging",
-            "HasBuggyDepthClampWithoutFragmentShader"
+            "HasBuggyDepthClampWithoutFragmentShader",
+            "HasBuggySeparateAlphaBlend"
         };
 
         public virtual void DisableAll()

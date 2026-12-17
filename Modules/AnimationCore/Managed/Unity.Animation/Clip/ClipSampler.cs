@@ -81,7 +81,8 @@ namespace Unity.Animations
     /// namespaces. The first example samples the `intensity` field of the `SampleClipExampleTarget` component at a
     /// given time into an animation stream. To run it, add a `MonoBehaviour` named `SampleClipExampleTarget` that has
     /// a `float` field named `intensity`, or replace the component and the field with the ones that your animation
-    /// clip animates. The second example samples one clip for several characters in a Burst-compiled job. The third
+    /// clip animates. The second example plays one clip on several characters that started it at different times. Each
+    /// character has its own sampler and timer, and a Burst-compiled job samples all the characters. The third
     /// example animates a character in Burst-compiled jobs each frame: it samples and blends two clips, solves foot
     /// IK, and writes the pose to the transforms.
     ///

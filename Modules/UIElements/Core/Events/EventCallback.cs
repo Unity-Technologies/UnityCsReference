@@ -86,6 +86,8 @@ namespace UnityEngine.UIElements
         /// <remarks>
         /// If a callback is triggered on an element for which the expected argument value has not been set,
         /// that callback will be skipped and a warning will be printed.
+        ///
+        /// If a value is already set for this element, the new value is used instead.
         /// </remarks>
         /// <param name="element">The element to set a value for.</param>
         /// <param name="value">The value that will be used by callbacks on this element for the provided argument.</param>
@@ -97,8 +99,7 @@ namespace UnityEngine.UIElements
         }
 
         /// <summary>
-        /// Removes the value for the provided element for this argument identifier. Until a new value is set,
-        /// a value can no longer be retrieved by callbacks that have a second argument of the same type.
+        /// Removes the value set by <see cref="Register"/> for the provided element.
         /// </summary>
         /// <remarks>
         /// If a callback is triggered on an element for which the expected argument value has not been set,
@@ -368,7 +369,7 @@ namespace UnityEngine.UIElements
         /// Adds this callback's event handler to the given element.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// Each call adds the event handler again, even if it is already registered on the element.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         ///
@@ -387,6 +388,12 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Removes this callback from the given element.
         /// </summary>
+        /// <remarks>
+        /// Each call to this method undoes one call to <see cref="Register"/>. A registration is also removed when a
+        /// callback created with <see cref="CallbackOptions.Once"/> is triggered, and by
+        /// <see cref="CallbackEventHandler.UnregisterAllRemovableCallbacks"/> for callbacks created with
+        /// <see cref="CallbackOptions.Removable"/>.
+        /// </remarks>
         /// <seealso cref="Register"/>
         /// <param name="element">The element to remove the callback from. If this callback was never registered, nothing happens.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -501,7 +508,7 @@ namespace UnityEngine.UIElements
         /// Adds this callback's event handler to the given element.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// Each call adds the event handler again, even if it is already registered on the element.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         ///
@@ -514,6 +521,12 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Removes this callback from the given element.
         /// </summary>
+        /// <remarks>
+        /// Each call to this method undoes one call to <see cref="Register"/>. A registration is also removed when a
+        /// callback created with <see cref="CallbackOptions.Once"/> is triggered, and by
+        /// <see cref="CallbackEventHandler.UnregisterAllRemovableCallbacks"/> for callbacks created with
+        /// <see cref="CallbackOptions.Removable"/>.
+        /// </remarks>
         /// <seealso cref="Register"/>
         /// <param name="element">The element to remove the callback from. If this callback was never registered, nothing happens.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -544,7 +557,7 @@ namespace UnityEngine.UIElements
         /// Adds this callback's event handler to the given element.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// Each call adds the event handler again, even if it is already registered on the element.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         ///
@@ -557,6 +570,12 @@ namespace UnityEngine.UIElements
         /// <summary>
         /// Removes this callback from the given element.
         /// </summary>
+        /// <remarks>
+        /// Each call to this method undoes one call to <see cref="Register"/>. A registration is also removed when a
+        /// callback created with <see cref="CallbackOptions.Once"/> is triggered, and by
+        /// <see cref="CallbackEventHandler.UnregisterAllRemovableCallbacks"/> for callbacks created with
+        /// <see cref="CallbackOptions.Removable"/>.
+        /// </remarks>
         /// <seealso cref="Register"/>
         /// <param name="element">The element to remove the callback from. If this callback was never registered, nothing happens.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -623,6 +642,11 @@ namespace UnityEngine.UIElements
                     throw new ArgumentException("Callback group can't contain callbacks with CallbackOptions.Once.", nameof(callbacks));
                 }
 
+                if ((callback.callbackOptions & CallbackOptionsInternal.Removable) != 0)
+                {
+                    throw new ArgumentException("Callback group can't contain callbacks with CallbackOptions.Removable.", nameof(callbacks));
+                }
+
                 if ((callback.callbackOptions & CallbackOptionsInternal.TrickleDown) != 0)
                 {
                     m_TrickleDownCategories |= callback.eventCategories;
@@ -682,7 +706,7 @@ namespace UnityEngine.UIElements
             if (m_BubbleUpCallbacks != null)
             {
                 var list = registry.m_BubbleUpCallbacks.GetCallbackListForWriting();
-                var i = list.FindGroup(m_BubbleUpCallbacks[0]);
+                var i = list.FindGroup(m_BubbleUpCallbacks, m_BubbleUpCount);
                 if (i >= 0)
                     list.RemoveGroupAt(i, m_BubbleUpCount);
             }
@@ -690,7 +714,7 @@ namespace UnityEngine.UIElements
             if (m_TrickleDownCallbacks != null)
             {
                 var list = registry.m_TrickleDownCallbacks.GetCallbackListForWriting();
-                var i = list.FindGroup(m_TrickleDownCallbacks[0]);
+                var i = list.FindGroup(m_TrickleDownCallbacks, m_TrickleDownCount);
                 if (i >= 0)
                     list.RemoveGroupAt(i, m_TrickleDownCount);
             }
@@ -704,7 +728,7 @@ namespace UnityEngine.UIElements
             if (m_BubbleUpCallbacks != null)
             {
                 var list = registry.m_BubbleUpCallbacks.GetCallbackListForReading();
-                var i = list.FindGroup(m_BubbleUpCallbacks[0]);
+                var i = list.FindGroup(m_BubbleUpCallbacks, m_BubbleUpCount);
                 if (i >= 0)
                     return true;
             }
@@ -712,7 +736,7 @@ namespace UnityEngine.UIElements
             if (m_TrickleDownCallbacks != null)
             {
                 var list = registry.m_TrickleDownCallbacks.GetCallbackListForReading();
-                var i = list.FindGroup(m_TrickleDownCallbacks[0]);
+                var i = list.FindGroup(m_TrickleDownCallbacks, m_TrickleDownCount);
                 if (i >= 0)
                     return true;
             }
@@ -910,7 +934,7 @@ namespace UnityEngine.UIElements
         /// Adds an event handler to this element.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method replaces that registration.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         ///
@@ -943,7 +967,7 @@ namespace UnityEngine.UIElements
         /// Adds an event handler to this element.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method replaces that registration.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         ///

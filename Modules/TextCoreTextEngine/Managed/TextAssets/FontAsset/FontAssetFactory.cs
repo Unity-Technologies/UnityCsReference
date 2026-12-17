@@ -74,6 +74,7 @@ internal class FontAssetFactory
                 newFontAsset.fallbackFontAssetTable = new List<FontAsset>();
                 newFontAsset.m_IsClone = true;
                 newFontAsset.IsEditorFont = true;
+                newFontAsset.UpdateIsEditorFont();
                 SetHideFlags(newFontAsset);
             }
         }
@@ -149,6 +150,7 @@ internal class FontAssetFactory
         SetHideFlags(fontAsset, persistent);
         fontAsset.isMultiAtlasTexturesEnabled = true;
         fontAsset.IsEditorFont = true;
+        fontAsset.UpdateIsEditorFont();
     }
 
     static void SetupFontAssetForBitmapSettings(FontAsset fontAsset)
@@ -159,6 +161,7 @@ internal class FontAssetFactory
         SetHideFlags(fontAsset);
 
         fontAsset.IsEditorFont = true;
+        fontAsset.UpdateIsEditorFont();
         fontAsset.isMultiAtlasTexturesEnabled = true;
 
         // When checkerboard debugging is enabled, the font atlas texture should be bilinear filtered so that we can see the pattern being blurrred when not perfectly aligned.

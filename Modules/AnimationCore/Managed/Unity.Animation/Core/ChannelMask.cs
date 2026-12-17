@@ -12,7 +12,12 @@ namespace Unity.Animations
     /// Information about which channels of an animation stream have been animated, read through
     /// <see cref="AnimationStream.FrameMask"/> or <see cref="AnimationStream.PassMask"/>.
     /// </summary>
-    /// <remarks>This struct references a memory block in the ECS component store, so its life cycle is limited to a local scope.</remarks>
+    /// <remarks>
+    /// A channel mask is a view of the masks in the buffer of an animation stream, not a copy. It shows the changes
+    /// that you make to the stream after you get it, and it's valid only as long as the buffer and the rig definition
+    /// of the stream are. Because it's a ref struct, you can use it only in a local scope: you can't store it in a
+    /// class or in a struct that isn't a ref struct, such as a job.
+    /// </remarks>
     public readonly ref struct ChannelMask
     {
         internal readonly UnsafeBitArray.ReadOnly  m_Masks;

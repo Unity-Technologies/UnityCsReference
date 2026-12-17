@@ -93,6 +93,11 @@ namespace UnityEngine
         [System.Security.SecuritySafeCritical]
         public unsafe T GetComponent<T>()
         {
+            if (typeof(T).IsValueType)
+            {
+                GameObject.VerifyComponentTypeArgument<T>();
+                return default;
+            }
             if (IsDataComponentWrapper())
                 return gameObject.GetComponent<T>();
             var component = GetComponentFastPath(typeof(T));
@@ -139,13 +144,18 @@ namespace UnityEngine
 
         public T GetComponentInChildren<T>([DefaultValue("false")] bool includeInactive)
         {
+            if (typeof(T).IsValueType)
+            {
+                GameObject.VerifyComponentTypeArgument<T>();
+                return default;
+            }
             return (T)(object)GetComponentInChildren(typeof(T), includeInactive);
         }
 
         [ExcludeFromDocs]
         public T GetComponentInChildren<T>()
         {
-            return (T)(object)GetComponentInChildren(typeof(T), false);
+            return GetComponentInChildren<T>(false);
         }
 
         public Component[] GetComponentsInChildren(Type t, bool includeInactive)
@@ -193,12 +203,17 @@ namespace UnityEngine
 
         public T GetComponentInParent<T>([DefaultValue("false")] bool includeInactive)
         {
+            if (typeof(T).IsValueType)
+            {
+                GameObject.VerifyComponentTypeArgument<T>();
+                return default;
+            }
             return (T)(object)GetComponentInParent(typeof(T), includeInactive);
         }
 
         public T GetComponentInParent<T>()
         {
-            return (T)(object)GetComponentInParent(typeof(T), false);
+            return GetComponentInParent<T>(false);
         }
 
         public Component[] GetComponentsInParent(Type t, [DefaultValue("false")] bool includeInactive)
@@ -247,6 +262,8 @@ namespace UnityEngine
 
         public void GetComponents<T>(List<T> results)
         {
+            if (GameObject.RejectValueTypeListArgument(results))
+                return;
             if (IsDataComponentWrapper())
                 gameObject.GetComponents(results);
             else
@@ -264,7 +281,15 @@ namespace UnityEngine
             return gameObject.GetComponents<T>();
         }
 
-        public extern int GetComponentIndex();
+        public int GetComponentIndex()
+        {
+            if (IsDataComponentWrapper())
+                return gameObject.GetComponentIndex(this);
+            return GetComponentIndexInternal();
+        }
+
+        [NativeMethod("GetComponentIndex")]
+        extern int GetComponentIndexInternal();
 
         public bool CompareTag(string tag)
         {

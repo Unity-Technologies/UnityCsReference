@@ -501,7 +501,13 @@ namespace UnityEditor.UIElements.Debugger
                     StyleProperty[] props = rule.matchRecord.complexSelector.rule.properties;
                     bool expanded = m_CurFoldout.Contains(i);
                     EditorGUILayout.BeginHorizontal();
-                    bool foldout = EditorGUILayout.Foldout(m_CurFoldout.Contains(i), new GUIContent(builder.ToString()), true);
+                    var selectorContent = new GUIContent(builder.ToString());
+                    var foldoutRect = GUILayoutUtility.GetRect(selectorContent, EditorStyles.foldout, GUILayout.ExpandWidth(true));
+                    var previousLabelWidth = EditorGUIUtility.labelWidth;
+                    // EditorGUI.Foldout sizes its highlight to labelWidth, not to the rect it is given.
+                    EditorGUIUtility.labelWidth = foldoutRect.width;
+                    bool foldout = EditorGUI.Foldout(foldoutRect, m_CurFoldout.Contains(i), selectorContent, true);
+                    EditorGUIUtility.labelWidth = previousLabelWidth;
                         bool canOpen = CanOpenStyleSheet(rule.fullPath);
                         using (new EditorGUI.DisabledScope(!canOpen))
                         {

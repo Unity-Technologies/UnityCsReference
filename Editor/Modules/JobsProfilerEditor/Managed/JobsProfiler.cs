@@ -77,6 +77,12 @@ internal class JobsProfiler : VisualElement
 
     void OnEventSelected(int frameIndex, int eventIndex)
     {
+        if (m_timelineView.TryResolveEventInFrame(frameIndex, eventIndex, (int)m_currentFrame, out int resolvedEventIndex))
+        {
+            frameIndex = (int)m_currentFrame;
+            eventIndex = resolvedEventIndex;
+        }
+
         FrameData frameData;
         if (m_frameCache.GetFrame(frameIndex, out frameData) &&
             SampleEventMapping.TryFindRawSample(frameData, eventIndex, out int threadIndex, out int rawSampleIndex))

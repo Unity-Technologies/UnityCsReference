@@ -1191,9 +1191,9 @@ namespace UnityEngine
         extern static Object Internal_CloneSingleWithScene([NotNull] Object data, Scene scene);
 
         [FreeFunction("CloneObjectWithParams")]
-        extern static Object Internal_CloneSingleWithParams([NotNull] Object data, InstantiateParameters parameters);
+        extern static Object Internal_CloneSingleWithParams([NotNull][AcceptsDataComponent] Object data, InstantiateParameters parameters);
         [FreeFunction("InstantiateObjectWithParams")]
-        extern static Object Internal_InstantiateSingleWithParams([NotNull] Object data, Vector3 position, Quaternion rotation, InstantiateParameters parameters);
+        extern static Object Internal_InstantiateSingleWithParams([NotNull][AcceptsDataComponent] Object data, Vector3 position, Quaternion rotation, InstantiateParameters parameters);
 
         [FreeFunction("CloneObject")]
         extern static Object Internal_CloneSingleWithParent([NotNull] Object data, [NotNull] Transform parent, bool worldPositionStays);
@@ -1202,10 +1202,10 @@ namespace UnityEngine
         extern static IntPtr Internal_InstantiateAsyncWithParams([NotNull] Object original, int count, InstantiateParameters parameters, IntPtr positions, int positionsCount, IntPtr rotations, int rotationsCount);
 
         [FreeFunction("InstantiateObject")]
-        extern static Object Internal_InstantiateSingle([NotNull] Object data, Vector3 pos, Quaternion rot);
+        extern static Object Internal_InstantiateSingle([NotNull][AcceptsDataComponent] Object data, Vector3 pos, Quaternion rot);
 
         [FreeFunction("InstantiateObject")]
-        extern static Object Internal_InstantiateSingleWithParent([NotNull] Object data, [NotNull] Transform parent, Vector3 pos, Quaternion rot);
+        extern static Object Internal_InstantiateSingleWithParent([NotNull][AcceptsDataComponent] Object data, [NotNull] Transform parent, Vector3 pos, Quaternion rot);
 
         [FreeFunction("UnityEngineObjectBindings::ToString")]
         extern static string ToString(Object obj);
@@ -1359,14 +1359,14 @@ namespace UnityEngine
             // Marshalling in is a field read. A [NotNull] object that does not resolve is reported by native (see
             // ThrowPendingOrUnresolved); in the editor, script-derived objects are also checked here.
 
-            // Struct fields and array elements: native reads them in the function body, so a data component is rejected here.
+            // Parameters not marked [AcceptsDataComponent], struct fields and array elements: a data component is rejected here.
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static EntityId MarshalId<T>(T obj) where T : Object
             {
                 return MarshalIdCore(obj, rejectDataComponent: true);
             }
 
-            // Parameters: the bindings glue checks for a data component (Marshalling::AcceptsDataComponent).
+            // Parameters marked [AcceptsDataComponent]: a data component's id is passed to native.
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static EntityId MarshalParameterId<T>(T obj) where T : Object
             {
@@ -1584,7 +1584,7 @@ namespace UnityEngine
                     ThrowDataComponentNotSupported(unityObj.m_EntityId, parameterName);
             }
 
-            // parameterName is null for 'this', array elements and struct fields.
+            // parameterName is null for 'this', nullable parameters, array elements and struct fields.
             [System.Diagnostics.CodeAnalysis.DoesNotReturn]
             [MethodImpl(MethodImplOptions.NoInlining)]
             static void ThrowDataComponentNotSupported(EntityId id, string parameterName)
@@ -1659,7 +1659,12 @@ namespace UnityEngine
 
                 void* objPtr = EntityIdStore.WrapperLookup.GetRawNativeObjectExcludingDataComponents(id);
                 if (objPtr == null)
+                {
+                    // A data component has no native object
+                    if (DataComponentWrapperStore.IsDataComponentId(id) && DoesDataComponentExist(id))
+                        return DataComponentWrapperStore.GetOrCreate(id) as T;
                     return UnmarshalNullOrFakeNull<T>();
+                }
 
                 // The native return type is T by construction, so reinterpret rather than castclass.
                 return UnsafeUtility.As<T>(EnsureScriptingWrapperFor((IntPtr)objPtr, id));

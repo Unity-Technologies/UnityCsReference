@@ -119,14 +119,12 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class AddTransitionCommand : ModelCommand<TransitionSupportModel>
     {
-        const string k_UndoStringSingular = "Add Transition Rule";
-
         /// <summary>
         /// Creates a new instance of <see cref="AddTransitionCommand"/>.
         /// </summary>
         /// <param name="transitionSupportModel">The <see cref="TransitionSupportModel"/> on which to add a new transition.</param>
         public AddTransitionCommand(TransitionSupportModel transitionSupportModel)
-            : base(k_UndoStringSingular, k_UndoStringSingular, transitionSupportModel != null ? new[] { transitionSupportModel } : Array.Empty<TransitionSupportModel>()) { }
+            : base(L10n.Tr("Add Transition Rule", null), L10n.Tr("Add Transition Rule", null), transitionSupportModel != null ? new[] { transitionSupportModel } : Array.Empty<TransitionSupportModel>()) { }
 
         /// <summary>
         /// Default command handler.
@@ -161,9 +159,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class RemoveTransitionCommand : ModelCommand<TransitionSupportModel>
     {
-        const string k_UndoStringSingular = "Remove Transition";
-        const string k_UndoStringPlural = "Remove Transitions";
-
         /// <summary>
         /// The Transitions to remove.
         /// </summary>
@@ -175,7 +170,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="transitionSupportModel">The <see cref="TransitionSupportModel"/> on which to remove transitions.</param>
         /// <param name="transitionsToRemove">The transitions to remove.</param>
         public RemoveTransitionCommand(TransitionSupportModel transitionSupportModel, IReadOnlyList<TransitionModel> transitionsToRemove)
-            : base(transitionsToRemove?.Count == 1 ? k_UndoStringSingular : k_UndoStringPlural, k_UndoStringPlural, new[] { transitionSupportModel })
+            : base(transitionsToRemove?.Count == 1 ? L10n.Tr("Remove Transition", null) : L10n.Tr("Remove Transitions", null), L10n.Tr("Remove Transitions", null), new[] { transitionSupportModel })
         {
             TransitionsToRemove = transitionsToRemove;
         }
@@ -213,9 +208,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class RemoveTransitionElementsCommand : ModelCommand<TransitionSupportModel>
     {
-        static readonly string k_UndoStringSingular = L10n.Tr("Remove Transition", null);
-        static readonly string k_UndoStringPlural = L10n.Tr("Remove Transitions", null);
-
         /// <summary>
         /// The transitions to remove, grouped by the support model they belong to.
         /// </summary>
@@ -227,7 +219,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="transitionSupportModels">The transitions support models to be removed.</param>
         /// <param name="transitionsToRemove">The transitions to remove, grouped by the support model they belong to.</param>
         public RemoveTransitionElementsCommand(IReadOnlyList<TransitionSupportModel> transitionSupportModels, IReadOnlyDictionary<TransitionSupportModel, List<TransitionModel>> transitionsToRemove)
-            : base(transitionsToRemove?.Count + transitionSupportModels?.Count == 1 ? k_UndoStringSingular : k_UndoStringPlural, k_UndoStringPlural, transitionSupportModels)
+            : base(transitionsToRemove?.Count + transitionSupportModels?.Count == 1 ? L10n.Tr("Remove Transition", null) : L10n.Tr("Remove Transitions", null), L10n.Tr("Remove Transitions", null), transitionSupportModels)
         {
             TransitionsToRemove = transitionsToRemove;
         }
@@ -279,9 +271,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class MoveTransitionCommand : ModelCommand<TransitionSupportModel>
     {
-        const string k_UndoStringSingular = "Move Transition";
-        const string k_UndoStringPlural = "Move Transitions";
-
         /// <summary>
         /// The transitions to move.
         /// </summary>
@@ -299,7 +288,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="transitionsToMove">The transitions to move.</param>
         /// <param name="index">The index at which the transition will be moved. This is the index before the transitions are moved.</param>
         public MoveTransitionCommand(TransitionSupportModel transitionSupportModel, IReadOnlyList<TransitionModel> transitionsToMove, int index)
-            : base(transitionsToMove?.Count == 1 ? k_UndoStringSingular : k_UndoStringPlural, k_UndoStringPlural, new[] { transitionSupportModel })
+            : base(transitionsToMove?.Count == 1 ? L10n.Tr("Move Transition", null) : L10n.Tr("Move Transitions", null), L10n.Tr("Move Transitions", null), new[] { transitionSupportModel })
         {
             TransitionsToMove = transitionsToMove;
             Index = index;
@@ -345,8 +334,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class AddConditionCommand : ModelCommand<GroupConditionModel>
     {
-        const string k_UndoStringSingular = "Add Condition";
-
         /// <summary>
         /// The condition to add.
         /// </summary>
@@ -364,7 +351,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="newCondition">The condition to add.</param>
         /// <param name="index">The index at which the condition will be added.</param>
         public AddConditionCommand(GroupConditionModel groupConditionModel, ConditionModel newCondition, int index)
-            : base(k_UndoStringSingular, k_UndoStringSingular, new[] { groupConditionModel })
+            : base(L10n.Tr("Add Condition", null), L10n.Tr("Add Condition", null), new[] { groupConditionModel })
         {
             NewConditionModel = newCondition;
             Index = index;
@@ -403,15 +390,12 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class DeleteConditionsCommand : ModelCommand<ConditionModel>
     {
-        const string k_UndoStringSingular = "Delete Condition";
-        const string k_UndoStringPlural = "Delete Conditions";
-
         /// <summary>
         /// Creates a new instance of <see cref="DeleteConditionsCommand"/>.
         /// </summary>
         /// <param name="conditionModels">The conditions that will be deleted.</param>
         public DeleteConditionsCommand(IReadOnlyList<ConditionModel> conditionModels)
-            : base(conditionModels?.Count > 1 ? k_UndoStringPlural : k_UndoStringSingular, k_UndoStringPlural, conditionModels)
+            : base(conditionModels?.Count > 1 ? L10n.Tr("Delete Conditions", null) : L10n.Tr("Delete Condition", null), L10n.Tr("Delete Conditions", null), conditionModels)
         {
         }
 
@@ -469,15 +453,12 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class DuplicateConditionsCommand : ModelCommand<ConditionModel>
     {
-        const string k_UndoStringSingular = "Duplicate Condition";
-        const string k_UndoStringPlural = "Duplicate Conditions";
-
         /// <summary>
         /// Creates a new instance of <see cref="DuplicateConditionsCommand"/>.
         /// </summary>
         /// <param name="conditionModels">The conditions to be duplicated.</param>
         public DuplicateConditionsCommand(IReadOnlyList<ConditionModel> conditionModels)
-            : base(conditionModels?.Count > 1 ? k_UndoStringPlural : k_UndoStringSingular, k_UndoStringPlural, conditionModels)
+            : base(conditionModels?.Count > 1 ? L10n.Tr("Duplicate Conditions", null) : L10n.Tr("Duplicate Condition", null), L10n.Tr("Duplicate Conditions", null), conditionModels)
         {
         }
 
@@ -518,9 +499,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class MoveConditionCommand : ModelCommand<GroupConditionModel>
     {
-        const string k_UndoStringSingular = "Move Condition";
-        const string k_UndoStringPlural = "Move Conditions";
-
         /// <summary>
         /// The condition to be moved. They might be in different groups.
         /// </summary>
@@ -538,7 +516,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="conditionModels">The condition to be moved. They might be in different groups.</param>
         /// <param name="index">The index to which the conditions will be added.</param>
         public MoveConditionCommand(GroupConditionModel groupConditionModel, List<ConditionModel> conditionModels, int index)
-            : base(conditionModels?.Count == 1 ? k_UndoStringSingular : k_UndoStringPlural, k_UndoStringPlural, new[] { groupConditionModel })
+            : base(conditionModels?.Count == 1 ? L10n.Tr("Move Condition", null) : L10n.Tr("Move Conditions", null), L10n.Tr("Move Conditions", null), new[] { groupConditionModel })
         {
             InsertedConditionModels = conditionModels;
             Index = index;
@@ -577,8 +555,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class SetGroupConditionOperationCommand : ModelCommand<GroupConditionModel>
     {
-        const string k_UndoStringSingular = "Set Condition Operation";
-
         /// <summary>
         /// The new operation to apply.
         /// </summary>
@@ -590,7 +566,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="conditionModel">The target condition.</param>
         /// <param name="operation">The new operation to apply.</param>
         public SetGroupConditionOperationCommand(GroupConditionModel conditionModel, GroupConditionModel.Operation operation)
-            : base(k_UndoStringSingular, k_UndoStringSingular, conditionModel != null ? new[] { conditionModel } : Array.Empty<GroupConditionModel>())
+            : base(L10n.Tr("Set Condition Operation", null), L10n.Tr("Set Condition Operation", null), conditionModel != null ? new[] { conditionModel } : Array.Empty<GroupConditionModel>())
         {
             NewOperation = operation;
         }
@@ -629,8 +605,6 @@ namespace Unity.GraphToolkit.Editor
     /// </summary>
     internal class SetVariableConditionVariableCommand : ModelCommand<VariableConditionModel>
     {
-        const string k_UndoString = "Set Condition Variable";
-
         /// <summary>
         /// The variable to compare, or null to clear the assignment.
         /// </summary>
@@ -642,7 +616,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="conditionModel">The target condition.</param>
         /// <param name="variable">The variable to compare, or null to clear the assignment.</param>
         public SetVariableConditionVariableCommand(VariableConditionModel conditionModel, VariableDeclarationModelBase variable)
-            : base(k_UndoString, k_UndoString, conditionModel != null ? new[] { conditionModel } : Array.Empty<VariableConditionModel>())
+            : base(L10n.Tr("Set Condition Variable", null), L10n.Tr("Set Condition Variable", null), conditionModel != null ? new[] { conditionModel } : Array.Empty<VariableConditionModel>())
         {
             Variable = variable;
         }
@@ -682,8 +656,6 @@ namespace Unity.GraphToolkit.Editor
     /// </summary>
     internal class SetConditionComparisonCommand : ModelCommand<ConditionModel>
     {
-        const string k_UndoString = "Set Condition Comparison";
-
         /// <summary>
         /// The new comparison operator to apply.
         /// </summary>
@@ -695,7 +667,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="conditionModel">The target condition.</param>
         /// <param name="comparison">The new comparison operator to apply.</param>
         public SetConditionComparisonCommand(ConditionModel conditionModel, ConditionComparison comparison)
-            : base(k_UndoString, k_UndoString, conditionModel != null ? new[] { conditionModel } : Array.Empty<ConditionModel>())
+            : base(L10n.Tr("Set Condition Comparison", null), L10n.Tr("Set Condition Comparison", null), conditionModel != null ? new[] { conditionModel } : Array.Empty<ConditionModel>())
         {
             Comparison = comparison;
         }

@@ -155,7 +155,11 @@ namespace UnityEngine.Rendering
 
         public AttachmentDescriptor(RenderTextureFormat format, RenderTargetIdentifier target, bool loadExistingContents = false, bool storeResults = false, bool resolve = false)
             : this(GetAdjustedFormat(format, RenderTextureReadWrite.Default))
-        {}
+        {
+            ConfigureTarget(target, loadExistingContents, storeResults);
+            if (resolve)
+                ConfigureResolveTarget(target);
+        }
 
         private static GraphicsFormat GetAdjustedFormat(RenderTextureFormat format, RenderTextureReadWrite readWrite)
         {

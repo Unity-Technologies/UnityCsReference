@@ -314,6 +314,7 @@ namespace UnityEngine.UIElements
 
                 m_EditingManipulator?.Reset();
                 m_EditingManipulator = null;
+                m_SelectingManipulator?.UseElementAsTextSource();
                 m_IsReadOnly = value;
                 if (panel != null)
                     EnsureEditingManipulator();

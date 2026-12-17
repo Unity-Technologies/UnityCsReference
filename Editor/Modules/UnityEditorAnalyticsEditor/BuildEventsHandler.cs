@@ -69,10 +69,8 @@ namespace UnityEditor
 
             // IL2CPP builds that emit an IDE project (iOS/tvOS/visionOS/project export) ship no managed
             // assemblies in the build output, so buildFiles lists none; player assemblies exist regardless.
-#pragma warning disable CS0618 // GetAssemblies is obsolete; moving to CompilationPipeline.GetProjects is a follow-up
-            foreach (var assembly in CompilationPipeline.GetAssemblies(AssembliesType.PlayerWithoutTestAssemblies))
-                managedLibraries.Add(assembly.outputPath);
-#pragma warning restore CS0618
+            foreach (var project in CompilationPipeline.GetProjects(ProjectTarget.Player))
+                managedLibraries.Add(project.outputPath);
 
             var matchingPackages = UnityEditor.PackageManager.PackageInfo.GetForAssemblyFilePaths(managedLibraries);
             #pragma warning disable UAC2001 // Avoid Linq

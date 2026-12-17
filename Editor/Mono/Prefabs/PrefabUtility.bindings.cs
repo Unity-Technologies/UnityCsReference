@@ -61,7 +61,7 @@ namespace UnityEditor
         extern internal static GameObject GetPrefabAssetRootGameObject(Object assetComponentOrGameObject);
 
         [StaticAccessor("PrefabUtilityBindings", StaticAccessorType.DoubleColon)]
-        extern internal static bool HasObjectOverride(Object componentOrGameObject, bool includeDefaultOverrides = false);
+        extern internal static bool HasObjectOverride([NotNull][AcceptsDataComponent] Object componentOrGameObject, bool includeDefaultOverrides = false);
 
         [StaticAccessor("PrefabUtilityBindings", StaticAccessorType.DoubleColon)]
         extern internal static bool HasDataComponentOverride(EntityId dataComponent, bool includeDefaultOverrides = false);
@@ -70,6 +70,7 @@ namespace UnityEditor
         extern internal static EntityId[] GetDataComponents(EntityId gameObject);
 
         [StaticAccessor("PrefabUtilityBindings", StaticAccessorType.DoubleColon)]
+        [VisibleToOtherModules("UnityEditor.HierarchyModule")]
         extern internal static Type GetDataComponentType(EntityId dataComponent);
 
         [StaticAccessor("PrefabUtilityBindings", StaticAccessorType.DoubleColon)]
@@ -133,7 +134,7 @@ namespace UnityEditor
 
         // Force record property modifications by comparing against the parent prefab.
         [FreeFunction]
-        extern public static void RecordPrefabInstancePropertyModifications([NotNull] Object targetObject);
+        extern public static void RecordPrefabInstancePropertyModifications([NotNull][AcceptsDataComponent] Object targetObject);
 
         // Force re-merging all prefab instances of this prefab.
         [Obsolete("MergeAllPrefabInstances is deprecated. Prefabs are merged automatically. There is no need to call this method.")]
@@ -230,11 +231,11 @@ namespace UnityEditor
         // Resets the properties of all objects in the prefab, including child game objects and components that were added to the prefab instance
         [Obsolete("Use the overload that takes an InteractionMode parameter.")]
         [FreeFunction]
-        extern public static bool RevertPrefabInstance([NotNull] GameObject go);
+        extern public static bool RevertPrefabInstance([NotNull][AcceptsDataComponent] GameObject go);
 
         // Resets the properties of all objects in the prefab, including child game objects and components that were added to the prefab instance
         [NativeMethod("RevertPrefabInstance", IsFreeFunction = true)]
-        extern private static bool RevertPrefabInstance_Internal([NotNull] GameObject go);
+        extern private static bool RevertPrefabInstance_Internal([NotNull][AcceptsDataComponent] GameObject go);
 
         // Helper function to find the prefab root of an object
         [FreeFunction]
@@ -351,7 +352,7 @@ namespace UnityEditor
         extern private static void AddGameObjectsToPrefabAndConnect_Internal([NotNull] GameObject[] gameObjects, [NotNull] Object prefab);
 
         [NativeMethod("VerifyNestingFromScript", IsFreeFunction = true)]
-        extern private static bool VerifyNestingFromScript([NotNull] GameObject[] gameObjects, [NotNull] string targetPrefabGUID, Object prefabInstance);
+        extern private static bool VerifyNestingFromScript([NotNull] GameObject[] gameObjects, [NotNull] string targetPrefabGUID, [AcceptsDataComponent] Object prefabInstance);
 
         [StaticAccessor("PrefabUtilityBindings", StaticAccessorType.DoubleColon)]
         [NativeMethod(ThrowsException = true)]
@@ -371,7 +372,7 @@ namespace UnityEditor
 
         // Returns true if the object is part of a any type of prefab, asset or instance
         [FreeFunction]
-        extern public static bool IsPartOfAnyPrefab([NotNull] Object componentOrGameObject);
+        extern public static bool IsPartOfAnyPrefab([NotNull][AcceptsDataComponent] Object componentOrGameObject);
 
         [FreeFunction]
         extern internal static void SetHasSubscribersToAllowRecordingPrefabPropertyOverrides(bool hasSubscribers);
@@ -380,7 +381,7 @@ namespace UnityEditor
         // does not matter if the asset is a regular prefab, a variant or Model
         // Is false for all non-persistent objects
         [FreeFunction]
-        extern public static bool IsPartOfPrefabAsset([NotNull] Object componentOrGameObject);
+        extern public static bool IsPartOfPrefabAsset([NotNull][AcceptsDataComponent] Object componentOrGameObject);
 
         // Returns true if the object is an instance of a prefab,
         // regardless of whether the instance is a regular prefab, a variant or model.
@@ -388,7 +389,7 @@ namespace UnityEditor
         // Is also true for prefab instances inside persistent prefab assets -
         // use IsPartOfNonAssetPrefabInstance to exclude those.
         [FreeFunction]
-        extern public static bool IsPartOfPrefabInstance([NotNull] Object componentOrGameObject);
+        extern public static bool IsPartOfPrefabInstance([NotNull][AcceptsDataComponent] Object componentOrGameObject);
 
         // Returns true if the object is an instance of a prefab,
         // regardless of whether the instance is a regular prefab, a variant or model.
@@ -398,7 +399,7 @@ namespace UnityEditor
         // Note that prefab instances in prefab mode are not assets/persistent since technically,
         // the object edited in Prefab Mode is not the persistent prefab asset itself.
         [FreeFunction]
-        extern public static bool IsPartOfNonAssetPrefabInstance([NotNull] Object componentOrGameObject);
+        extern public static bool IsPartOfNonAssetPrefabInstance([NotNull][AcceptsDataComponent] Object componentOrGameObject);
 
         // We need a version of IsPartOfNonAssetPrefabInstance that uses an instanceID in order to handle missing monobehaviors
         // which leads to managed null references (unity null) even though we have a native object. See handling for missing
@@ -412,23 +413,23 @@ namespace UnityEditor
 
         // Returns true if the object is from a regular prefab or instance of regular prefab
         [FreeFunction]
-        extern public static bool IsPartOfRegularPrefab([NotNull] Object componentOrGameObject);
+        extern public static bool IsPartOfRegularPrefab([NotNull][AcceptsDataComponent] Object componentOrGameObject);
 
         // Returns true if the object is from a model prefab or instance of model prefab
         [FreeFunction]
-        extern public static bool IsPartOfModelPrefab([NotNull] Object componentOrGameObject);
+        extern public static bool IsPartOfModelPrefab([NotNull][AcceptsDataComponent] Object componentOrGameObject);
 
         // Return true if the object is part of a Variant no matter if the object is an instance or asset object
         [FreeFunction]
-        extern public static bool IsPartOfVariantPrefab([NotNull] Object componentOrGameObject);
+        extern public static bool IsPartOfVariantPrefab([NotNull][AcceptsDataComponent] Object componentOrGameObject);
 
         // Returns true if the object is from a Prefab Asset which is not editable, or an instance of such a Prefab
         // Examples are Model Prefabs and Prefabs in read-only folders.
         [FreeFunction]
-        extern public static bool IsPartOfImmutablePrefab([NotNull] Object componentOrGameObject);
+        extern public static bool IsPartOfImmutablePrefab([NotNull][AcceptsDataComponent] Object componentOrGameObject);
 
         [FreeFunction]
-        extern public static bool IsPrefabAssetMissing([NotNull] Object instanceComponentOrGameObject);
+        extern public static bool IsPrefabAssetMissing([NotNull][AcceptsDataComponent] Object instanceComponentOrGameObject);
 
         [FreeFunction]
         extern public static GameObject GetOutermostPrefabInstanceRoot([NotNull] Object componentOrGameObject);
@@ -452,10 +453,10 @@ namespace UnityEditor
         extern internal static bool IsDefaultOverridePropertyPath(string propertyPath);
 
         [FreeFunction]
-        extern internal static bool CheckIfAddingPrefabWouldResultInCyclicNesting(Object prefabAssetThatIsAddedTo, Object prefabAssetThatWillBeAdded);
+        extern internal static bool CheckIfAddingPrefabWouldResultInCyclicNesting([AcceptsDataComponent] Object prefabAssetThatIsAddedTo, [AcceptsDataComponent] Object prefabAssetThatWillBeAdded);
 
         [FreeFunction]
-        extern internal static bool WasCreatedAsPrefabInstancePlaceholderObject(Object componentOrGameObject);
+        extern internal static bool WasCreatedAsPrefabInstancePlaceholderObject([AcceptsDataComponent] Object componentOrGameObject);
 
         [FreeFunction]
         extern internal static void ShowCyclicNestingWarningDialog();

@@ -352,9 +352,16 @@ namespace Unity.U2D.Physics
         /// <summary>
         /// The world mover result used by the world mover.
         /// </summary>
-        [StructLayout(LayoutKind.Sequential)]
         public readonly record struct WorldMoverResult : IDisposable
         {
+            // Create the collision results array once so every copy of the result shares it and its safety handle.
+            internal WorldMoverResult(InternalWorldMoverResult internalResult)
+            {
+                m_Transform = internalResult.transform;
+                m_Velocity = internalResult.velocity;
+                m_CollisionResults = internalResult.collisionResults.ToNativeArray<PhysicsShape.MoverCollision>();
+            }
+
             /// <summary>
             /// The final transform the mover finished at.
             /// The transform rotation is always the same as the <see cref="PhysicsQuery.WorldMoverInput.transform"/> provided.
@@ -371,12 +378,12 @@ namespace Unity.U2D.Physics
             /// Multiple non-unique contacts for the same <see cref="PhysicsShape"/> may be returned due to iterations, overlapping and casting.
             /// This is only populated if <see cref="PhysicsQuery.WorldMoverInput.collisionResults"/> is true.
             /// </summary>
-            public readonly NativeArray<PhysicsShape.MoverCollision> collisionResults => m_CollisionResults.ToNativeArray<PhysicsShape.MoverCollision>();
+            public readonly NativeArray<PhysicsShape.MoverCollision> collisionResults => m_CollisionResults;
 
             /// <summary>
             /// Dispose of any allocated memory for the collision results.
             /// </summary>
-            public void Dispose() => m_CollisionResults.Dispose();
+            public void Dispose() => DisposeResultArray(in m_CollisionResults);
 
             /// <undoc/>
             public override string ToString() => base.ToString();
@@ -385,9 +392,18 @@ namespace Unity.U2D.Physics
 
             readonly PhysicsTransform m_Transform;
             readonly Vector2 m_Velocity;
-            readonly PhysicsBuffer m_CollisionResults;
+            readonly NativeArray<PhysicsShape.MoverCollision> m_CollisionResults;
 
             #endregion
+        }
+
+        // The world mover result as returned by the native engine, used to create a WorldMoverResult.
+        [StructLayout(LayoutKind.Sequential)]
+        internal readonly struct InternalWorldMoverResult
+        {
+            public readonly PhysicsTransform transform;
+            public readonly Vector2 velocity;
+            public readonly PhysicsBuffer collisionResults;
         }
 
         /// <summary>

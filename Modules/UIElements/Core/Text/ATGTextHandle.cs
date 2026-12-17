@@ -121,7 +121,6 @@ namespace UnityEngine.UIElements
                     if (!IsCachedPermanentATG)
                     {
                         m_TextElement.uitkTextHandle.CacheTextGenerationInfo();
-                        m_TextElement.uitkTextHandle.editingStateNeedsSync = true;
                         textInfo = textLib.GenerateText(nativeSettings, textGenerationInfo, ref wasCached);
                     }
                 }
@@ -459,10 +458,7 @@ namespace UnityEngine.UIElements
         public override void RemoveFromPermanentCacheATG()
         {
             if (IsCachedPermanentATG)
-            {
-                m_TextElement.SyncSelectionStateFromNative();
                 m_ATGTextEventHandler?.UnRegisterHyperlinkCallbacks();
-            }
             m_TextElement.DisposeProcessedTextBuffer();
             base.RemoveFromPermanentCacheATG();
         }

@@ -307,6 +307,7 @@ namespace UnityEngine.Rendering
 
         public unsafe CullingResults Cull(ref ScriptableCullingParameters parameters)
         {
+            Validate();
             var results = new CullingResults();
             Internal_Cull(ref parameters, this, (IntPtr)(&results));
             return results;

@@ -272,7 +272,6 @@ namespace UnityEngine.UIElements
             if (m_Type != other.m_Type) return false;
             if (!m_Angle.Equals(other.m_Angle)) return false;
             if (m_AngleIsToCorner != other.m_AngleIsToCorner) return false;
-            if (m_AngleUnit != other.m_AngleUnit) return false;
             if (m_Shape != other.m_Shape) return false;
             if (m_Size != other.m_Size) return false;
             if (!m_Position.Equals(other.m_Position)) return false;
@@ -284,6 +283,12 @@ namespace UnityEngine.UIElements
                 if (!m_Stops[i].Equals(other.m_Stops[i])) return false;
             }
             return true;
+        }
+
+        // Unlike equality, also compares the authored angle unit, so that 90deg and 0.25turn differ.
+        internal bool IdenticalTo(BackgroundGradient other)
+        {
+            return Equals(other) && m_AngleUnit == other.m_AngleUnit;
         }
 
         /// <undoc/>
@@ -298,7 +303,6 @@ namespace UnityEngine.UIElements
             var h = m_Type.GetHashCode();
             h = (h * -1521134295) + m_Angle.GetHashCode();
             h = (h * -1521134295) + m_AngleIsToCorner.GetHashCode();
-            h = (h * -1521134295) + m_AngleUnit.GetHashCode();
             h = (h * -1521134295) + m_Shape.GetHashCode();
             h = (h * -1521134295) + m_Size.GetHashCode();
             h = (h * -1521134295) + m_Position.GetHashCode();

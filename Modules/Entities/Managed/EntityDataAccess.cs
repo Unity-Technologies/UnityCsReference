@@ -799,14 +799,10 @@ namespace Unity.Entities
         public bool AddComponentDuringStructuralChange(Entity entity, ComponentType componentType,
             void* componentValue, int componentSize, in SystemHandle originSystem = default)
         {
-            if (HasComponent(entity, componentType))
-            {
-                if (componentType.IsBuffer)
-                    SetBufferRaw(entity, componentType.TypeIndex, (BufferHeader*)componentValue, componentSize, in originSystem);
-                else
-                    SetComponentDataRaw(entity, componentType.TypeIndex, componentValue, componentSize, in originSystem);
+            if (componentType.IsBuffer
+                    ? EntityComponentStore->TrySetBufferRaw(entity, componentType.TypeIndex, (BufferHeader*)componentValue, componentSize)
+                    : EntityComponentStore->TrySetComponentDataRaw(entity, componentType.TypeIndex, componentValue, componentSize))
                 return false;
-            }
 
             EntityComponentStore->AssertCanAddComponent(entity, componentType);
 
@@ -934,34 +930,43 @@ namespace Unity.Entities
         /// <exception cref="ArgumentException">Thrown if a component type being added is Entity type.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the component increases the shared component count of the entity's archetype to more than the maximum allowed.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the component causes the size of the archetype to exceed the size of a chunk.</exception>
-        public void AddComponentDuringStructuralChange(NativeArray<Entity> entities, ComponentType componentType,
+        // Returns how many entities were skipped because they don't exist or belong to another world.
+        public int AddComponentDuringStructuralChange(NativeArray<Entity> entities, ComponentType componentType,
             in SystemHandle originSystem = default)
         {
             if (entities.Length == 0)
-                return;
+                return 0;
 
             EntityComponentStore->AssertCanAddComponent(entities, componentType);
 
             if (StructuralChangesProfiler.Enabled)
                 StructuralChangesRecorder.Begin(StructuralChangesProfiler.StructuralChangeType.AddComponent, in m_WorldUnmanaged);
 
+            var skippedEntityCount = 0;
             if (entities.Length > FASTER_TO_BATCH_THRESHOLD &&
                 EntityComponentStore->CreateEntityBatchList(entities, componentType.IsSharedComponent ? 1 : 0,
-                    Allocator.Temp, out var entityBatchList))
+                    Allocator.Temp, out var entityBatchList, out skippedEntityCount))
             {
                 StructuralChange.AddComponentEntitiesBatch(EntityComponentStore, entityBatchList.GetUnsafeList(), componentType.TypeIndex);
             }
             else
             {
+                skippedEntityCount = 0;
                 for (int i = 0; i < entities.Length; i++)
                 {
                     var entity = entities[i];
+                    if (Hint.Unlikely(EntityComponentStore->GetArchetypeInThisWorldOrNull(entity, out _) == null))
+                    {
+                        skippedEntityCount++;
+                        continue;
+                    }
                     StructuralChange.AddComponentEntity(EntityComponentStore, &entity, componentType.TypeIndex);
                 }
             }
 
             if (StructuralChangesProfiler.Enabled)
                 StructuralChangesRecorder.End();
+            return skippedEntityCount;
         }
 
         /// <summary>
@@ -977,28 +982,36 @@ namespace Unity.Entities
         /// <exception cref="ArgumentException">Thrown if a component type being added is Entity type.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the component increases the shared component count of the entity's archetype to more than the maximum allowed.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the component causes the size of the archetype to exceed the size of a chunk.</exception>
-        public void AddComponentDuringStructuralChange(NativeArray<Entity> entities, ComponentType componentType,
+        // Returns how many entities were skipped because they don't exist or belong to another world.
+        public int AddComponentDuringStructuralChange(NativeArray<Entity> entities, ComponentType componentType,
             void* componentValue, int componentSize, in SystemHandle originSystem = default)
         {
             if (entities.Length == 0)
-                return;
+                return 0;
 
             EntityComponentStore->AssertCanAddComponent(entities, componentType);
 
             if (StructuralChangesProfiler.Enabled)
                 StructuralChangesRecorder.Begin(StructuralChangesProfiler.StructuralChangeType.AddComponent, in m_WorldUnmanaged);
 
+            var skippedEntityCount = 0;
             if (entities.Length > FASTER_TO_BATCH_THRESHOLD &&
-                EntityComponentStore->CreateEntityBatchList(entities, 0, Allocator.Temp, out var entityBatchList))
+                EntityComponentStore->CreateEntityBatchList(entities, 0, Allocator.Temp, out var entityBatchList, out skippedEntityCount))
             {
                 StructuralChange.AddComponentEntitiesBatchWithValue(EntityComponentStore, entityBatchList.GetUnsafeList(),
                     componentType.TypeIndex, (byte*)componentValue, componentSize);
             }
             else
             {
+                skippedEntityCount = 0;
                 for (int i = 0; i < entities.Length; i++)
                 {
                     var entity = entities[i];
+                    if (Hint.Unlikely(EntityComponentStore->GetArchetypeInThisWorldOrNull(entity, out _) == null))
+                    {
+                        skippedEntityCount++;
+                        continue;
+                    }
                     StructuralChange.AddComponentEntityWithValue(EntityComponentStore, &entity, componentType.TypeIndex,
                         (byte*)componentValue, componentSize);
                 }
@@ -1006,6 +1019,7 @@ namespace Unity.Entities
 
             if (StructuralChangesProfiler.Enabled)
                 StructuralChangesRecorder.End();
+            return skippedEntityCount;
         }
 
         /// <summary>
@@ -1017,33 +1031,42 @@ namespace Unity.Entities
         /// <exception cref="ArgumentException">Thrown if a component type being added is Entity type.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the component increases the shared component count of the entity's archetype to more than the maximum allowed.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the component causes the size of the archetype to exceed the size of a chunk.</exception>
-        public void AddMultipleComponentsDuringStructuralChange(NativeArray<Entity> entities,
+        // Returns how many entities were skipped because they don't exist or belong to another world.
+        public int AddMultipleComponentsDuringStructuralChange(NativeArray<Entity> entities,
             in ComponentTypeSet componentTypeSet, in SystemHandle originSystem = default)
         {
             if (entities.Length == 0 || componentTypeSet.Length == 0)
-                return;
+                return 0;
             EntityComponentStore->AssertCanAddComponents(entities, componentTypeSet);
 
             if (StructuralChangesProfiler.Enabled)
                 StructuralChangesRecorder.Begin(StructuralChangesProfiler.StructuralChangeType.AddComponent, in m_WorldUnmanaged);
 
+            var skippedEntityCount = 0;
             if (componentTypeSet.ChunkComponentCount == 0 && entities.Length > FASTER_TO_BATCH_THRESHOLD &&
                 EntityComponentStore->CreateEntityBatchList(entities, componentTypeSet.m_masks.SharedComponents,
-                    Allocator.Temp, out var entityBatchList))
+                    Allocator.Temp, out var entityBatchList, out skippedEntityCount))
             {
                 StructuralChange.AddComponentsEntitiesBatch(EntityComponentStore, entityBatchList.GetUnsafeList(), componentTypeSet);
             }
             else
             {
+                skippedEntityCount = 0;
                 for (int i = 0; i < entities.Length; i++)
                 {
                     var entity = entities[i];
+                    if (Hint.Unlikely(EntityComponentStore->GetArchetypeInThisWorldOrNull(entity, out _) == null))
+                    {
+                        skippedEntityCount++;
+                        continue;
+                    }
                     StructuralChange.AddComponentsEntity(EntityComponentStore, &entity, componentTypeSet);
                 }
             }
 
             if (StructuralChangesProfiler.Enabled)
                 StructuralChangesRecorder.End();
+            return skippedEntityCount;
         }
 
         /// <summary>
@@ -1496,11 +1519,13 @@ namespace Unity.Entities
         }
 
         [GenerateTestsForBurstCompatibility]
-        public void AddSharedComponentDataAddrDefaultMustBeNullDuringStructuralChange(NativeArray<Entity> entities, TypeIndex typeIndex, int hashCode, void* componentDataAddr)
+        // Returns how many entities were skipped because they don't exist or belong to another world.
+        public int AddSharedComponentDataAddrDefaultMustBeNullDuringStructuralChange(NativeArray<Entity> entities, TypeIndex typeIndex, int hashCode, void* componentDataAddr)
         {
             //TODO: optimization: set value when component is added, not afterwards
-            AddComponentDuringStructuralChange(entities, ComponentType.FromTypeIndex(typeIndex));
+            var skippedEntityCount = AddComponentDuringStructuralChange(entities, ComponentType.FromTypeIndex(typeIndex));
             SetSharedComponentDataAddrDefaultMustBeNullDuringStructuralChange(entities, typeIndex, hashCode, componentDataAddr);
+            return skippedEntityCount;
         }
 
         [GenerateTestsForBurstCompatibility]
@@ -1628,8 +1653,9 @@ namespace Unity.Entities
                 StructuralChangesRecorder.End();
         }
 
+        // Returns how many entities were skipped because they don't exist, belong to another world, or lack the component.
         [GenerateTestsForBurstCompatibility]
-        public void SetSharedComponentDataAddrDefaultMustBeNullDuringStructuralChange(
+        public int SetSharedComponentDataAddrDefaultMustBeNullDuringStructuralChange(
             NativeArray<Entity> entities,
             TypeIndex typeIndex,
             int hashCode,
@@ -1648,8 +1674,15 @@ namespace Unity.Entities
                 newSharedComponentDataIndex = EntityComponentStore->InsertSharedComponent_Unmanaged(typeIndex, hashCode, componentDataAddr, null);
             }
 
+            var skippedEntityCount = 0;
             for (int i = 0; i < entities.Length; i++)
             {
+                var archetype = EntityComponentStore->GetArchetypeInThisWorldOrNull(entities[i], out _);
+                if (Hint.Unlikely(archetype == null || ChunkDataUtility.GetIndexInTypeArray(archetype, typeIndex) == -1))
+                {
+                    skippedEntityCount++;
+                    continue;
+                }
                 SetSharedComponentDataIndexWithBurst(EntityComponentStore, entities[i], type, newSharedComponentDataIndex);
             }
 
@@ -1657,6 +1690,7 @@ namespace Unity.Entities
 
             if (StructuralChangesProfiler.Enabled)
                 StructuralChangesRecorder.End();
+            return skippedEntityCount;
         }
 
         /// <summary>

@@ -475,6 +475,7 @@ namespace Unity.GraphToolkit.Editor
 
             ContextualMenuHelpers.frameSelectionItem,
             ContextualMenuHelpers.colorItem,
+            ContextualMenuHelpers.alignAndDistributeElementsItem,
             ContextualMenuHelpers.disconnectAllTransitionsItem
         };
     }

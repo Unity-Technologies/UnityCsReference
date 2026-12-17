@@ -90,9 +90,24 @@ namespace Unity.UIToolkit.Editor
             return v;
         }
 
+        // Compares units too, so that the field refreshes when only the authored unit changes.
         internal override bool EqualsCurrentValue(StyleList<FilterFunction> v)
         {
-            return v == value;
+            var current = value;
+            if (v.keyword != current.keyword)
+                return false;
+            if (v.keyword != StyleKeyword.Undefined || ReferenceEquals(v.value, current.value))
+                return true;
+            if (v.value == null || current.value == null || v.value.Count != current.value.Count)
+                return false;
+
+            for (var i = 0; i < v.value.Count; ++i)
+            {
+                if (!v.value[i].IdenticalTo(current.value[i]))
+                    return false;
+            }
+
+            return true;
         }
     }
 }

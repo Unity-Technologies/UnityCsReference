@@ -7,6 +7,7 @@ using System.Linq;
 using JetBrains.Annotations;
 using Unity.Collections;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -17,14 +18,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ResetElementColorCommand : ModelCommand<GraphElementModel>
     {
-        const string k_UndoStringSingular = "Reset Element Color";
-        const string k_UndoStringPlural = "Reset Elements Color";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="ResetElementColorCommand" /> class.
         /// </summary>
         public ResetElementColorCommand()
-            : base(k_UndoStringSingular)
+            : base(L10n.Tr("Reset Element Color", null))
         {
         }
 
@@ -33,7 +31,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         /// <param name="models">Element models to reset</param>
         public ResetElementColorCommand(IReadOnlyList<GraphElementModel> models)
-            : base(k_UndoStringSingular, k_UndoStringPlural, models)
+            : base(L10n.Tr("Reset Element Color", null), L10n.Tr("Reset Elements Color", null), models)
         {
         }
 
@@ -82,14 +80,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ChangeElementColorCommand : ModelCommand<GraphElementModel, Color>
     {
-        const string k_UndoStringSingular = "Change Element Color";
-        const string k_UndoStringPlural = "Change Elements Color";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="ChangeElementColorCommand" /> class.
         /// </summary>
         public ChangeElementColorCommand()
-            : base(k_UndoStringSingular)
+            : base(L10n.Tr("Change Element Color", null))
         {
         }
 
@@ -99,7 +94,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="color">The color to set</param>
         /// <param name="elementModels">Element models to affect</param>
         public ChangeElementColorCommand(Color color, IReadOnlyList<GraphElementModel> elementModels)
-            : base(k_UndoStringSingular, k_UndoStringPlural, color, elementModels)
+            : base(L10n.Tr("Change Element Color", null), L10n.Tr("Change Elements Color", null), color, elementModels)
         {
         }
 
@@ -110,7 +105,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="elementModels">Element models to affect</param>
         public ChangeElementColorCommand(Color color, IEnumerable<Model> elementModels)
             #pragma warning disable UAC2001 // Avoid Linq
-            : base(k_UndoStringSingular, k_UndoStringPlural, color, elementModels?.OfType<GraphElementModel>().ToList())
+            : base(L10n.Tr("Change Element Color", null), L10n.Tr("Change Elements Color", null), color, elementModels?.OfType<GraphElementModel>().ToList())
 #pragma warning restore UAC2001
         {
         }
@@ -183,7 +178,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public AlignNodesCommand()
         {
-            UndoString = "Align Items";
+            UndoString = L10n.Tr("Align Items", null);
         }
 
         /// <summary>
@@ -202,7 +197,7 @@ namespace Unity.GraphToolkit.Editor
 
             if (follow)
             {
-                UndoString = "Align Hierarchies";
+                UndoString = L10n.Tr("Align Hierarchies", null);
             }
         }
 
@@ -291,9 +286,6 @@ namespace Unity.GraphToolkit.Editor
             Toggle,
         }
 
-        const string k_UndoStringSingular = "Select Element";
-        const string k_UndoStringPlural = "Select Elements";
-
         /// <summary>
         /// The selection mode.
         /// </summary>
@@ -308,7 +300,7 @@ namespace Unity.GraphToolkit.Editor
         /// Initializes a new instance of the <see cref="SelectElementsCommand" /> class.
         /// </summary>
         public SelectElementsCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Select Element", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SelectElementsCommand" /> class.
@@ -317,7 +309,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="displayInInspector">Whether the command should trigger an inspector refresh.</param>
         /// <param name="models">The list of models affected by this command.</param>
         public SelectElementsCommand(SelectionMode mode, bool displayInInspector, IReadOnlyList<GraphElementModel> models)
-            : base(k_UndoStringSingular, k_UndoStringPlural, models)
+            : base(L10n.Tr("Select Element", null), L10n.Tr("Select Elements", null), models)
         {
             Mode = mode;
             DisplayInInspector = displayInInspector;
@@ -451,14 +443,12 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ClearSelectionCommand : UndoableCommand
     {
-        const string k_UndoStringSingular = "Clear Selection";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="ClearSelectionCommand" /> class.
         /// </summary>
         public ClearSelectionCommand()
         {
-            UndoString = k_UndoStringSingular;
+            UndoString = L10n.Tr("Clear Selection", null);
         }
 
         /// <summary>
@@ -497,8 +487,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ChangeElementLayoutCommand : UndoableCommand
     {
-        const string k_UndoStringSingular = "Resize Element";
-
         /// <summary>
         /// The model to resize.
         /// </summary>
@@ -513,7 +501,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ChangeElementLayoutCommand()
         {
-            UndoString = k_UndoStringSingular;
+            UndoString = L10n.Tr("Resize Element", null);
         }
 
         /// <summary>

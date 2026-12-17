@@ -375,10 +375,10 @@ namespace Unity.Profiling.Editor.UI
         {
             var itemData = m_CapturesCollection.GetItemDataForIndex<CaptureItemData>(index);
 
+            BindRowKind(element, itemData.SessionGroup);
+
             var sessionCard = element.Q<Label>(k_UxmlTreeViewItemSession);
             var fileDataCard = element.Q(k_UxmlTreeViewItemCapture);
-            UIUtility.SetElementDisplay(sessionCard, itemData.SessionGroup);
-            UIUtility.SetElementDisplay(fileDataCard, !itemData.SessionGroup);
             if (!itemData.SessionGroup)
             {
                 var itemId = m_CapturesCollection.GetIdForIndex(index);
@@ -398,6 +398,21 @@ namespace Unity.Profiling.Editor.UI
                 // Store the item id so ToggleSessionFoldout can toggle this foldout when the title is clicked.
                 sessionCard.userData = m_CapturesCollection.GetIdForIndex(index);
             }
+        }
+
+        internal static void BindRowKind(VisualElement element, bool sessionGroup)
+        {
+            UIUtility.SetElementDisplay(element.Q<Label>(k_UxmlTreeViewItemSession), sessionGroup);
+            UIUtility.SetElementDisplay(element.Q(k_UxmlTreeViewItemCapture), !sessionGroup);
+
+            // The tree only hides a leaf's toggle, leaving a gap left of the open-capture border.
+            var row = element.parent;
+            while (row != null && !row.ClassListContains(BaseTreeView.itemUssClassName))
+                row = row.parent;
+
+            var toggle = row?.Q(BaseTreeView.itemToggleUssClassName);
+            if (toggle != null)
+                toggle.style.display = sessionGroup ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : DisplayStyle.None;
         }
 
         void UnbindTreeItem(VisualElement element, int index)

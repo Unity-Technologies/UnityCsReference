@@ -190,20 +190,22 @@ namespace UnityEditor.Scripting.ScriptCompilation
             // Check we do not have any assembly definition references (asmref) without matching assembly definitions (asmdef)
             List<CustomScriptAssemblyReference> referencesWithMissingAssemblies;
             Instance.GetAssemblyDefinitionReferencesWithMissingAssemblies(out referencesWithMissingAssemblies);
-            if (referencesWithMissingAssemblies.Count > 0)
-            {
-                foreach (var asmref in referencesWithMissingAssemblies)
-                {
-                    var warning = $"The Assembly Definition Reference file '{asmref.FilePath}' will not be used. ";
-                    if (string.IsNullOrEmpty(asmref.Reference))
-                        warning += "It does not contain a reference to an Assembly Definition File.";
-                    else
-                        warning += $"The reference to the Assembly Definition File with the name '{asmref.Reference}' could not be found.";
-                    LogWarning(warning, asmref.FilePath);
-                }
-            }
+            LogAssemblyDefinitionReferencesWithMissingAssemblies(referencesWithMissingAssemblies);
 
             return result;
+        }
+
+        internal static void LogAssemblyDefinitionReferencesWithMissingAssemblies(List<CustomScriptAssemblyReference> referencesWithMissingAssemblies)
+        {
+            foreach (var asmref in referencesWithMissingAssemblies)
+            {
+                var warning = $"The Assembly Definition Reference file '{asmref.FilePath}' will not be used. ";
+                if (string.IsNullOrEmpty(asmref.Reference))
+                    warning += "It does not contain a reference to an Assembly Definition File.";
+                else
+                    warning += $"The reference to the Assembly Definition File with the name '{asmref.Reference}' could not be found.";
+                LogWarning(warning, asmref.FilePath);
+            }
         }
 
         [RequiredByNativeCode]

@@ -257,7 +257,7 @@ namespace Unity.Entities
         {
             var typeIndex = componentType.TypeIndex;
             var srcArchetype = GetArchetype(srcChunk);
-            var indexInTypeArray = ChunkDataUtility.GetIndexInTypeArray(srcArchetype, typeIndex);
+            var indexInTypeArray = ChunkDataUtility.GetIndexInTypeArrayOrThrow(srcArchetype, typeIndex);
 
             var srcSharedComponentValueArray = srcArchetype->Chunks.GetSharedComponentValues(srcChunk.ListIndex);
             var sharedComponentOffset = indexInTypeArray - srcArchetype->FirstSharedComponent;

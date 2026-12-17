@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -16,14 +17,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class MoveElementsCommand : ModelCommand<IMovable, Vector2>
     {
-        const string k_UndoStringSingular = "Move Element";
-        const string k_UndoStringPlural = "Move Elements";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="MoveElementsCommand"/> class.
         /// </summary>
         public MoveElementsCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Move Element", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MoveElementsCommand"/> class.
@@ -31,7 +29,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="delta">The amount of the move.</param>
         /// <param name="models">The models to move.</param>
         public MoveElementsCommand(Vector2 delta, IReadOnlyList<IMovable> models)
-            : base(k_UndoStringSingular, k_UndoStringPlural, delta, models) { }
+            : base(L10n.Tr("Move Element", null), L10n.Tr("Move Elements", null), delta, models) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MoveElementsCommand"/> class.
@@ -154,9 +152,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class AutoPlaceElementsCommand : ModelCommand<IMovable>
     {
-        const string k_UndoStringSingular = "Auto Place Element";
-        const string k_UndoStringPlural = "Auto Place Elements";
-
         /// <summary>
         /// The delta to apply to the model positions.
         /// </summary>
@@ -166,7 +161,7 @@ namespace Unity.GraphToolkit.Editor
         /// Initializes a new instance of the <see cref="AutoPlaceElementsCommand"/> class.
         /// </summary>
         public AutoPlaceElementsCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Auto Place Element", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AutoPlaceElementsCommand"/> class.
@@ -174,7 +169,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="delta">The amount of the move.</param>
         /// <param name="models">The models to move.</param>
         public AutoPlaceElementsCommand(IReadOnlyList<Vector2> delta, IReadOnlyList<IMovable> models)
-            : base(k_UndoStringSingular, k_UndoStringPlural, models)
+            : base(L10n.Tr("Auto Place Element", null), L10n.Tr("Auto Place Elements", null), models)
         {
             Deltas = delta;
         }
@@ -216,21 +211,18 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class DeleteElementsCommand : ModelCommand<GraphElementModel>
     {
-        const string k_UndoStringSingular = "Delete Element";
-        const string k_UndoStringPlural = "Delete Elements";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="DeleteElementsCommand"/> class.
         /// </summary>
         public DeleteElementsCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Delete Element", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DeleteElementsCommand"/> class.
         /// </summary>
         /// <param name="elementsToDelete">The elements to delete.</param>
         public DeleteElementsCommand(IReadOnlyList<GraphElementModel> elementsToDelete)
-            : base(k_UndoStringSingular, k_UndoStringPlural, elementsToDelete)
+            : base(L10n.Tr("Delete Element", null), L10n.Tr("Delete Elements", null), elementsToDelete)
         {
         }
 
@@ -292,7 +284,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public BuildAllEditorCommand()
         {
-            UndoString = "Compile Graph";
+            UndoString = L10n.Tr("Compile Graph", null);
         }
 
         /// <summary>
@@ -335,7 +327,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public PasteDataCommand()
         {
-            UndoString = "Paste";
+            UndoString = L10n.Tr("Paste", null);
         }
 
         /// <summary>

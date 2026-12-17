@@ -30,6 +30,11 @@ namespace UnityEngine
         [System.Security.SecuritySafeCritical]
         public unsafe T GetComponent<T>()
         {
+            if (typeof(T).IsValueType)
+            {
+                VerifyComponentTypeArgument<T>();
+                return default;
+            }
             var component = GetComponentFastPath(typeof(T));
             // Because there is no constraint on T, a user could pass a value type that is larger than a reference
             // If so we need to ensure that the ref we pass to UnsafeUtility.As is larger enough so we don't read
@@ -75,6 +80,11 @@ namespace UnityEngine
 
         public T GetComponentInChildren<T>([uei.DefaultValue("false")] bool includeInactive)
         {
+            if (typeof(T).IsValueType)
+            {
+                VerifyComponentTypeArgument<T>();
+                return default;
+            }
             return (T)(object)GetComponentInChildren(typeof(T), includeInactive);
         }
 
@@ -97,6 +107,11 @@ namespace UnityEngine
 
         public T GetComponentInParent<T>([uei.DefaultValue("false")] bool includeInactive)
         {
+            if (typeof(T).IsValueType)
+            {
+                VerifyComponentTypeArgument<T>();
+                return default;
+            }
             return (T)(object)GetComponentInParent(typeof(T), includeInactive);
         }
 
@@ -110,11 +125,24 @@ namespace UnityEngine
 
         public Component[] GetComponents(Type type)
         {
+            if (CanFindDataComponents(type))
+                return GetComponentsByEntityId(type, false, true, false);
             return (Component[])GetComponentsInternal(type, false, false, true, false);
         }
 
+        // The native array can't hold data components; a struct type may be one, and Component lists them
+        static bool CanFindDataComponents(Type type) => type != null && (type.IsValueType || type == typeof(Component));
+
+        // Returned as one array; C# resolves each id, so it can hold data components
+        [FreeFunction(Name = "GameObjectBindings::GetComponentsByEntityId", HasExplicitThis = true, ThrowsException = true)]
+        extern Component[] GetComponentsByEntityId(Type type, bool recursive, bool includeInactive, bool reverse);
+
         public T[] GetComponents<T>()
         {
+            VerifyComponentTypeArgument<T>();
+            // Not CanFindDataComponents: a struct T can't hold a wrapper
+            if (typeof(T) == typeof(Component))
+                return (T[])(object)GetComponentsByEntityId(typeof(Component), false, true, false);
             return (T[])GetComponentsInternal(typeof(T), true, false, true, false);
         }
 
@@ -125,6 +153,8 @@ namespace UnityEngine
 
         public void GetComponents<T>(List<T> results)
         {
+            if (RejectValueTypeListArgument(results))
+                return;
             GetComponentsForListInternal(typeof(T), false, true, false, results);
         }
 
@@ -137,16 +167,23 @@ namespace UnityEngine
 
         public Component[] GetComponentsInChildren(Type type, [uei.DefaultValue("false")] bool includeInactive)
         {
+            if (CanFindDataComponents(type))
+                return GetComponentsByEntityId(type, true, includeInactive, false);
             return (Component[])GetComponentsInternal(type, false, true, includeInactive, false);
         }
 
         public T[] GetComponentsInChildren<T>(bool includeInactive)
         {
+            VerifyComponentTypeArgument<T>();
+            if (typeof(T) == typeof(Component))
+                return (T[])(object)GetComponentsByEntityId(typeof(Component), true, includeInactive, false);
             return (T[])GetComponentsInternal(typeof(T), true, true, includeInactive, false);
         }
 
         public void GetComponentsInChildren<T>(bool includeInactive, List<T> results)
         {
+            if (RejectValueTypeListArgument(results))
+                return;
             GetComponentsForListInternal(typeof(T), true, includeInactive, false, results);
         }
 
@@ -169,16 +206,23 @@ namespace UnityEngine
 
         public Component[] GetComponentsInParent(Type type, [uei.DefaultValue("false")] bool includeInactive)
         {
+            if (CanFindDataComponents(type))
+                return GetComponentsByEntityId(type, true, includeInactive, true);
             return (Component[])GetComponentsInternal(type, false, true, includeInactive, true);
         }
 
         public void GetComponentsInParent<T>(bool includeInactive, List<T> results)
         {
+            if (RejectValueTypeListArgument(results))
+                return;
             GetComponentsForListInternal(typeof(T), true, includeInactive, true, results);
         }
 
         public T[] GetComponentsInParent<T>(bool includeInactive)
         {
+            VerifyComponentTypeArgument<T>();
+            if (typeof(T) == typeof(Component))
+                return (T[])(object)GetComponentsByEntityId(typeof(Component), true, includeInactive, true);
             return (T[])GetComponentsInternal(typeof(T), true, true, includeInactive, true);
         }
 
@@ -187,9 +231,40 @@ namespace UnityEngine
             return GetComponentsInParent<T>(false);
         }
 
+        // The native check accepts a data component struct, but a generic T can't hold its wrapper
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        internal static void VerifyComponentTypeArgument<T>()
+        {
+            if (typeof(T).IsValueType)
+                ThrowValueTypeComponentArgument(typeof(T));
+        }
+
+        // Also in Players: native code would write a data component's wrapper into the list's struct array
+        internal static bool RejectValueTypeListArgument<T>(List<T> results)
+        {
+            if (!typeof(T).IsValueType)
+                return false;
+            VerifyComponentTypeArgument<T>();
+            results?.Clear();
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void ThrowValueTypeComponentArgument(Type type)
+        {
+            throw new ArgumentException($"GetComponent requires that the requested component '{type.Name}' derives from MonoBehaviour or Component or is an interface.");
+        }
+
         [System.Security.SecuritySafeCritical]
         public unsafe bool TryGetComponent<T>(out T component)
         {
+            if (typeof(T).IsValueType)
+            {
+                VerifyComponentTypeArgument<T>();
+                // As `component != null` below, which is always true for a struct
+                component = default;
+                return true;
+            }
             var componentFound = TryGetComponentFastPath(typeof(T));
             // Because there is no constraint on T, a user could pass a value type that is larger than a reference
             // If so we need to ensure that the ref we pass to UnsafeUtility.As is larger enough so we don't read
@@ -260,7 +335,7 @@ namespace UnityEngine
 
         public extern int GetComponentCount();
 
-        [NativeName("QueryComponentAtIndex<Unity::Component>")]
+        [FreeFunction(Name = "GameObjectBindings::QueryComponentAtIndex", HasExplicitThis = true)]
         internal extern Component QueryComponentAtIndex(int index);
 
         public Component GetComponentAtIndex(int index)
@@ -276,7 +351,7 @@ namespace UnityEngine
             return component;
         }
 
-        public extern int GetComponentIndex(Component component);
+        public extern int GetComponentIndex([AcceptsDataComponent] Component component);
 
 
         public extern Transform transform

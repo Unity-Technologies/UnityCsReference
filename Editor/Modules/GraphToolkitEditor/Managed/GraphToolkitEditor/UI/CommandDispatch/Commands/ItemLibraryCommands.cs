@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -89,7 +90,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public CreateNodeCommand()
         {
-            UndoString = "Create Node";
+            UndoString = L10n.Tr("Create Node", null);
             CreationData = new List<NodeData>();
         }
 

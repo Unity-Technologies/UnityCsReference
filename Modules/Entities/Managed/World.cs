@@ -443,8 +443,12 @@ namespace Unity.Entities
         /// <summary>
         /// Dispose of a World instance
         /// </summary>
+        /// <remarks>Unloads the World's scenes first.</remarks>
         /// <exception cref="ArgumentException">Thrown if the World has already been disposed, or if one of the World's systems is still executing.</exception>
-        public void Dispose()
+        public void Dispose() => Dispose(unloadScenes: true);
+
+        // Code reload passes false, so its scenes stay loaded and attach to the next World
+        void Dispose(bool unloadScenes)
         {
             if (!IsCreated)
                 throw new ArgumentException("The World has already been Disposed.");
@@ -469,6 +473,10 @@ namespace Unity.Entities
             EntityManager.ExclusiveEntityTransactionDependency.Complete();
             EntityManager.EndExclusiveEntityTransaction();
             EntityManager.CompleteAllTrackedJobs();
+
+            if (unloadScenes)
+                UnloadScenes();
+
             m_Unmanaged.AllowGetSystem = true;
 
             DestroyAllSystemsAndLogException(out bool errorsWhileDestroyingSystems);
@@ -487,6 +495,17 @@ namespace Unity.Entities
             s_DisposeWorldMarker.End();
         }
 
+        void UnloadScenes()
+        {
+            using var query = new EntityQueryBuilder(Allocator.Temp)
+                .WithAll<SceneEntityBridge.IsScene>()
+                .WithOptions(EntityQueryOptions.IncludeDisabledEntities | EntityQueryOptions.IncludePrefab)
+                .Build(EntityManager);
+            using var scenes = query.ToEntityArray(Allocator.Temp);
+            if (scenes.Length != 0)
+                SceneEntityBridge.UnloadScenes((UnityEngine.EntityId*)scenes.GetUnsafeReadOnlyPtr(), scenes.Length);
+        }
+
         /// <summary>
         /// Destroys every existing <see cref="World"/> except the one at the bottom of the currently active
         /// World stack, and the Worlds that World owns, such as the streaming Worlds it loads into. Owned Worlds are
@@ -503,17 +522,17 @@ namespace Unity.Entities
                 s_ActiveWorldsStack.Data.RemoveAt(s_ActiveWorldsStack.Data.Length - 1);
             }
 
-            DisposeAllExcept(baseWorld);
+            DisposeAllExcept(baseWorld, unloadScenes: true);
         }
 
         [VisibleToOtherModules("UnityEngine.CoreModule")]
         internal static void DisposeAll()
         {
             s_ActiveWorldsStack.Data.Clear();
-            DisposeAllExcept(null);
+            DisposeAllExcept(null, unloadScenes: false);
         }
 
-        static void DisposeAllExcept(World keptWorld)
+        static void DisposeAllExcept(World keptWorld, bool unloadScenes)
         {
             // Rescan every time: disposing one World can dispose others - a system's OnDestroy may own
             // child Worlds - so any index cached across a Dispose can point at an already-disposed World.
@@ -532,7 +551,7 @@ namespace Unity.Entities
                 if (next == null)
                     break;
 
-                next.Dispose();
+                next.Dispose(unloadScenes);
             }
         }
 

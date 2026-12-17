@@ -16,8 +16,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class BlackboardGroupCreateCommand : UndoableCommand
     {
-        const string k_UndoString = "Create Group";
-
         /// <summary>
         /// The group in which the new group will be added.
         /// </summary>
@@ -40,7 +38,7 @@ namespace Unity.GraphToolkit.Editor
 
         BlackboardGroupCreateCommand()
         {
-            UndoString = k_UndoString;
+            UndoString = L10n.Tr("Create Group", null);
         }
 
         /// <summary>
@@ -130,9 +128,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ExpandVariableDeclarationCommand : ModelCommand<VariableDeclarationModelBase>
     {
-        const string k_UndoStringSingular = "Expand Blackboard Variable";
-        const string k_UndoStringPlural = "Expand Blackboard Variables";
-
         /// <summary>
         /// The variable to expand or collapse.
         /// </summary>
@@ -146,7 +141,7 @@ namespace Unity.GraphToolkit.Editor
         /// Initializes a new instance of the <see cref="ExpandVariableDeclarationCommand"/> class.
         /// </summary>
         public ExpandVariableDeclarationCommand(VariableDeclarationModelBase variableDeclarationModel, bool expand)
-            : base(k_UndoStringSingular, k_UndoStringPlural, new[] { variableDeclarationModel })
+            : base(L10n.Tr("Expand Blackboard Variable", null), L10n.Tr("Expand Blackboard Variables", null), new[] { variableDeclarationModel })
         {
             VariableDeclarationModel = variableDeclarationModel;
             Expand = expand;
@@ -179,10 +174,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ExpandVariableGroupCommand : ModelCommand<GroupModelBase>
     {
-        const string k_UndoStringSingular = "Expand Blackboard Variable Group";
-        const string k_UndoStringPlural = "Expand Blackboard Variable Groups";
-
-
         ///// <summary>
         ///// The variable group to expand or collapse.
         ///// </summary>
@@ -196,7 +187,7 @@ namespace Unity.GraphToolkit.Editor
         /// Initializes a new instance of the <see cref="ExpandVariableGroupCommand"/> class.
         /// </summary>
         public ExpandVariableGroupCommand(GroupModelBase groupModel, bool expand)
-            : base(k_UndoStringSingular, k_UndoStringPlural, new[] { groupModel })
+            : base(L10n.Tr("Expand Blackboard Variable Group", null), L10n.Tr("Expand Blackboard Variable Groups", null), new[] { groupModel })
         {
             //GroupModel = groupModel;
             Expand = expand;
@@ -247,7 +238,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ReorderGroupItemsCommand()
         {
-            UndoString = "Reorder Variable";
+            UndoString = L10n.Tr("Reorder Variable", null);
         }
 
         /// <summary>

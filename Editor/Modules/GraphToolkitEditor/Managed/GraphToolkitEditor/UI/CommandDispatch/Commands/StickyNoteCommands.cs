@@ -5,6 +5,7 @@
 using System.Collections.Generic;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -25,7 +26,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public CreateStickyNoteCommand()
         {
-            UndoString = "Create Sticky Note";
+            UndoString = L10n.Tr("Create Sticky Note", null);
         }
 
         /// <summary>
@@ -106,7 +107,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public UpdateStickyNoteCommand()
         {
-            UndoString = "Update Sticky Note Content";
+            UndoString = L10n.Tr("Update Sticky Note Content", null);
         }
 
         /// <summary>
@@ -159,14 +160,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class UpdateStickyNoteThemeCommand : ModelCommand<StickyNoteModel, string>
     {
-        const string k_UndoStringSingular = "Change Sticky Note Theme";
-        const string k_UndoStringPlural = "Change Sticky Notes Theme";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="UpdateStickyNoteThemeCommand"/> class.
         /// </summary>
         public UpdateStickyNoteThemeCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Change Sticky Note Theme", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="UpdateStickyNoteThemeCommand"/> class.
@@ -174,7 +172,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="theme">The new theme.</param>
         /// <param name="stickyNoteModels">The sticky notes to update.</param>
         public UpdateStickyNoteThemeCommand(string theme, IReadOnlyList<StickyNoteModel> stickyNoteModels)
-            : base(k_UndoStringSingular, k_UndoStringPlural, theme, stickyNoteModels) { }
+            : base(L10n.Tr("Change Sticky Note Theme", null), L10n.Tr("Change Sticky Notes Theme", null), theme, stickyNoteModels) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="UpdateStickyNoteThemeCommand"/> class.
@@ -219,14 +217,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class UpdateStickyNoteTextSizeCommand : ModelCommand<StickyNoteModel, string>
     {
-        const string k_UndoStringSingular = "Change Sticky Note Font Size";
-        const string k_UndoStringPlural = "Change Sticky Notes Font Size";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="UpdateStickyNoteTextSizeCommand"/> class.
         /// </summary>
         public UpdateStickyNoteTextSizeCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Change Sticky Note Font Size", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="UpdateStickyNoteTextSizeCommand"/> class.
@@ -234,7 +229,7 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="textSize">The new text size.</param>
         /// <param name="stickyNoteModels">The sticky note models to update.</param>
         public UpdateStickyNoteTextSizeCommand(string textSize, IReadOnlyList<StickyNoteModel> stickyNoteModels)
-            : base(k_UndoStringSingular, k_UndoStringPlural, textSize, stickyNoteModels) { }
+            : base(L10n.Tr("Change Sticky Note Font Size", null), L10n.Tr("Change Sticky Notes Font Size", null), textSize, stickyNoteModels) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="UpdateStickyNoteTextSizeCommand"/> class.

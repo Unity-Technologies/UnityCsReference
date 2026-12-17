@@ -265,44 +265,56 @@ namespace UnityEditor.Networking
                     bodyKind, out bytes, out _);
             }
 
-            string text = null;
             if (bytes != null)
             {
                 response.readFrom = "frame";
+
+                if (encodingName == "text")
+                {
+                    FillFrameText(response, bytes, body.contentType, maxBytes);
+                    return response;
+                }
 
                 var complete = maxBytes <= 0 || bytes.Length <= maxBytes;
                 if (!complete)
                     Array.Resize(ref bytes, maxBytes);
 
+                response.body = Encode(bytes, encodingName, body.contentType);
                 response.returnedLength = bytes.Length;
                 response.returnedComplete = complete;
+                return response;
             }
-            else
+
+            if (encodingName != "text")
             {
-                if (encodingName != "text")
-                {
-                    return Error($"Frame {record.completedFrame}, which request {requestId}'s body was "
-                        + "captured on, has left the profiler buffer, so its exact bytes cannot be read.",
-                        "Use --encoding text to fall back to the decoded text the capture kept.");
-                }
-
-                response.readFrom = "mergedCapture";
-
-                text = body.text ?? string.Empty;
-                var length = Utf8Prefix(text, maxBytes, out var end);
-                var complete = end == text.Length;
-                if (!complete)
-                    text = text.Substring(0, end);
-
-                response.returnedLength = length;
-                response.returnedComplete = complete;
+                return Error($"Frame {record.completedFrame}, which request {requestId}'s body was "
+                    + "captured on, has left the profiler buffer, so its exact bytes cannot be read.",
+                    "Use --encoding text to fall back to the decoded text the capture kept.");
             }
 
-            response.body = bytes != null
-                ? Encode(bytes, encodingName, body.contentType)
-                : text;
-
+            response.readFrom = "mergedCapture";
+            FillCappedText(response, body.text ?? string.Empty, maxBytes);
             return response;
+        }
+
+        internal static void FillFrameText(WebRequestBodyResponse response, byte[] bytes, string contentType,
+            int maxBytes)
+        {
+            var complete = maxBytes <= 0 || bytes.Length <= maxBytes;
+            response.body = WebRequestProfilerFrameReader.DecodeBodyPrefix(bytes, complete ? 0 : maxBytes,
+                contentType, out var used);
+            response.returnedLength = used;
+            response.returnedComplete = complete;
+        }
+
+        internal static void FillCappedText(WebRequestBodyResponse response, string text, int maxBytes)
+        {
+            var length = Utf8Prefix(text, maxBytes, out var end);
+            var complete = end == text.Length;
+
+            response.body = complete ? text : text.Substring(0, end);
+            response.returnedLength = length;
+            response.returnedComplete = complete;
         }
 
         // The longest prefix of text that fits maxBytes as UTF-8 without splitting a character.
@@ -813,7 +825,7 @@ namespace UnityEditor.Networking
 
         static string SourceName(WebRequestProfilerSource source)
         {
-            return source == WebRequestProfilerSource.HttpClient ? "httpClient" : "unityWebRequest";
+            return WebRequestProfilerQuery.IsHttpClient(source) ? "httpClient" : "unityWebRequest";
         }
 
         static string AbsenceName(WebRequestDetailsViewController.BodyState state)
@@ -822,6 +834,8 @@ namespace UnityEditor.Networking
             {
                 case WebRequestDetailsViewController.BodyState.TransportCannotReport:
                     return "transportCannotReport";
+                case WebRequestDetailsViewController.BodyState.NotCapturedForHttpClient:
+                    return "notCapturedForHttpClient";
                 case WebRequestDetailsViewController.BodyState.InFlight:
                     return "pendingCompletion";
                 case WebRequestDetailsViewController.BodyState.StoppedMidRequest:

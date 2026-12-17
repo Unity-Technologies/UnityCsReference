@@ -937,7 +937,6 @@ sealed partial class UIBuilderWindow : EditorWindow, IHasCustomMenu
 
         RefreshStyleSheetModeLayout();
         RefreshEditorExtensionState();
-        RefreshUnsavedChangesState();
         RefreshViewportToolbars();
     }
 
@@ -987,7 +986,6 @@ sealed partial class UIBuilderWindow : EditorWindow, IHasCustomMenu
 
         RefreshStyleSheetModeLayout();
         RefreshEditorExtensionState();
-        RefreshUnsavedChangesState();
         RefreshViewportToolbars();
         RefreshOtherWindowsUnsavedChangesState();
     }
@@ -1249,6 +1247,7 @@ sealed partial class UIBuilderWindow : EditorWindow, IHasCustomMenu
 
         m_ViewportView.RefreshContextType();
         RefreshPanelSettingsState();
+        RefreshUnsavedChangesState();
     }
 
     bool TryOpenProjectDocument(VisualTreeAsset document)

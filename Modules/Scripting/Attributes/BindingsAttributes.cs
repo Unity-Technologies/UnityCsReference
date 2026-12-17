@@ -213,6 +213,12 @@ namespace UnityEngine.Bindings
     {
     }
 
+    [AttributeUsage(AttributeTargets.Parameter)]
+    [VisibleToOtherModules]
+    class AcceptsDataComponentAttribute : Attribute, IBindingsAttribute
+    {
+    }
+
     /// <summary>
     /// This attribute is no longer supported.  For GC safety types will be marshalled in some way
     /// If possible rely on the supported marshaling, or blittable types

@@ -216,8 +216,11 @@ namespace UnityEditor
 
         // The type the inspected object is an instance of: the Object's type for Unity objects, the struct type
         // for data components, and null otherwise. Uses the first target like targetObject.
-        internal Type GetTargetType()
+        internal Type GetTargetType() => GetTargetType(out _);
+
+        Type GetTargetType(out bool isDataComponent)
         {
+            isDataComponent = false;
             if (hasUnityObjectTargets)
             {
                 var target = targetObject;
@@ -225,7 +228,10 @@ namespace UnityEditor
             }
 
             if (isTargetDataComponent)
+            {
+                isDataComponent = true;
                 return m_DataComponentType ??= FindDataComponentType(targetEntityId);
+            }
 
             return null; // Pure entities will be handled here
         }
@@ -234,6 +240,37 @@ namespace UnityEditor
 
         [NativeMethod(Name = "SerializedObjectBindings::FindDataComponentType", IsFreeFunction = true)]
         extern static Type FindDataComponentType(EntityId id);
+
+        // The type property paths are resolved from. Differs from GetTargetType() for a buffer component, whose paths
+        // start at an Elements array but whose target type is the element type.
+        internal Type GetPropertyPathRootType()
+        {
+            if (m_PropertyPathRootType != null)
+                return m_PropertyPathRootType;
+
+            var targetType = GetTargetType(out var isDataComponent);
+            if (targetType == null || !isDataComponent)
+                return targetType;
+
+            return m_PropertyPathRootType = IsBufferComponent(targetEntityId)
+                ? typeof(BufferComponentLayout<>).MakeGenericType(targetType)
+                : targetType;
+        }
+
+        // Cached because every field-info lookup asks for it, and MakeGenericType allocates
+        Type m_PropertyPathRootType;
+
+        // A buffer component's type tree as reflection sees it. The field name matches kV2BufferElementsFieldName in TemplateComposer.h
+        // PropertyDrawer.fieldInfo for the Elements property is the field declared here, so it has no instance to GetValue from.
+        struct BufferComponentLayout<T>
+        {
+#pragma warning disable 649
+            public T[] Elements;
+#pragma warning restore 649
+        }
+
+        [NativeMethod(Name = "SerializedObjectBindings::IsBufferComponent", IsFreeFunction = true)]
+        extern static bool IsBufferComponent(EntityId id);
 
         internal PropertyModification ExtractPropertyModification(string propertyPath)
         {

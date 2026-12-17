@@ -13,6 +13,7 @@ namespace UnityEditor.Search
     class SceneSelectors
     {
         const string providerId = "scene";
+        const string k_ToggleActiveStateUndoName = "Toggle Active State";
 
         [SearchSelector("type", provider: providerId, priority: 99)]
         static object GetSceneObjectType(SearchSelectorArgs args)
@@ -89,7 +90,7 @@ namespace UnityEditor.Search
             var go = args.item.ToObject<GameObject>();
             if (!go)
                 return null;
-            Undo.RecordObject(go, "Toggle Active State");
+            Undo.RecordObject(go, k_ToggleActiveStateUndoName);
             go.SetActive((bool)args.value);
             return go.activeSelf;
         }
@@ -100,6 +101,7 @@ namespace UnityEditor.Search
             column.getter = args => GetEnabled(args.item);
             column.setter = args => SetEnabled(args);
             column.undoTargets = args => new UnityEngine.Object[] { args.item.ToObject<GameObject>() };
+            column.undoName = k_ToggleActiveStateUndoName;
             column.cellCreator = col => new Toggle { style = { alignSelf = Align.Center } };
             column.binder = (SearchColumnEventArgs args, VisualElement ve) =>
             {

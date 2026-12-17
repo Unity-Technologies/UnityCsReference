@@ -6,6 +6,7 @@ using System;
 using System.Linq;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -74,7 +75,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class CreateBlockFromItemLibraryCommand : UndoableCommand
     {
-        const string k_UndoString = "Create Block";
         /// <summary>
         /// The <see cref="GraphNodeModelLibraryItem"/> representing the block to create.
         /// </summary>
@@ -100,7 +100,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         CreateBlockFromItemLibraryCommand()
         {
-            UndoString = k_UndoString;
+            UndoString = L10n.Tr("Create Block", null);
         }
 
         /// <summary>

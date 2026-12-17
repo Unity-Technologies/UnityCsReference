@@ -99,13 +99,26 @@ namespace Unity.Multiplayer.Editor
             {
                 if (brokenReferences.Contains(referencePair.Item1))
                 {
-                    var reference = EditorUtility.EntityIdToObject(referencePair.Item1);
-                    var referencer = EditorUtility.EntityIdToObject(referencePair.Item2);
-                    message += $"- {reference.name} ({reference.GetType().Name}) referenced by {referencer.name} ({referencer.GetType().Name})\n";
+                    var reference = EntityIdToObject(referencePair.Item1);
+                    var referencer = EntityIdToObject(referencePair.Item2);
+                    message += $"- {Describe(reference)} referenced by {Describe(referencer)}\n";
                 }
             }
 
             Debug.LogWarning(message);
         }
+
+        // EditorUtility.EntityIdToObject has no wrapper for a data component
+        static Object EntityIdToObject(EntityId entityId)
+        {
+            var obj = EditorUtility.EntityIdToObject(entityId);
+            return obj != null ? obj : Resources.EntityIdToObject(entityId);
+        }
+
+        // A data component's name is its type name
+        static string Describe(Object obj) =>
+            obj is Component component && component.isDataComponent
+                ? $"{component.gameObject.name} ({component.name})"
+                : $"{obj.name} ({obj.GetType().Name})";
     }
 }

@@ -686,7 +686,8 @@ namespace UnityEditor.Search
                 var components = go.GetComponents<Component>();
                 foreach (var c in components)
                 {
-                    if (!c || (c.hideFlags & HideFlags.HideInInspector) == HideFlags.HideInInspector)
+                    // Editor.CreateEditor rejects data components
+                    if (!c || c.isDataComponent || (c.hideFlags & HideFlags.HideInInspector) == HideFlags.HideInInspector)
                         continue;
 
                     targets.Add(c);

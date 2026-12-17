@@ -142,7 +142,7 @@ namespace UnityEngine.UIElements
             get { return m_Gradient; }
             set
             {
-                if (m_Gradient.Equals(value))
+                if (m_Gradient.IdenticalTo(value))
                     return;
                 m_Gradient = value;
                 if (!value.IsEmpty())
@@ -296,6 +296,13 @@ namespace UnityEngine.UIElements
         public static implicit operator Background(Texture2D v)
         {
             return FromTexture2D(v);
+        }
+
+        // Unlike equality, also compares the authored angle unit of the gradient.
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        internal bool IdenticalTo(Background other)
+        {
+            return this == other && m_Gradient.IdenticalTo(other.m_Gradient);
         }
 
         /// <undoc/>

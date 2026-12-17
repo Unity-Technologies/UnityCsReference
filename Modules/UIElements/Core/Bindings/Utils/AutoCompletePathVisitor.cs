@@ -17,8 +17,18 @@ namespace UnityEngine.UIElements.Internal
             public PropertyPath current { get; set; }
             public int currentDepth { get; set; }
             public int maxResults { get; set; } = int.MaxValue;
+            public int maxVisits { get; set; } = int.MaxValue;
+            public int visits { get; set; }
+            public Func<PropertyPathInfo, bool> filter { get; set; }
 
-            public bool limitReached => propertyPathInfos != null && propertyPathInfos.Count >= maxResults;
+            public bool limitReached => (propertyPathInfos != null && propertyPathInfos.Count >= maxResults) || visits >= maxVisits;
+
+            public void Add(in PropertyPathInfo info)
+            {
+                visits++;
+                if (filter == null || filter(info))
+                    propertyPathInfos?.Add(info);
+            }
         }
 
         VisitContext m_VisitContext = new();
@@ -36,6 +46,20 @@ namespace UnityEngine.UIElements.Internal
             set => m_VisitContext.maxResults = value;
         }
 
+        public Func<PropertyPathInfo, bool> filter
+        {
+            set => m_VisitContext.filter = value;
+        }
+
+        public int maxVisits
+        {
+            set => m_VisitContext.maxVisits = value;
+        }
+
+        public int visits => m_VisitContext.visits;
+
+        public bool wasCut => m_VisitContext.limitReached;
+
         bool HasReachedEnd(Type containerType) => m_VisitContext.currentDepth >= maxDepth || m_VisitContext.limitReached || m_VisitContext.types.Contains(containerType);
 
         public void Reset()
@@ -45,6 +69,9 @@ namespace UnityEngine.UIElements.Internal
             m_VisitContext.types.Clear();
             m_VisitContext.currentDepth = 0;
             m_VisitContext.maxResults = int.MaxValue;
+            m_VisitContext.maxVisits = int.MaxValue;
+            m_VisitContext.visits = 0;
+            m_VisitContext.filter = null;
         }
 
         /// <inheritdoc/>
@@ -196,7 +223,7 @@ namespace UnityEngine.UIElements.Internal
                 m_VisitContext.current = PropertyPath.AppendProperty(m_VisitContext.current, property);
 
                 var propertyPathInfo = new PropertyPathInfo(m_VisitContext.current, property.DeclaredValueType());
-                m_VisitContext.propertyPathInfos?.Add(propertyPathInfo);
+                m_VisitContext.Add(propertyPathInfo);
                 m_VisitContext.currentDepth++;
             }
 
@@ -206,7 +233,7 @@ namespace UnityEngine.UIElements.Internal
                 m_VisitContext.current = PropertyPath.AppendIndex(m_VisitContext.current, index);
 
                 var propertyPathInfo = new PropertyPathInfo(m_VisitContext.current, type);
-                m_VisitContext.propertyPathInfos?.Add(propertyPathInfo);
+                m_VisitContext.Add(propertyPathInfo);
                 m_VisitContext.currentDepth++;
             }
 

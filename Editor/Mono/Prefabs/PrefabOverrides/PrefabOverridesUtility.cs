@@ -11,6 +11,7 @@ namespace UnityEditor.SceneManagement
 {
     internal class PrefabOverridesUtility
     {
+        // Filled without data components, which have their own override passes
         [NoAutoStaticsCleanup] // Reusable scratch buffer, always Clear()ed before and after use; holds no live references across reload.
         static List<Component> s_ComponentList = new List<Component>();
         [NoAutoStaticsCleanup] // Reusable scratch buffer, always Clear()ed before and after use; holds no live references across reload.
@@ -69,6 +70,10 @@ namespace UnityEditor.SceneManagement
             {
                 // This is possible if there's a component with a missing script.
                 if (component == null)
+                    continue;
+
+                // Data component overrides are found by GetDataComponentChanges
+                if (component.isDataComponent)
                     continue;
 
                 if (PrefabUtility.HasObjectOverride(component, includeDefaultOverrides))
@@ -177,6 +182,10 @@ namespace UnityEditor.SceneManagement
                     if (component == null)
                         continue;
 
+                    // Added data components are found by GetDataComponentChanges
+                    if (component.isDataComponent)
+                        continue;
+
                     // Don't list DontSave objects as they won't get applied or reverted.
                     if ((component.hideFlags & HideFlags.DontSaveInEditor) != 0)
                         continue;
@@ -243,11 +252,18 @@ namespace UnityEditor.SceneManagement
                     if (assetComponent == null)
                         continue;
 
+                    // Removed data components are found by GetDataComponentChanges
+                    if (assetComponent.isDataComponent)
+                        continue;
+
                     bool found = false;
                     foreach (var instanceComponent in s_ComponentList)
                     {
                         // This is possible if there's a component with a missing script.
                         if (instanceComponent == null)
+                            continue;
+
+                        if (instanceComponent.isDataComponent)
                             continue;
 
                         if (PrefabUtility.GetCorrespondingObjectFromSource(instanceComponent) == assetComponent)
@@ -387,6 +403,10 @@ namespace UnityEditor.SceneManagement
 
                     foreach (var component in s_ComponentList)
                     {
+                        // Only native components can have a missing script
+                        if (component is { isDataComponent: true })
+                            continue;
+
                         if (component == null)
                         {
                             GOList.Add(instanceGameObject);
@@ -403,6 +423,9 @@ namespace UnityEditor.SceneManagement
 
                     foreach (var assetComponent in s_AssetComponentList)
                     {
+                        if (assetComponent is { isDataComponent: true })
+                            continue;
+
                         if (assetComponent == null)
                         {
                             GOList.Add(instanceGameObject);
@@ -417,6 +440,9 @@ namespace UnityEditor.SceneManagement
 
                     foreach (var assetComponent in s_AssetComponentList)
                     {
+                        if (assetComponent is { isDataComponent: true })
+                            continue;
+
                         if (assetComponent == null)
                         {
                             GOList.Add(instanceGameObject);

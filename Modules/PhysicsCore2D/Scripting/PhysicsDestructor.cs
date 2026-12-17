@@ -51,9 +51,17 @@ namespace Unity.U2D.Physics
         /// The result of a fragment operation. This must be disposed of after use otherwise leaks will occur.
         /// See <see cref="PhysicsDestructor.Fragment(FragmentGeometry, FragmentGeometry, ReadOnlySpan{Vector2}, Allocator)"/> and <see cref="PhysicsDestructor.Fragment(FragmentGeometry, ReadOnlySpan{Vector2}, Allocator)"/>.
         /// </summary>
-        [StructLayout(LayoutKind.Sequential)]
         public readonly record struct FragmentResult : IDisposable
         {
+            // Create the result arrays once so every copy of the result shares them and their safety handles.
+            internal FragmentResult(InternalFragmentResult internalResult)
+            {
+                m_Transform = internalResult.transform;
+                m_UnbrokenGeometryIslands = internalResult.unbrokenGeometryIslands.ToNativeArray<RangeInt>();
+                m_UnbrokenGeometry = internalResult.unbrokenGeometry.ToNativeArray<PolygonGeometry>();
+                m_BrokenGeometry = internalResult.brokenGeometry.ToNativeArray<PolygonGeometry>();
+            }
+
             /// <summary>
             /// The transform used when fragmenting. All returned geometry uses this.
             /// </summary>
@@ -67,26 +75,26 @@ namespace Unity.U2D.Physics
             ///
             /// This is only populated when fragmenting with a mask with <see cref="PhysicsDestructor.Fragment(FragmentGeometry, FragmentGeometry, ReadOnlySpan{Vector2}, Allocator)"/>; otherwise it returns an empty array.
             /// </summary>
-            public NativeArray<RangeInt> unbrokenGeometryIslands => m_UnbrokenGeometryIslands.ToNativeArray<RangeInt>();
+            public NativeArray<RangeInt> unbrokenGeometryIslands => m_UnbrokenGeometryIslands;
 
             /// <summary>
             /// The geometry that was not fragmented (unbroken).
             /// </summary>
-            public NativeArray<PolygonGeometry> unbrokenGeometry => m_UnbrokenGeometry.ToNativeArray<PolygonGeometry>();
+            public NativeArray<PolygonGeometry> unbrokenGeometry => m_UnbrokenGeometry;
 
             /// <summary>
             /// The geometry that was fragmented (broken).
             /// </summary>
-            public NativeArray<PolygonGeometry> brokenGeometry => m_BrokenGeometry.ToNativeArray<PolygonGeometry>();
+            public NativeArray<PolygonGeometry> brokenGeometry => m_BrokenGeometry;
 
             /// <summary>
             /// Dispose of the fragment result.
             /// </summary>
             public void Dispose()
             {
-                m_UnbrokenGeometryIslands.Dispose();
-                m_UnbrokenGeometry.Dispose();
-                m_BrokenGeometry.Dispose();
+                DisposeResultArray(in m_UnbrokenGeometryIslands);
+                DisposeResultArray(in m_UnbrokenGeometry);
+                DisposeResultArray(in m_BrokenGeometry);
             }
 
             /// <undoc/>
@@ -95,20 +103,37 @@ namespace Unity.U2D.Physics
             #region Internal
 
             readonly PhysicsTransform m_Transform;
-            readonly PhysicsBuffer m_UnbrokenGeometryIslands;
-            readonly PhysicsBuffer m_UnbrokenGeometry;
-            readonly PhysicsBuffer m_BrokenGeometry;
+            readonly NativeArray<RangeInt> m_UnbrokenGeometryIslands;
+            readonly NativeArray<PolygonGeometry> m_UnbrokenGeometry;
+            readonly NativeArray<PolygonGeometry> m_BrokenGeometry;
 
             #endregion
+        }
+
+        // The fragment result as returned by the native engine, used to create a FragmentResult.
+        [StructLayout(LayoutKind.Sequential)]
+        internal readonly struct InternalFragmentResult
+        {
+            public readonly PhysicsTransform transform;
+            public readonly PhysicsBuffer unbrokenGeometryIslands;
+            public readonly PhysicsBuffer unbrokenGeometry;
+            public readonly PhysicsBuffer brokenGeometry;
         }
 
         /// <summary>
         /// The result of a slice operation. This must be disposed of after use otherwise leaks will occur.
         /// See <see cref="PhysicsDestructor.Slice"/>.
         /// </summary>
-        [StructLayout(LayoutKind.Sequential)]
         public readonly record struct SliceResult : IDisposable
         {
+            // Create the result arrays once so every copy of the result shares them and their safety handles.
+            internal SliceResult(InternalSliceResult internalResult)
+            {
+                m_Transform = internalResult.transform;
+                m_LeftGeometry = internalResult.leftGeometry.ToNativeArray<PolygonGeometry>();
+                m_RightGeometry = internalResult.rightGeometry.ToNativeArray<PolygonGeometry>();
+            }
+
             /// <summary>
             /// The transform used when slicing. All returned geometry uses this.
             /// </summary>
@@ -117,20 +142,20 @@ namespace Unity.U2D.Physics
             /// <summary>
             /// The geometry that was sliced on the "left" of the line.
             /// </summary>
-            public NativeArray<PolygonGeometry> leftGeometry => m_LeftGeometry.ToNativeArray<PolygonGeometry>();
+            public NativeArray<PolygonGeometry> leftGeometry => m_LeftGeometry;
 
             /// <summary>
             /// The geometry that was sliced on the "right" of the line.
             /// </summary>
-            public NativeArray<PolygonGeometry> rightGeometry => m_RightGeometry.ToNativeArray<PolygonGeometry>();
+            public NativeArray<PolygonGeometry> rightGeometry => m_RightGeometry;
 
             /// <summary>
             /// Dispose of the slice result.
             /// </summary>
             public void Dispose()
             {
-                m_LeftGeometry.Dispose();
-                m_RightGeometry.Dispose();
+                DisposeResultArray(in m_LeftGeometry);
+                DisposeResultArray(in m_RightGeometry);
             }
 
             /// <undoc/>
@@ -139,10 +164,19 @@ namespace Unity.U2D.Physics
             #region Internal
 
             readonly PhysicsTransform m_Transform;
-            readonly PhysicsBuffer m_LeftGeometry;
-            readonly PhysicsBuffer m_RightGeometry;
+            readonly NativeArray<PolygonGeometry> m_LeftGeometry;
+            readonly NativeArray<PolygonGeometry> m_RightGeometry;
 
             #endregion
+        }
+
+        // The slice result as returned by the native engine, used to create a SliceResult.
+        [StructLayout(LayoutKind.Sequential)]
+        internal readonly struct InternalSliceResult
+        {
+            public readonly PhysicsTransform transform;
+            public readonly PhysicsBuffer leftGeometry;
+            public readonly PhysicsBuffer rightGeometry;
         }
 
         /// <summary>
@@ -161,7 +195,7 @@ namespace Unity.U2D.Physics
         /// <param name="fragmentPoints">The world-space fragment points used to define fragment regions. The number of fragment points must be greater than 1.</param>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>The fragment results. These results must be disposed of after use otherwise leaks will occur.</returns>
-        public static FragmentResult Fragment(FragmentGeometry target, ReadOnlySpan<Vector2> fragmentPoints, Allocator allocator = Allocator.Temp) => PhysicsDestructor_Fragment(target, fragmentPoints, allocator);
+        public static FragmentResult Fragment(FragmentGeometry target, ReadOnlySpan<Vector2> fragmentPoints, Allocator allocator = Allocator.Temp) => new FragmentResult(PhysicsDestructor_Fragment(target, fragmentPoints, allocator));
 
         /// <summary>
         /// Fragment the specified mask geometry using the specified fragment points, after the target geometry has the mask (carving) geometry removed from it.
@@ -180,7 +214,7 @@ namespace Unity.U2D.Physics
         /// <param name="fragmentPoints">The world-space fragment points used to define fragment regions. The number of fragment points must be greater than 1.</param>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>The fragment results. The transform returned here is the one provided in the target geometry. These results must be disposed of after use otherwise leaks will occur.</returns>
-        public static FragmentResult Fragment(FragmentGeometry target, FragmentGeometry mask, ReadOnlySpan<Vector2> fragmentPoints, Allocator allocator = Allocator.Temp) => PhysicsDestructor_FragmentMasked(target, mask, fragmentPoints, allocator);
+        public static FragmentResult Fragment(FragmentGeometry target, FragmentGeometry mask, ReadOnlySpan<Vector2> fragmentPoints, Allocator allocator = Allocator.Temp) => new FragmentResult(PhysicsDestructor_FragmentMasked(target, mask, fragmentPoints, allocator));
 
         /// <summary>
         /// Slice the specified target geometry using the specified slice line.
@@ -197,7 +231,7 @@ namespace Unity.U2D.Physics
         /// <param name="translation">The translation relative to the origin of the slice ray. This must have a non-zero magnitude.</param>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>The slice results. The transform returned here is the one provided in the target geometry. These results must be disposed of after use otherwise leaks will occur.</returns>
-        public static SliceResult Slice(FragmentGeometry target, Vector2 origin, Vector2 translation, Allocator allocator = Allocator.Temp) => PhysicsDestructor_Slice(target, origin, translation, allocator);
+        public static SliceResult Slice(FragmentGeometry target, Vector2 origin, Vector2 translation, Allocator allocator = Allocator.Temp) => new SliceResult(PhysicsDestructor_Slice(target, origin, translation, allocator));
     }
 }
 

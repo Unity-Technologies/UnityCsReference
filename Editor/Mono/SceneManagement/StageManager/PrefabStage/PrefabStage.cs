@@ -735,11 +735,16 @@ namespace UnityEditor.SceneManagement
 
             visitor.VisitAll(prefabContentsRoot.transform, (transform, dict) => {
                 contentObjectsFromFileID[Unsupported.GetOrGenerateFileIDHint(transform.gameObject)] = transform.gameObject;
-                Component[] components = transform.GetComponents<Component>();
+                Component[] components = transform.gameObject.GetComponents<Component>();
                 for (int i = components.Length - 1; i >= 0; i--)
                 {
                     if (components[i] == null)
                         continue;
+
+                    // Data component overrides aren't patched
+                    if (components[i].isDataComponent)
+                        continue;
+
                     contentObjectsFromFileID[Unsupported.GetOrGenerateFileIDHint(components[i])] = components[i];
                 }
             }, null);
@@ -2210,6 +2215,8 @@ namespace UnityEditor.SceneManagement
                         // by moving the component iteration to native code.
                         continue;
                     }
+                    if (c.isDataComponent)
+                        continue;
                     if (!EditorSceneManager.IsPreviewSceneObject(c))
                         m_Errors.Add(string.Format("   Component {0} not correctly marked as PreviewScene object: (GameObject: {1})", c.GetType().Name, go.name));
                 }

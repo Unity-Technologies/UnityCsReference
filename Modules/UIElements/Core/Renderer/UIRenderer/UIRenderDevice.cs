@@ -11,6 +11,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Unity.Profiling;
 using Unity.Collections.LowLevel.Unsafe;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements.UIR
 {
@@ -48,6 +49,7 @@ namespace UnityEngine.UIElements.UIR
         ViewChange,
     }
 
+    [VisibleToOtherModules("UnityEditor.VectorGraphicsModule")]
     partial class UIRenderDevice : IDisposable, IPooledNativeStore
     {
         public static class Testing
@@ -59,6 +61,8 @@ namespace UnityEngine.UIElements.UIR
                 => KickReasonForNonDrawCommand(type);
 
             public static int GetDefaultMaterialStackDepth(UIRenderDevice device) => device.m_DrawParams.defaultMaterialStack.Count;
+
+            public static int GetDeviceFreeQueueCount() => m_DeviceFreeQueue.Count;
         }
 
         struct DeviceToFree
@@ -1330,6 +1334,7 @@ namespace UnityEngine.UIElements.UIR
         }
 
         internal static void WrapUpGfxDeviceRecreate() { m_ActiveDeviceCount -= 1; }
+        [VisibleToOtherModules("UnityEditor.VectorGraphicsModule")]
         internal static void FlushAllPendingDeviceDisposes()
         {
             Utility.SyncRenderThread();

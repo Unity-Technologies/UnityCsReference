@@ -7,6 +7,7 @@ using System.Collections;
 using System.Collections.Generic;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 using UnityEngine;
 
 namespace Unity.GraphToolkit.Editor
@@ -62,7 +63,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public CreateGraphVariableDeclarationCommand()
         {
-            UndoString = "Create Variable";
+            UndoString = L10n.Tr("Create Variable", null);
         }
 
         /// <summary>
@@ -200,7 +201,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public InitializeVariableCommand()
         {
-            UndoString = "Initialize Variable";
+            UndoString = L10n.Tr("Initialize Variable", null);
         }
 
         /// <summary>
@@ -262,7 +263,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ChangeVariableTypeCommand()
         {
-            UndoString = "Change Variable Type";
+            UndoString = L10n.Tr("Change Variable Type", null);
         }
 
         /// <summary>
@@ -411,7 +412,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ChangeVariableScopeCommand()
         {
-            UndoString = "Change Variable Scope";
+            UndoString = L10n.Tr("Change Variable Scope", null);
         }
 
         /// <summary>
@@ -425,7 +426,7 @@ namespace Unity.GraphToolkit.Editor
             VariableDeclarationModels = variableDeclarationModels;
             Scope = scope;
 
-            UndoString = "Set Variable Scope To " + scope;
+            UndoString = scope == VariableScope.Exposed ? L10n.Tr("Set Variable Scope To Exposed", null) : L10n.Tr("Set Variable Scope To Local", null);
         }
 
         /// <summary>
@@ -484,7 +485,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ChangeVariableModifiersCommand()
         {
-            UndoString = "Change Variable Subgraph Use";
+            UndoString = L10n.Tr("Change Variable Subgraph Use", null);
         }
 
         /// <summary>
@@ -559,7 +560,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public ChangeVariableDisplaySettingsCommand()
         {
-            UndoString = "Change Variable Display Settings";
+            UndoString = L10n.Tr("Change Variable Display Settings", null);
         }
 
         /// <summary>
@@ -631,7 +632,7 @@ namespace Unity.GraphToolkit.Editor
         /// </summary>
         public UpdateTooltipCommand()
         {
-            UndoString = "Edit Tooltip";
+            UndoString = L10n.Tr("Edit Tooltip", null);
         }
 
         /// <summary>

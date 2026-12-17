@@ -7,6 +7,7 @@ using Unity.Properties;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEditor.UIElements;
+using UnityEngine.Pool;
 using UnityEngine.UIElements;
 
 namespace Unity.UIToolkit.Editor;
@@ -15,6 +16,7 @@ namespace Unity.UIToolkit.Editor;
 internal sealed partial class StyleRuleInspector : UIInspector
 {
     class __SelectorElement : VisualElement;
+    class __SelectorScopeElement : VisualElement;
 
     public static readonly BindingId StyleRuleProperty = nameof(StyleRule);
     public static readonly BindingId IsReadOnlyProperty = nameof(IsReadOnly);
@@ -39,6 +41,9 @@ internal sealed partial class StyleRuleInspector : UIInspector
 
     private PanelElement m_PanelElement;
     private __SelectorElement m_Element;
+    // Holds the style sheets, so that their :root rules match it rather than the inspected rule's element.
+    private __SelectorScopeElement m_ScopeElement;
+    private UIDocumentSession m_Session;
     private bool m_IsUpdating;
     StyleSheet m_ThemeStyleSheet;
 
@@ -130,11 +135,35 @@ internal sealed partial class StyleRuleInspector : UIInspector
         m_VariablesSection?.Refresh(m_StyleRule);
     }
 
-    void OnVariableChange(in CommandContext context)
+    // Style sheets added to or removed from the document are handled when it is re-cloned, in OnDocumentCloned.
+    void OnVariablesOrImportsChange(in CommandContext context)
     {
         if (m_IsUpdating)
             return;
+        if ((context.Command.Category & CommandCategory.Variables) == 0 &&
+            context.Command is not (AddStyleSheetImportCommand or RemoveStyleSheetImportCommand))
+            return;
         RefreshRulePreviewAndVariables();
+    }
+
+    // Adding, removing or reordering the document's style sheets re-clones it, after the command that did it.
+    void OnDocumentCloned(UIDocumentSession session)
+    {
+        if (m_IsUpdating || m_StyleRule == null)
+            return;
+        RefreshRulePreviewAndVariables();
+    }
+
+    void TrackSession(UIDocumentSession session)
+    {
+        if (session == m_Session)
+            return;
+
+        if (m_Session != null)
+            m_Session.DocumentCloned -= OnDocumentCloned;
+        m_Session = session;
+        if (m_Session != null)
+            m_Session.DocumentCloned += OnDocumentCloned;
     }
 
     void OnUndoRedoPerformed()
@@ -171,7 +200,9 @@ internal sealed partial class StyleRuleInspector : UIInspector
                 if (!Context.IsGlobal && !Context.IsDisposed)
                     Context.Claim(m_PanelElement);
                 m_Element ??= new __SelectorElement();
-                m_PanelElement.SubPanel.visualTree.Add(m_Element);
+                m_ScopeElement = new __SelectorScopeElement();
+                m_ScopeElement.Add(m_Element);
+                m_PanelElement.SubPanel.visualTree.Add(m_ScopeElement);
 
                 m_ThemeStyleSheet = GetCanvasThemeQuery.Get(Context);
                 SetSelectorElementInlineStyles();
@@ -185,7 +216,7 @@ internal sealed partial class StyleRuleInspector : UIInspector
                 Panel.beforeTickingAnyScheduledPanel += OnBeforeTickingAnyScheduledPanel;
                 Undo.undoRedoPerformed += OnUndoRedoPerformed;
                 Context.Messages.RegisterHandler<SetPreviewThemeCommand>(OnPreviewThemeChanged);
-                UICommandQueue.RegisterHandlerForCategory(CommandCategory.Variables, OnVariableChange);
+                UICommandQueue.RegisterHandlerForCategory(CommandCategory.Variables | CommandCategory.StylingContext, OnVariablesOrImportsChange);
                 break;
             }
             case DetachFromPanelEvent detachFromPanelEvent:
@@ -209,13 +240,15 @@ internal sealed partial class StyleRuleInspector : UIInspector
                 Panel.beforeTickingAnyScheduledPanel -= OnBeforeTickingAnyScheduledPanel;
                 Context.Release(m_PanelElement);
                 m_PanelElement.DestroySubPanel();
+                TrackSession(null);
                 m_Element = null;
+                m_ScopeElement = null;
                 m_PanelElement = null;
                 m_ThemeStyleSheet = null;
 
                 Undo.undoRedoPerformed -= OnUndoRedoPerformed;
                 Context.Messages.UnregisterHandler<SetPreviewThemeCommand>(OnPreviewThemeChanged);
-                UICommandQueue.UnregisterHandlerForCategory(CommandCategory.Variables, OnVariableChange);
+                UICommandQueue.UnregisterHandlerForCategory(CommandCategory.Variables | CommandCategory.StylingContext, OnVariablesOrImportsChange);
                 break;
             }
         }
@@ -297,23 +330,107 @@ internal sealed partial class StyleRuleInspector : UIInspector
 
     void SetSelectorElementInlineStyles()
     {
-        if (m_StyleRule == null || m_StyleRule.styleSheet == null || m_Element == null)
+        if (m_StyleRule == null || m_StyleRule.styleSheet == null || m_ScopeElement == null)
             return;
 
-        m_Element.styleSheets.Clear();
+        TrackSession(Context.Session);
+        m_ScopeElement.styleSheets.Clear();
 
         // Inject theme so theme variables appear in variableContext.
         var effectiveTheme = m_ThemeStyleSheet
             ?? Context.PanelSettings?.themeStyleSheet;
         if (effectiveTheme != null)
-            m_Element.styleSheets.Add(effectiveTheme);
+            m_ScopeElement.styleSheets.Add(effectiveTheme);
 
-        m_Element.styleSheets.Add(m_StyleRule.styleSheet);
+        AddDocumentStyleSheets();
+
+        m_ScopeElement.styleSheets.Add(m_StyleRule.styleSheet);
 
         m_Element.UpdateInlineRule(m_StyleRule.styleSheet, m_StyleRule);
         m_Element.IncrementVersion(VersionChangeType.StyleSheet | VersionChangeType.Styles);
 
         // Force immediate style resolution to update the element's variableContext
         m_PanelElement.SubPanel.ApplyStyles();
+    }
+
+    // The document's style sheets supply the variables that the rule can use. When a template is edited in context,
+    // the sheets of the documents it is instantiated in, along its ancestors, apply to it too.
+    void AddDocumentStyleSheets()
+    {
+        if (m_Session is { IsDocumentShown: true } && m_Session.ResolveLocalRoot() is { } localRoot)
+        {
+            AddLiveStyleSheets(localRoot);
+            return;
+        }
+
+        // Without a shown document, the sheets are found in the assets the document is cloned from.
+        if (!Context.TryGetDocument(out var document))
+            return;
+
+        if (document.SubDocumentOptions == SubDocumentOptions.InContext)
+        {
+            using var _ = ListPool<UxmlAsset>.Get(out var ancestors);
+            var visualTreeAsset = document.RootVisualTreeAsset;
+            foreach (var templateAsset in document.SubDocumentPath)
+            {
+                var root = visualTreeAsset?.visualTreeNoAlloc;
+                AddStyleSheets(root);
+
+                ancestors.Clear();
+                for (UxmlAsset asset = templateAsset; asset != null && asset != root; asset = asset.parentAsset)
+                    ancestors.Add(asset);
+                for (var i = ancestors.Count - 1; i >= 0; --i)
+                    AddStyleSheets(ancestors[i] as VisualElementAsset);
+
+                visualTreeAsset = templateAsset?.ResolveTemplate();
+            }
+        }
+
+        AddStyleSheets(document.EditedVisualTreeAsset?.visualTreeNoAlloc);
+    }
+
+    // The sheets the live element and its ancestors hold, from the top: the cascade the document's elements get.
+    // Themes are left out, as the preview's theme is chosen above.
+    void AddLiveStyleSheets(VisualElement localRoot)
+    {
+        using var _ = ListPool<VisualElement>.Get(out var ancestors);
+        for (var element = localRoot; element != null; element = element.hierarchy.parent)
+            ancestors.Add(element);
+
+        for (var i = ancestors.Count - 1; i >= 0; --i)
+        {
+            var styleSheets = ancestors[i].styleSheets;
+            for (var j = 0; j < styleSheets.count; ++j)
+            {
+                if (styleSheets[j] is not ThemeStyleSheet)
+                    m_ScopeElement.styleSheets.Add(styleSheets[j]);
+            }
+        }
+    }
+
+    // Like cloning the document: the path references first, then the asset references.
+    void AddStyleSheets(VisualElementAsset asset)
+    {
+        if (asset == null)
+            return;
+
+        // The preview is rebuilt on every styling change, so a missing sheet is skipped without a warning.
+        if (asset.hasStylesheetPaths)
+        {
+            foreach (var styleSheetPath in asset.stylesheetPaths)
+            {
+                if (Panel.LoadResource(styleSheetPath, typeof(StyleSheet), 1) is StyleSheet styleSheet)
+                    m_ScopeElement.styleSheets.Add(styleSheet);
+            }
+        }
+
+        if (asset.hasStylesheets)
+        {
+            foreach (var styleSheet in asset.stylesheets)
+            {
+                if (styleSheet != null)
+                    m_ScopeElement.styleSheets.Add(styleSheet);
+            }
+        }
     }
 }

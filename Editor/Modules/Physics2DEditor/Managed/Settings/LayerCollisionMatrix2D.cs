@@ -42,7 +42,7 @@ namespace UnityEditor
         }
 
         // Draw the whole collision matrix view.
-        public static void Draw(GUIContent label, GetValueFunc getValue, SetValueFunc setValue)
+        public static void Draw(GUIContent label, UnityEngine.Object undoTarget, GetValueFunc getValue, SetValueFunc setValue)
         {
             const int checkboxSize = 16;
             var labelSize = 110;
@@ -202,7 +202,10 @@ namespace UnityEditor
                                     var toggle = GUI.Toggle(new Rect(labelSize + indent + r.x + x * checkboxSize, r.y, checkboxSize, checkboxSize), val, tooltip);
 
                                     if (toggle != val)
+                                    {
+                                        Undo.RecordObject(undoTarget, "Change Layer Collision Matrix");
                                         setValue(i, j, toggle);
+                                    }
                                 }
                                 ++x;
                             }
@@ -219,10 +222,16 @@ namespace UnityEditor
 
                 // Made the buttons span the entire matrix of layers
                 if (GUILayout.Button("Disable All", GUILayout.MinWidth((checkboxSize * activeLayerCount) / 2), GUILayout.ExpandWidth(false)))
+                {
+                    Undo.RecordObject(undoTarget, "Disable All Layer Collisions");
                     SetAllLayerCollisions(false, setValue);
+                }
 
                 if (GUILayout.Button("Enable All", GUILayout.MinWidth((checkboxSize * activeLayerCount) / 2), GUILayout.ExpandWidth(false)))
+                {
+                    Undo.RecordObject(undoTarget, "Enable All Layer Collisions");
                     SetAllLayerCollisions(true, setValue);
+                }
 
                 GUILayout.EndHorizontal();
             }

@@ -1535,6 +1535,25 @@ class TimelineBarView : VisualElement, IDisposable
         m_stats.Dispose();
     }
 
+    internal bool TryResolveEventInFrame(int frameIndex, int eventIndex, int targetFrame, out int targetEventIndex)
+    {
+        targetEventIndex = eventIndex;
+
+        if (frameIndex == targetFrame)
+            return true;
+
+        if (m_stitched == null)
+            return false;
+
+        var head = new EventRef { frameCacheIndex = frameIndex, eventIndex = eventIndex };
+
+        if (!m_stitched.TryGetContinuationInFrame(head, targetFrame, out EventRef continuation))
+            return false;
+
+        targetEventIndex = continuation.eventIndex;
+        return true;
+    }
+
     internal void SetCurrentFrame(int currentFrame)
     {
         m_nextFrame = currentFrame;

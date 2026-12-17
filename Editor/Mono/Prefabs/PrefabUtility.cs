@@ -283,6 +283,26 @@ namespace UnityEditor
                 throw new ArgumentException("Calling apply methods on an instance which is part of a Prefab Asset is not supported.", nameof(prefabInstanceObject));
         }
 
+        // Returns null and logs an error when the file can't be read, so no file change undo is registered.
+        static byte[] ReadPrefabFileForUndo(string assetPath, string operation, Object context)
+        {
+            if (FileUtil.ReadFileContentBinary(assetPath, out byte[] content, out string errorMessage))
+                return content;
+            Debug.LogError($"No undo was registered when {operation}. \nError: {errorMessage}", context);
+            return null;
+        }
+
+        static bool RegisterPrefabFileChangeUndo(string assetPath, byte[] originalFileContent, string operation, Object context)
+        {
+            if (originalFileContent == null)
+                return false;
+            var newFileContent = ReadPrefabFileForUndo(assetPath, operation, context);
+            if (newFileContent == null)
+                return false;
+            Undo.RegisterFileChangeUndo(AssetDatabase.GUIDFromAssetPath(assetPath), originalFileContent, newFileContent);
+            return true;
+        }
+
         static void ThrowExceptionIfApplyTargetIsImmutable(GameObject instanceGameObject, string assetPath)
         {
             var applyTarget = GetCorrespondingObjectFromSourceAtPath(instanceGameObject, assetPath);
@@ -1385,6 +1405,8 @@ namespace UnityEditor
                 var originalComponentOrder = component.gameObject.GetComponents<Component>();
 
                 var actionName = "Apply Added Component";
+                string undoOperation = null;
+                byte[] originalFileContent = null;
                 if (action == InteractionMode.UserAction)
                 {
                     string dependentComponents = string.Join(
@@ -1402,26 +1424,33 @@ namespace UnityEditor
                         return;
                     }
 
-                    Undo.RegisterFullObjectHierarchyUndo(prefabSourceGameObject, actionName);
+                    undoOperation = $"applying {component.GetType().Name} to '{prefabSourceGameObject.name}'";
+                    originalFileContent = ReadPrefabFileForUndo(assetPath, undoOperation, prefabSourceGameObject);
                     Undo.RegisterFullObjectHierarchyUndo(component, actionName);
                 }
 
                 var instanceRoot = PrefabUtility.GetOutermostPrefabInstanceRoot(component);
                 Internal_CallPrefabInstanceApplying(instanceRoot);
 
-                PrefabUtility.ApplyAddedComponent(component, prefabSourceGameObject);
+                try
+                {
+                    PrefabUtility.ApplyAddedComponent(component, prefabSourceGameObject);
+
+                    if (action == InteractionMode.UserAction)
+                    {
+                        var coupledComponent = component.GetCoupledComponent();
+                        if (coupledComponent != null)
+                            PrefabUtility.ApplyAddedComponent(coupledComponent, prefabSourceGameObject);
+                    }
+                }
+                finally
+                {
+                    // If the coupled component apply throws after the first apply saved the file, the catch below reverts the undo group, and only this file change restores the file.
+                    RegisterPrefabFileChangeUndo(assetPath, originalFileContent, undoOperation, prefabSourceGameObject);
+                }
 
                 if (action == InteractionMode.UserAction)
                 {
-                    Undo.RegisterCreatedObjectUndo(GetCorrespondingObjectFromOriginalSource(component), actionName);
-
-                    var coupledComponent = component.GetCoupledComponent();
-                    if (coupledComponent != null)
-                    {
-                        PrefabUtility.ApplyAddedComponent(coupledComponent, prefabSourceGameObject);
-                        Undo.RegisterCreatedObjectUndo(GetCorrespondingObjectFromOriginalSource(coupledComponent), actionName);
-                    }
-
                     var postApplyComponentOrder = component.gameObject.GetComponents<Component>();
                     bool orderChanged = DidComponentOrderChange(originalComponentOrder, postApplyComponentOrder);
                     if (orderChanged)
@@ -1587,13 +1616,14 @@ namespace UnityEditor
             string assetPath = AssetDatabase.GetAssetPath(assetComponent);
             GameObject assetRoot = GetRootGameObject(assetComponent);
 
+            string undoOperation = null;
             Component coupledAssetComponent = null;
             byte[] originalFileContent = null;
             if (action == InteractionMode.UserAction)
             {
                 coupledAssetComponent = assetComponent.GetCoupledComponent();
-                if (!FileUtil.ReadFileContentBinary(assetPath, out originalFileContent, out string errorMessage))
-                    Debug.LogError($"No undo was registered when removing {assetComponent.name} from {assetRoot.name}. \nError: {errorMessage}", assetRoot);
+                undoOperation = $"removing {assetComponent.name} from {assetRoot.name}";
+                originalFileContent = ReadPrefabFileForUndo(assetPath, undoOperation, assetRoot);
             }
 
             var prefabInstanceObject = PrefabUtility.GetPrefabInstanceHandle(instanceGameObject);
@@ -1636,15 +1666,7 @@ namespace UnityEditor
                 }
             }
 
-            // Register undo for the changed asset
-            if (action == InteractionMode.UserAction && originalFileContent != null)
-            {
-                var guid = AssetDatabase.GUIDFromAssetPath(assetPath);
-                if (FileUtil.ReadFileContentBinary(assetPath, out byte[] newFileContent, out string errorMessage))
-                    Undo.RegisterFileChangeUndo(guid, originalFileContent, newFileContent);
-                else
-                    Debug.LogError($"No undo was registered when removing {assetComponent.name} from {assetRoot.name}. \nError: {errorMessage}", assetRoot);
-            }
+            RegisterPrefabFileChangeUndo(assetPath, originalFileContent, undoOperation, assetRoot);
 
             // Ensure correct action name after asset undo
             Undo.SetCurrentGroupName(actionName);
@@ -1751,6 +1773,9 @@ namespace UnityEditor
             {
                 foreach (var component in instanceGameObject.GetComponents<Component>())
                 {
+                    if (component is { isDataComponent: true })
+                        continue;
+
                     if (IsPrefabInstanceObjectOf(component, assetComponent))
                     {
                         Undo.RegisterCreatedObjectUndo(component, actionName);
@@ -1762,6 +1787,9 @@ namespace UnityEditor
                 {
                     foreach (var component in instanceGameObject.GetComponents<Component>())
                     {
+                        if (component is { isDataComponent: true })
+                            continue;
+
                         if (IsPrefabInstanceObjectOf(component, coupledAssetComponent))
                         {
                             Undo.RegisterCreatedObjectUndo(component, actionName);
@@ -1807,12 +1835,13 @@ namespace UnityEditor
 
             string assetPath = AssetDatabase.GetAssetPath(assetGameObject);
             GameObject assetRoot = GetRootGameObject(assetGameObject);
+            string undoOperation = null;
             byte[] originalFileContent = null;
 
             if (action == InteractionMode.UserAction)
             {
-                if (!FileUtil.ReadFileContentBinary(assetPath, out originalFileContent, out string errorMessage))
-                    Debug.LogError($"No undo was registered when removing GameObject {assetGameObject.name} from {assetRoot.name}. \nError: {errorMessage}", assetRoot);
+                undoOperation = $"removing GameObject {assetGameObject.name} from {assetRoot.name}";
+                originalFileContent = ReadPrefabFileForUndo(assetPath, undoOperation, assetRoot);
             }
 
             using (var scope = new EditPrefabContentsScope(assetPath))
@@ -1835,17 +1864,8 @@ namespace UnityEditor
                     Debug.LogError($"GameObject {assetGameObject} could not be found and deleted from corresponding asset.");
             }
 
-            if (action == InteractionMode.UserAction && originalFileContent != null)
-            {
-                var guid = AssetDatabase.GUIDFromAssetPath(assetPath);
-                if (FileUtil.ReadFileContentBinary(assetPath, out byte[] newFileContent, out string errorMessage))
-                {
-                    Undo.RegisterFileChangeUndo(guid, originalFileContent, newFileContent);
-                    Undo.RegisterFullObjectHierarchyUndo(prefabInstanceRoot, actionName);
-                }
-                else
-                    Debug.LogError($"No undo was registered when removing GameObject {assetGameObject.name} from {assetRoot.name}. \nError: {errorMessage}", assetRoot);
-            }
+            if (RegisterPrefabFileChangeUndo(assetPath, originalFileContent, undoOperation, assetRoot))
+                Undo.RegisterFullObjectHierarchyUndo(prefabInstanceRoot, actionName);
 
             RemoveRemovedGameObjectOverridesWhichAreNull(prefabInstanceObject);
 
@@ -1908,11 +1928,12 @@ namespace UnityEditor
 
             PrefabUtility.Internal_CallPrefabInstanceApplying(instanceRoot);
             var actionName = "Apply Added GameObject";
+            string undoOperation = null;
             if (action == InteractionMode.UserAction)
             {
-                if (!FileUtil.ReadFileContentBinary(assetPath, out originalFileContent, out string errorMessage))
-                    Debug.LogError($"No undo was registered when removing GameObjects from '{sourceRoot.name}'. \nError: {errorMessage}", sourceRoot);
-                else
+                undoOperation = $"adding GameObjects to '{sourceRoot.name}'";
+                originalFileContent = ReadPrefabFileForUndo(assetPath, undoOperation, sourceRoot);
+                if (originalFileContent != null)
                     Undo.RegisterFullObjectHierarchyUndo(instanceRoot, actionName);
             }
 
@@ -1920,28 +1941,10 @@ namespace UnityEditor
 
             SavePrefabAsset(sourceRoot);
 
-            if (action == InteractionMode.UserAction && originalFileContent != null)
-            {
-                var guid = AssetDatabase.GUIDFromAssetPath(assetPath);
-                if (!FileUtil.ReadFileContentBinary(assetPath, out byte[] newFileContent, out string errorMessage))
-                    Debug.LogError($"No undo was registered when removing GameObjects from '{sourceRoot.name}'. \nError: {errorMessage}", sourceRoot);
-                else
-                    Undo.RegisterFileChangeUndo(guid, originalFileContent, newFileContent);
-            }
+            RegisterPrefabFileChangeUndo(assetPath, originalFileContent, undoOperation, sourceRoot);
 
             for (int i = 0; i < gameObjects.Length; i++)
             {
-                GameObject go = gameObjects[i];
-
-                if (action == InteractionMode.UserAction)
-                {
-                    var createdAssetObject = GetCorrespondingObjectFromSourceInAsset(go, prefabSourceGameObjectParent);
-                    if (createdAssetObject != null)
-                    {
-                        Undo.RegisterCreatedObjectUndoToFrontOfUndoQueue(createdAssetObject, actionName);
-                    }
-                }
-
                 Analytics.SendApplyEvent(
                     Analytics.ApplyScope.AddedGameObject,
                     instanceRoot,
@@ -3783,11 +3786,12 @@ namespace UnityEditor
             var actionName = "Apply Prefab selected overrides";
             var prefabInstanceHandle = GetPrefabInstanceHandle(prefabInstanceRoot);
 
+            string undoOperation = null;
             byte[] originalFileContent = null;
             if (mode == InteractionMode.UserAction)
             {
-                if (!FileUtil.ReadFileContentBinary(assetPath, out originalFileContent, out string errorMessage))
-                    Debug.LogError($"No undo was registered when applying overrides to {assetPath}. \nError: {errorMessage}", prefabInstanceRoot);
+                undoOperation = $"applying overrides to {assetPath}";
+                originalFileContent = ReadPrefabFileForUndo(assetPath, undoOperation, prefabInstanceRoot);
                 Undo.RegisterCompleteObjectUndo(prefabInstanceHandle, actionName);
                 Undo.RegisterFullObjectHierarchyUndo(prefabInstanceRoot, actionName);
             }
@@ -3815,14 +3819,7 @@ namespace UnityEditor
                 return false;
             }
 
-            if (mode == InteractionMode.UserAction && originalFileContent != null)
-            {
-                var guid = AssetDatabase.GUIDFromAssetPath(assetPath);
-                if (FileUtil.ReadFileContentBinary(assetPath, out byte[] newFileContent, out string errorMessage))
-                    Undo.RegisterFileChangeUndo(guid, originalFileContent, newFileContent);
-                else
-                    Debug.LogError($"No undo was registered when applying overrides to {assetPath}. \nError: {errorMessage}", prefabInstanceRoot);
-            }
+            RegisterPrefabFileChangeUndo(assetPath, originalFileContent, undoOperation, prefabInstanceRoot);
 
             Undo.SetCurrentGroupName(actionName);
 

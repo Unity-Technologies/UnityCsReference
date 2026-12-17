@@ -1253,6 +1253,18 @@ namespace UnityEditor
         public static void SetIncrementalIl2CppBuild(NamedBuildTarget buildTarget, bool enabled) =>
             SetIncrementalIl2CppBuildInternal(buildTarget.TargetName, enabled);
 
+        [StaticAccessor("GetPlayerSettings().GetEditorOnly()")]
+        [NativeMethod("GetPlatformInvariantGlobalization", ThrowsException = true)]
+        private static extern bool GetInvariantGlobalizationInternal(string buildTargetName);
+        public static bool GetInvariantGlobalization(NamedBuildTarget buildTarget) =>
+            GetInvariantGlobalizationInternal(buildTarget.TargetName);
+
+        [StaticAccessor("GetPlayerSettings().GetEditorOnlyForUpdate()")]
+        [NativeMethod("SetPlatformInvariantGlobalization", ThrowsException = true)]
+        private static extern void SetInvariantGlobalizationInternal(string buildTargetName, bool enabled);
+        public static void SetInvariantGlobalization(NamedBuildTarget buildTarget, bool enabled) =>
+            SetInvariantGlobalizationInternal(buildTarget.TargetName, enabled);
+
         [StaticAccessor("GetPlayerSettings().GetEditorOnlyForUpdate()")]
         [NativeMethod("SetManagedStrippingLevel", ThrowsException = true)]
         private static extern void SetManagedStrippingLevelInternal(string buildTargetName, ManagedStrippingLevel level);

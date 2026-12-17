@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 
 namespace Unity.GraphToolkit.Editor
 {
@@ -15,11 +16,6 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class InsertBlocksInContextCommand : UndoableCommand
     {
-        const string k_UndoString = "Insert Block";
-        const string k_UndoStringPlural = "Insert Blocks";
-        const string k_UndoStringDuplicate = "Duplicate Block";
-        const string k_UndoStringDuplicatePlural = "Duplicate Blocks";
-
         /// <summary>
         /// The data needed per context to insert.
         /// </summary>
@@ -72,16 +68,16 @@ namespace Unity.GraphToolkit.Editor
         {
             if (data == null)
             {
-                UndoString = k_UndoString;
+                UndoString = L10n.Tr("Insert Block", null);
                 return;
             }
 
             if (undoText != null)
                 UndoString = undoText;
             else if (data.Length > 1 || data.Length == 1 && data[0].Blocks.Count > 1)
-                UndoString = duplicate ? k_UndoStringDuplicatePlural : k_UndoStringPlural;
+                UndoString = duplicate ? L10n.Tr("Duplicate Blocks", null) : L10n.Tr("Insert Blocks", null);
             else
-                UndoString = duplicate ? k_UndoStringDuplicate : k_UndoString;
+                UndoString = duplicate ? L10n.Tr("Duplicate Block", null) : L10n.Tr("Insert Block", null);
 
             Data = data;
 

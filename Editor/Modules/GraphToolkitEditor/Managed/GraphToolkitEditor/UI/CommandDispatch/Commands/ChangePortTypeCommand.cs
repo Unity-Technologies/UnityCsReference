@@ -4,6 +4,7 @@
 
 using System;
 using Unity.CSO;
+using UnityEditor;
 
 namespace Unity.GraphToolkit.Editor
 {
@@ -25,7 +26,7 @@ namespace Unity.GraphToolkit.Editor
         /// <summary>
         /// Undo stack display label
         /// </summary>
-        public ChangePortTypeCommand() => UndoString = "Change port type";
+        public ChangePortTypeCommand() => UndoString = L10n.Tr("Change port type", null);
 
         /// <summary>
         /// Default command handler.

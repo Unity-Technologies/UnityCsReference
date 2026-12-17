@@ -134,7 +134,7 @@ namespace UnityEngine.UIElements
         {
             if (useAdvancedText)
             {
-                CacheTextGenerationInfoWithEditingState();
+                CacheTextGenerationInfo();
                 UpdateNative();
                 UpdateATGTextEventHandler();
             }
@@ -148,35 +148,6 @@ namespace UnityEngine.UIElements
             // AddToPermanentCacheAndGenerateMesh on both states without actually rendering a frame inbetween.
             // make sure we release the other textGenerator resource asap on transition:
             ReleaseResourcesIfPossible();
-        }
-
-        internal void CacheTextGenerationInfoWithEditingState()
-        {
-            if (IsCachedPermanentATG)
-                return;
-
-            CacheTextGenerationInfo();
-            SyncEditingStateToNative();
-        }
-
-        internal bool editingStateNeedsSync;
-
-        internal void SyncEditingStateToNative()
-        {
-            editingStateNeedsSync = false;
-            if (!IsCachedPermanentATG)
-                return;
-
-            var editingManipulator = m_TextElement.editingManipulator;
-            if (editingManipulator != null)
-            {
-                editingManipulator.editingUtilities.SyncStateToNative();
-                return;
-            }
-
-            TextEditingService.SetText(textGenerationInfo, m_TextElement.text);
-            if (m_TextElement.isSelectable)
-                m_TextElement.selectingManipulator.m_SelectingUtilities.SyncStateToNative();
         }
 
         public override void AddToPermanentCache()

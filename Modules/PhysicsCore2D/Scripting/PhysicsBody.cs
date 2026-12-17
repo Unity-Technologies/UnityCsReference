@@ -1843,14 +1843,14 @@ namespace Unity.U2D.Physics
         public readonly void WakeTouching() => PhysicsBody_WakeTouching(this);
 
         /// <summary>
-        /// Enable/disable contact events on all shapes attached to the body.
+        /// Enable/Disable contact events on all shapes attached to the body.
         /// See <see cref="PhysicsShape.contactEvents"/>.
         /// </summary>
         /// <param name="contactEvents">Whether contact events are allowed on all shapes attached to this body or not.</param>
         public readonly void SetContactEvents(bool contactEvents) => PhysicsBody_SetContactEvents(this, contactEvents);
 
         /// <summary>
-        /// Enable/disable hit events on all shapes attached to the body.
+        /// Enable/Disable hit events on all shapes attached to the body.
         /// See <see cref="PhysicsShape.hitEvents"/>.
         /// </summary>
         /// <param name="hitEvents">Whether hit events are allowed on all shapes attached to this body or not.</param>

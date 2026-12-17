@@ -237,7 +237,8 @@ namespace UnityEngine.UIElements
                 return false;
 
             var computedValue = Background.From(unmanagedValue);
-            if (!property.computedValue.Equals(computedValue))
+            // Compare the gradient angle unit too, so that the inspector refreshes when only the unit changes.
+            if (!property.computedValue.IdenticalTo(computedValue))
             {
                 property.computedValue = computedValue;
                 return true;
@@ -315,7 +316,8 @@ namespace UnityEngine.UIElements
         private bool SetComputedValue(ref StylePropertyData<StyleList<FilterFunction>, List<FilterFunction>> property,
             ReadOnlySpan<UnmanagedFilterFunction> computedValue)
         {
-            if (ValueEquals(computedValue, property.computedValue, (a, b) => a.Equals(b)))
+            // Compare units too, so that the inspector refreshes when only the authored unit changes.
+            if (ValueEquals(computedValue, property.computedValue, (a, b) => a.IdenticalTo(b)))
                 return false;
 
             var result = property.computedValue;

@@ -297,12 +297,12 @@ namespace UnityEngine.UIElements.UIR
 
             for (int j = 0; j < ny; j++)
             {
-                float v0 = h * j / ny, v1 = h * (j + 1) / ny;
+                float v0 = GridLine(h, j, ny), v1 = GridLine(h, j + 1, ny);
                 BendRow(row1, v1, w, nx, chain, toElement, zScale, corr);
 
                 for (int i = 0; i < nx; i++)
                 {
-                    float u0 = w * i / nx, u1 = w * (i + 1) / nx;
+                    float u0 = GridLine(w, i, nx), u1 = GridLine(w, i + 1, nx);
 
                     var f00 = new Vector3(u0, v0, 0f);
                     var f10 = new Vector3(u1, v0, 0f);
@@ -318,14 +318,14 @@ namespace UnityEngine.UIElements.UIR
                         && t < bestT)
                     {
                         bestT = t;
-                        flatLocalPoint = wa * f00 + wb * f10 + wc * f11;
+                        flatLocalPoint = Interpolate(f00, f10, f11, wa, wb, wc);
                         hit = true;
                     }
                     if (RayTriangle(localRay, b00, b11, b01, out t, out wa, out wb, out wc)
                         && t < bestT)
                     {
                         bestT = t;
-                        flatLocalPoint = wa * f00 + wb * f11 + wc * f01;
+                        flatLocalPoint = Interpolate(f00, f11, f01, wa, wb, wc);
                         hit = true;
                     }
                 }
@@ -346,8 +346,11 @@ namespace UnityEngine.UIElements.UIR
             float zScale, Matrix4x4 corr)
         {
             for (int i = 0; i <= nx; i++)
-                row[i] = corr.MultiplyPoint3x4(Bend(new Vector3(w * i / nx, v, 0f), chain, toElement, zScale));
+                row[i] = corr.MultiplyPoint3x4(Bend(new Vector3(GridLine(w, i, nx), v, 0f), chain, toElement, zScale));
         }
+
+        // The last line is the max edge itself: size * n / n is not always size in float, and an exact edge needs it.
+        static float GridLine(float size, int i, int n) => i == n ? size : size * i / n;
 
         static void PickSegmentCounts(int segX, int segY, out int nx, out int ny)
         {
@@ -355,8 +358,19 @@ namespace UnityEngine.UIElements.UIR
             ny = Mathf.Clamp(segY, 1, k_MaxPickSegments);
         }
 
+        // Anchored at the heaviest vertex, so the small weights carry a point's offset from the nearest edge exactly.
+        static Vector3 Interpolate(Vector3 p0, Vector3 p1, Vector3 p2, float w0, float w1, float w2)
+        {
+            if (w0 >= w1 && w0 >= w2)
+                return p0 + w1 * (p1 - p0) + w2 * (p2 - p0);
+            if (w1 >= w2)
+                return p1 + w0 * (p0 - p1) + w2 * (p2 - p1);
+            return p2 + w0 * (p0 - p2) + w1 * (p1 - p2);
+        }
+
         // Möller–Trumbore ray/triangle intersection, double-sided (no back-face cull). On a hit, returns the ray
-        // parameter `t` (> 0) and the barycentric weights (w0, w1, w2) such that hit = w0*a + w1*b + w2*c.
+        // parameter `t` (> 0) and the barycentric weights (w0, w1, w2) of a, b and c. Each weight is computed on its
+        // own, so their sum is only close to 1: rebuild a point with Interpolate.
         static bool RayTriangle(Ray ray, Vector3 a, Vector3 b, Vector3 c,
             out float t, out float w0, out float w1, out float w2)
         {
@@ -372,19 +386,26 @@ namespace UnityEngine.UIElements.UIR
             float inv = 1f / det;
             Vector3 tv = ray.origin - a;
             float u = Vector3.Dot(tv, pv) * inv;
-            if (u < 0f || u > 1f)
+            if (u < 0f || u > 1.001f)
                 return false;
 
             Vector3 qv = Vector3.Cross(tv, e1);
             float v = Vector3.Dot(ray.direction, qv) * inv;
-            if (v < 0f || u + v > 1f)
+
+            // Cheap reject of rays clearly past the edge bc; the margin leaves the near-edge decision to w.
+            if (v < 0f || u + v > 1.001f)
                 return false;
 
             t = Vector3.Dot(e2, qv) * inv;
             if (t <= 0f)
                 return false;
 
-            w0 = 1f - u - v;
+            // w is measured from the edge bc, so it stays exact near that edge.
+            float w = Vector3.Dot(ray.direction, Vector3.Cross(ray.origin - b, c - b)) * inv;
+            if (w < 0f)
+                return false;
+
+            w0 = w;
             w1 = u;
             w2 = v;
             return true;
@@ -414,10 +435,10 @@ namespace UnityEngine.UIElements.UIR
             Vector3 max = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
             for (int j = 0; j <= ny; j++)
             {
-                float y = h * j / ny;
+                float y = GridLine(h, j, ny);
                 for (int i = 0; i <= nx; i++)
                 {
-                    Vector3 p = corr.MultiplyPoint3x4(Bend(new Vector3(w * i / nx, y, 0f), chain, toElement, zScale));
+                    Vector3 p = corr.MultiplyPoint3x4(Bend(new Vector3(GridLine(w, i, nx), y, 0f), chain, toElement, zScale));
                     min = Vector3.Min(min, p);
                     max = Vector3.Max(max, p);
                 }
@@ -439,6 +460,11 @@ namespace UnityEngine.UIElements.UIR
             public static bool RayTriangle(Ray ray, Vector3 a, Vector3 b, Vector3 c,
                 out float t, out float w0, out float w1, out float w2)
                 => UIRCurvatureGeometry.RayTriangle(ray, a, b, c, out t, out w0, out w1, out w2);
+
+            public static Vector3 Interpolate(Vector3 p0, Vector3 p1, Vector3 p2, float w0, float w1, float w2)
+                => UIRCurvatureGeometry.Interpolate(p0, p1, p2, w0, w1, w2);
+
+            public static float GridLine(float size, int i, int n) => UIRCurvatureGeometry.GridLine(size, i, n);
 
             public static void PickSegments(VisualElement ve, out int nx, out int ny)
             {

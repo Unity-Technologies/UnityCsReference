@@ -525,7 +525,10 @@ namespace UnityEngine.Tilemaps
         internal extern void SetTileAssets(Vector3Int[] positionArray, Object[] tileArray);
 
         ///<summary>Sets an array of <see cref="Tile" />s at the given XYZ coordinates of the corresponding cells in the <see cref="Tilemap" />.</summary>
-        ///<remarks>Refer to [Scriptable Tiles](xref:Tilemap-ScriptableTiles-TileBase) and [Tilemap](xref:class-Tilemap) for more information.</remarks>
+        ///<remarks>
+        ///  <para>If a position appears more than once in <c>positionArray</c>, the cell gets the tile from the last of those entries. Earlier entries for that position don't affect the result.</para>
+        ///  <para>Refer to [Scriptable Tiles](xref:Tilemap-ScriptableTiles-TileBase) and [Tilemap](xref:class-Tilemap) for more information.</para>
+        ///</remarks>
         ///<param name="positionArray">An array of positions of tiles on the <see cref="Tilemap" />.</param>
         ///<param name="tileArray">An array of <see cref="Tile" />s to be placed.</param>
         ///<example>
@@ -559,7 +562,10 @@ namespace UnityEngine.Tilemaps
         public void SetTiles(Vector3Int[] positionArray, TileBase[] tileArray) { SetTileAssets(positionArray, tileArray); }
 
         ///<summary>Sets an array of <see cref="Tile" />s at the given XYZ coordinates of the corresponding cells in the <see cref="Tilemap" />.</summary>
-        ///<remarks>Refer to [Scriptable Tiles](xref:Tilemap-ScriptableTiles-TileBase) and [Tilemap](xref:class-Tilemap) for more information.</remarks>
+        ///<remarks>
+        ///  <para>If a position appears more than once in <c>positionArray</c>, the cell gets the tile from the last of those entries. Earlier entries for that position don't affect the result.</para>
+        ///  <para>Refer to [Scriptable Tiles](xref:Tilemap-ScriptableTiles-TileBase) and [Tilemap](xref:class-Tilemap) for more information.</para>
+        ///</remarks>
         ///<param name="positionArray">The array of positions of tiles on the <see cref="Tilemap" />.</param>
         ///<param name="tileArray">The array of <see cref="Tile" />s to place.</param>
         ///<example>
@@ -686,14 +692,20 @@ namespace UnityEngine.Tilemaps
         [NativeMethod(Name = "SetTileChangeData")]
         public extern void SetTile(TileChangeData tileChangeData, bool ignoreLockFlags);
         ///<summary>Sets an array of <see cref="Tile" />s with additonal properties at the given XYZ coordinates of the corresponding cells in the <see cref="Tilemap" />. The Color and Transform of the <see cref="TileChangeData" /> will take precedence over the values from the <see cref="Tile" />.</summary>
-        ///<remarks>Refer to [Scriptable Tiles](xref:Tilemap-ScriptableTiles-TileBase) and [Tilemap](xref:class-Tilemap) for more information.</remarks>
+        ///<remarks>
+        ///  <para>If more than one entry in <c>tileChangeDataArray</c> has the same position, the cell gets the tile, color, and transform from the last of those entries. Earlier entries for that position don't affect the result.</para>
+        ///  <para>Refer to [Scriptable Tiles](xref:Tilemap-ScriptableTiles-TileBase) and [Tilemap](xref:class-Tilemap) for more information.</para>
+        ///</remarks>
         ///<param name="tileChangeDataArray">The array of <see cref="Tile" />s with additional properties to place.</param>
         ///<param name="ignoreLockFlags">Whether to ignore lock flags set in the tile's <c>TileFlags</c> when applying color and transform changes from <see cref="TileChangeData" />.</param>
         [NativeMethod(Name = "SetTileChangeDataArray")]
         public extern void SetTiles(TileChangeData[] tileChangeDataArray, bool ignoreLockFlags);
 
         ///<summary>Sets an array of <see cref="Tile" />s with additonal properties at the given XYZ coordinates of the corresponding cells in the <see cref="Tilemap" />. The color and transform of the corresponding arrays will take precedence over the values from the <see cref="Tile" />.</summary>
-        ///<remarks>Refer to [Scriptable Tiles](xref:Tilemap-ScriptableTiles-TileBase) and [Tilemap](xref:class-Tilemap) for more information.</remarks>
+        ///<remarks>
+        ///  <para>If a position appears more than once in <c>positionArray</c>, the cell gets the tile, color, and transform from the last of those entries. Earlier entries for that position don't affect the result.</para>
+        ///  <para>Refer to [Scriptable Tiles](xref:Tilemap-ScriptableTiles-TileBase) and [Tilemap](xref:class-Tilemap) for more information.</para>
+        ///</remarks>
         ///<param name="positionArray">An array of positions of tiles on the <see cref="Tilemap" />.</param>
         ///<param name="tileArray">The array of <see cref="Tile" />s to place.</param>
         ///<param name="colorArray">The array of colors for tiles on the <see cref="Tilemap" />.</param>

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 
 namespace Unity.GraphToolkit.Editor
 {
@@ -15,21 +16,18 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class CreateOppositePortalCommand : ModelCommand<WirePortalModel>
     {
-        const string k_UndoStringSingular = "Create Opposite Portal";
-        const string k_UndoStringPlural = "Create Opposite Portals";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="CreateOppositePortalCommand"/> class.
         /// </summary>
         public CreateOppositePortalCommand()
-            : base(k_UndoStringSingular) { }
+            : base(L10n.Tr("Create Opposite Portal", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CreateOppositePortalCommand"/> class.
         /// </summary>
         /// <param name="portalModels">The portals for which an opposite portal should be created.</param>
         public CreateOppositePortalCommand(IReadOnlyList<WirePortalModel> portalModels)
-            : base(k_UndoStringSingular, k_UndoStringPlural, portalModels) { }
+            : base(L10n.Tr("Create Opposite Portal", null), L10n.Tr("Create Opposite Portals", null), portalModels) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CreateOppositePortalCommand"/> class.
@@ -96,20 +94,18 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class RevertPortalsToWireCommand : ModelCommand<WirePortalModel>
     {
-        const string k_UndoString = "Revert to Wire";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="RevertPortalsToWireCommand"/> class.
         /// </summary>
         public RevertPortalsToWireCommand()
-            : base(k_UndoString) { }
+            : base(L10n.Tr("Revert to Wire", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="RevertPortalsToWireCommand"/> class.
         /// </summary>
         /// <param name="portalModels">The portals that are to be reverted to wires.</param>
         public RevertPortalsToWireCommand(IReadOnlyList<WirePortalModel> portalModels)
-            : base(k_UndoString, k_UndoString, portalModels) { }
+            : base(L10n.Tr("Revert to Wire", null), L10n.Tr("Revert to Wire", null), portalModels) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="RevertPortalsToWireCommand"/> class.
@@ -171,20 +167,18 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class RevertAllPortalsToWireCommand : ModelCommand<WirePortalModel>
     {
-        const string k_UndoString = "Revert All to Wires";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="RevertAllPortalsToWireCommand"/> class.
         /// </summary>
         public RevertAllPortalsToWireCommand()
-            : base(k_UndoString) { }
+            : base(L10n.Tr("Revert All to Wires", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="RevertAllPortalsToWireCommand"/> class.
         /// </summary>
         /// <param name="portalModels">The portals that are to be reverted to wires.</param>
         public RevertAllPortalsToWireCommand(IReadOnlyList<WirePortalModel> portalModels)
-            : base(k_UndoString, k_UndoString, portalModels) { }
+            : base(L10n.Tr("Revert All to Wires", null), L10n.Tr("Revert All to Wires", null), portalModels) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="RevertAllPortalsToWireCommand"/> class.

@@ -240,21 +240,10 @@ namespace UnityEditor
             var allResults = new List<string>();
             if (searchFilter.IsSearching())
             {
-                m_SearchSessionHandler.BeginSession(() =>
-                {
-                    return new SearchService.ProjectSearchContext
-                    {
-                        requiredTypeNames = searchFilter.classNames,
-#pragma warning disable UAC2001 // Avoid Linq
-                        requiredTypes = searchFilter.classNames.Select(name =>
-#pragma warning restore UAC2001
-#pragma warning disable UAC2001 // Avoid Linq
-                            TypeCache.GetTypesDerivedFrom<UnityEngine.Object>()
-#pragma warning restore UAC2001
-                                .FirstOrDefault(t => name == t.FullName || name == t.Name)),
-                        searchFilter = searchFilter
-                    };
-                }, searchSessionOptions);
+                m_SearchSessionHandler.BeginSession(() => SetSearchFilter(new SearchService.ProjectSearchContext(), searchFilter), searchSessionOptions);
+
+                // The session outlives a search, and the next search can bring a new SearchFilter instance
+                SetSearchFilter((SearchService.ProjectSearchContext)m_SearchSessionHandler.context, searchFilter);
                 m_SearchSessionHandler.BeginSearch(searchQuery);
                 // Asynchronous searches return new results. Accumulate those results when using ShowObjectsInList.
                 var results = m_SearchSessionHandler.Search(searchQuery, newResults =>
@@ -275,6 +264,33 @@ namespace UnityEditor
                 // Call default implementation when not searching
                 Init(rect, hierarchyType, searchFilter, checkThumbnails, searchSessionOptions);
             }
+        }
+
+        static SearchService.ProjectSearchContext SetSearchFilter(SearchService.ProjectSearchContext context, SearchFilter searchFilter)
+        {
+            context.searchFilter = searchFilter;
+
+            var classNames = searchFilter.classNames;
+            if (ReferenceEquals(context.requiredTypeNames, classNames))
+                return context;
+
+            var requiredTypes = new Type[classNames.Length];
+            for (var i = 0; i < classNames.Length; ++i)
+                requiredTypes[i] = FindObjectType(classNames[i]);
+
+            context.requiredTypeNames = classNames;
+            context.requiredTypes = requiredTypes;
+            return context;
+        }
+
+        static Type FindObjectType(string name)
+        {
+            foreach (var type in TypeCache.GetTypesDerivedFrom<UnityEngine.Object>())
+            {
+                if (name == type.FullName || name == type.Name)
+                    return type;
+            }
+            return null;
         }
 
         void InitListAreaWithItems(Rect rect, HierarchyType hierarchyType, SearchFilter searchFilter, bool checkThumbnails, IEnumerable<string> items, Func<string, EntityId> assetToEntityId, SearchService.SearchSessionOptions searchSessionOptions)

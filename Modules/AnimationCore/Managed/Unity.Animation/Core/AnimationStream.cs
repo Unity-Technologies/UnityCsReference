@@ -148,12 +148,12 @@ namespace Unity.Animations
         const int k_BufferAlignment = 16;
 
         /// <summary>
-        /// Channel Pass masks keep track of which channels have been modified in a pass (ProcessDefaultAnimationGraph vs ProcessLateAnimationGraph).
+        /// Records which channels have been written since the pass masks were last cleared.
         /// </summary>
         internal UnsafeBitArray m_ChannelPassMasks;
 
         /// <summary>
-        /// Channel Frame masks keep track of which channels have been modified in a frame.
+        /// Records which channels have been written since the frame masks were last cleared.
         /// </summary>
         internal UnsafeBitArray m_ChannelFrameMasks;
 
@@ -1827,11 +1827,13 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Channel masks that record which channels have been modified during the current pass.
+        /// Channel masks that record which channels have been written since the pass masks were last cleared.
         /// </summary>
         /// <remarks>
-        /// A pass is one evaluation of the animation graph within a frame, such as the default or the late animation graph pass.
-        /// The pass channel masks are cleared at the beginning of each pass.
+        /// Writing a channel value with a `Set` method of the stream sets the bit of the channel in both the pass and
+        /// the frame masks. <see cref="ResetToDefaultValues"/> and <see cref="ClearMasks"/> clear both masks, and
+        /// <see cref="ClearPassMasks"/> clears only the pass masks. Clear the pass masks to track the channels that one
+        /// step of your update writes, such as one pass of an evaluation that runs several times in a frame.
         /// </remarks>
         public readonly ChannelMask PassMask
         {
@@ -1840,10 +1842,13 @@ namespace Unity.Animations
         }
 
         /// <summary>
-        /// Channel masks that record which channels have been modified during the current frame.
+        /// Channel masks that record which channels have been written since the frame masks were last cleared.
         /// </summary>
         /// <remarks>
-        /// The frame channel masks are cleared at the beginning of each frame.
+        /// Writing a channel value with a `Set` method of the stream sets the bit of the channel in both the pass and
+        /// the frame masks. <see cref="ResetToDefaultValues"/> and <see cref="ClearMasks"/> clear both masks, and
+        /// <see cref="ClearFrameMasks"/> clears only the frame masks. Clear the frame masks once per frame to track the
+        /// channels that the frame writes.
         /// </remarks>
         public readonly ChannelMask FrameMask
         {

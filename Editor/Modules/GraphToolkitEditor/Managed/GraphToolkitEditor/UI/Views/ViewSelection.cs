@@ -153,12 +153,12 @@ namespace Unity.GraphToolkit.Editor
             }
             else if (evt.commandName == EventCommandNamesBridge.Delete)
             {
-                View.Dispatch(new DeleteElementsCommand(GetSelection()) { UndoString = "Delete" });
+                View.Dispatch(new DeleteElementsCommand(GetSelection()) { UndoString = L10n.Tr("Delete", null) });
                 evt.StopPropagation();
             }
             else if (evt.commandName == EventCommandNamesBridge.SoftDelete)
             {
-                View.Dispatch(new DeleteElementsCommand(GetSelection()) { UndoString = "Delete" });
+                View.Dispatch(new DeleteElementsCommand(GetSelection()) { UndoString = L10n.Tr("Delete", null) });
                 evt.StopPropagation();
             }
             else if (evt.commandName == EventCommandNamesBridge.SelectAll)
@@ -255,7 +255,7 @@ namespace Unity.GraphToolkit.Editor
 
             var copiedElements = CopySelection();
             #pragma warning disable UAC2001 // Avoid Linq
-            View.Dispatch(new DeleteElementsCommand(copiedElements.ToList()) { UndoString = "Cut" });
+            View.Dispatch(new DeleteElementsCommand(copiedElements.ToList()) { UndoString = L10n.Tr("Cut", null) });
 #pragma warning restore UAC2001
         }
 
@@ -268,7 +268,7 @@ namespace Unity.GraphToolkit.Editor
                 return;
 
             using var copyPasteData = m_ClipboardProvider.DeserializeDataFromClipboard();
-            PasteData(PasteOperation.Paste, "Paste", copyPasteData);
+            PasteData(PasteOperation.Paste, L10n.Tr("Paste", null), copyPasteData);
         }
 
         void PasteAtContextualMenuPosition(Vector2? menuPosition)
@@ -310,7 +310,7 @@ namespace Unity.GraphToolkit.Editor
             var copyPasteData = BuildCopyPasteData(elementsToCopySet);
             var duplicatedData = m_ClipboardProvider.Duplicate(copyPasteData);
             copyPasteData.Dispose();
-            PasteData(PasteOperation.Duplicate, "Duplicate", duplicatedData);
+            PasteData(PasteOperation.Duplicate, L10n.Tr("Duplicate", null), duplicatedData);
         }
 
         /// <summary>
@@ -366,6 +366,24 @@ namespace Unity.GraphToolkit.Editor
         }
 
         /// <summary>
+        /// Gets the undo string for a paste operation.
+        /// </summary>
+        /// <param name="operationName">The name of the paste operation.</param>
+        /// <returns>The localized undo string for operations identified by a shortcut ID, otherwise <paramref name="operationName"/>.</returns>
+        internal static string GetPasteUndoString(string operationName)
+        {
+            switch (operationName)
+            {
+                case ShortCutPasteWithoutWires.id:
+                    return L10n.Tr("Paste without Wires", null);
+                case ShortCutDuplicateWithoutWires.id:
+                    return L10n.Tr("Duplicate without Wires", null);
+                default:
+                    return operationName;
+            }
+        }
+
+        /// <summary>
         /// Paste the content of data into the graph.
         /// </summary>
         /// <param name="operation">The kind of operation.</param>
@@ -393,7 +411,7 @@ namespace Unity.GraphToolkit.Editor
             if(operationName == ShortCutPasteWithoutWires.id)
                 data.RemoveWires();
 
-            View.Dispatch(new PasteDataCommand(operation, operationName, delta, data));
+            View.Dispatch(new PasteDataCommand(operation, GetPasteUndoString(operationName), delta, data));
         }
 
         /// <summary>

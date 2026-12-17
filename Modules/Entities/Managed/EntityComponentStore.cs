@@ -774,11 +774,13 @@ namespace Unity.Entities
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static Archetype* GetArchetypeOrNull(EntityInChunk entityInChunk)
         {
-            var chunkData = PerChunkArray.ChunkData;
-            return Hint.Likely(chunkData != null) ? chunkData[entityInChunk.Chunk].Archetype : null;
+            ref var chunkData = ref PerChunkArray.ChunkData;
+            return Hint.Likely(chunkData.IsInitialized) ? chunkData[entityInChunk.Chunk].Archetype : null;
         }
 
         [BurstCompile]
+        [StructLayout(LayoutKind.Sequential)]
+        // Keep in line with PerChunkArray in EntityComponentStore.h
         internal partial struct PerChunkArray
         {
             public struct PerChunkData
@@ -788,39 +790,106 @@ namespace Unity.Entities
                 public int ListIndex;
             }
 
-            PerChunkData* m_PerChunkData;
+            internal byte m_Initialized;
+            // Array of megachunk sub-arrays, allocated with each megachunk.
+            internal fixed long m_PerChunkData[ChunkStore.megachunksInUniverse];
+
+            public bool IsInitialized => m_Initialized != 0;
+
+            public ref PerChunkData this[int chunkIndex]
+            {
+                get
+                {
+                    CheckMegachunkAccess(chunkIndex);
+                    return ref ((PerChunkData*)m_PerChunkData[chunkIndex >> ChunkStore.log2ChunksPerMegachunk])[chunkIndex & (ChunkStore.chunksPerMegachunk - 1)];
+                }
+
+            }
+
+
+            [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS"), Conditional("UNITY_DOTS_DEBUG")]
+            void CheckMegachunkAccess(int chunkIndex)
+            {
+                if (!IsInitialized)
+                    ThrowPerChunkArrayNull();
+
+                if ((PerChunkData*)m_PerChunkData[chunkIndex >> ChunkStore.log2ChunksPerMegachunk] == null)
+                    ThrowMegachunkNull();
+            }
+
+            [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS"), Conditional("UNITY_DOTS_DEBUG")]
+            static void ThrowPerChunkArrayNull()
+            {
+                throw new NullReferenceException("PerChunkArray is not created or has been disposed.");
+            }
+
+            [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS"), Conditional("UNITY_DOTS_DEBUG")]
+            static void ThrowMegachunkNull()
+            {
+                throw new NullReferenceException("Accessing PerChunkData of a Megachunk that has not been created.");
+            }
 
             [OnCodeUnloading]
             static void OnCodeUnloading()
             {
-                if (StaticIdentifier.Ref.Data.m_PerChunkData != null)
+                ref var staticIdentifier = ref StaticIdentifier.Ref.Data;
+                if (staticIdentifier.IsInitialized)
                 {
                     var memoryLabel = Memory.CreateLabel("Entities", "Chunks.Metadata", Allocator.Persistent);
-                    Memory.Unmanaged.Free(StaticIdentifier.Ref.Data.m_PerChunkData, memoryLabel);
-                    StaticIdentifier.Ref.Data.m_PerChunkData = null;
+                    for (int i = 0; i < ChunkStore.megachunksInUniverse; i++)
+                    {
+                        if (staticIdentifier.m_PerChunkData[i] != 0)
+                        {
+                            Memory.Unmanaged.Free((void*)staticIdentifier.m_PerChunkData[i], memoryLabel);
+                            staticIdentifier.m_PerChunkData[i] = 0;
+                        }
+                    }
+
+                    staticIdentifier.m_Initialized = 0;
                 }
             }
 
             [BurstDiscard]
             internal static void Initialize()
             {
-                if (StaticIdentifier.Ref.Data.m_PerChunkData == null)
+                ref var staticIdentifier = ref StaticIdentifier.Ref.Data;
+
+                if (!staticIdentifier.IsInitialized)
+                {
+                    EntityComponentStoreBindings.Register();
+                    staticIdentifier.m_Initialized = 1;
+                }
+            }
+
+            // Only call from ChunkStore.AllocateContiguousChunks, depends on the thread safety of that loop.
+            // Megachunk PerChunkData sub-arrays are kept around until dispose, so a stale ChunkIndex will still point to valid memory.
+            internal static void AllocateMegachunk(int megachunkIndex)
+            {
+                if (Interlocked.Read(ref StaticIdentifier.Ref.Data.m_PerChunkData[megachunkIndex]) == 0)
                 {
                     var memoryLabel = Memory.CreateLabel("Entities", "Chunks.Metadata", Allocator.Persistent);
-                    var size = sizeof(PerChunkData) * ChunkStore.kMaximumChunkCount;
+                    var size = sizeof(PerChunkData) * ChunkStore.chunksPerMegachunk;
                     var data = (PerChunkData*)Memory.Unmanaged.Allocate(size, CollectionHelper.CacheLineSize, memoryLabel);
                     UnsafeUtility.MemClear(data, size);
-                    StaticIdentifier.Ref.Data.m_PerChunkData = data;
-                    EntityComponentStoreBindings.Register();
+                    Interlocked.Exchange(ref StaticIdentifier.Ref.Data.m_PerChunkData[megachunkIndex], (long)data);
                 }
             }
 
             [EntitiesCleanup]
             static void Shutdown()
             {
-                var memoryLabel = Memory.CreateLabel("Entities", "Chunks.Metadata", Allocator.Persistent);
-                Memory.Unmanaged.Free(StaticIdentifier.Ref.Data.m_PerChunkData, memoryLabel);
-                StaticIdentifier.Ref.Data.m_PerChunkData = null;
+                ref var staticIdentifier = ref StaticIdentifier.Ref.Data;
+                var memoryLabel = Memory.CreateLabel("Entities", $"Chunks.Metadata", Allocator.Persistent);
+                for (int i = 0; i < ChunkStore.megachunksInUniverse; i++)
+                {
+                    if (staticIdentifier.m_PerChunkData[i] != 0)
+                    {
+                        Memory.Unmanaged.Free((void*)staticIdentifier.m_PerChunkData[i], memoryLabel);
+                        staticIdentifier.m_PerChunkData[i] = 0;
+                    }
+                }
+
+                staticIdentifier.m_Initialized = 0;
             }
 
             sealed class StaticIdentifier
@@ -828,14 +897,22 @@ namespace Unity.Entities
                 internal static readonly SharedStatic<PerChunkArray> Ref = SharedStatic<PerChunkArray>.GetOrCreate<StaticIdentifier>();
             }
 
-            public static PerChunkData* ChunkData => StaticIdentifier.Ref.Data.m_PerChunkData;
+            public static ref PerChunkArray ChunkData => ref StaticIdentifier.Ref.Data;
+
+            public static bool IsCreated => StaticIdentifier.Ref.Data.IsInitialized;
 
             internal static void* GetSharedStaticAddress() => UnsafeUtility.AddressOf(ref StaticIdentifier.Ref.Data);
 
+            internal static int GetInitializedOffsetForStructMatchCheck()
+            {
+                PerChunkArray* arrayPtr = (PerChunkArray*)StaticIdentifier.Ref.UnsafeDataPointer;
+                return (int)((byte*)&(arrayPtr->m_Initialized) - (byte*)arrayPtr);
+            }
+
             internal static int GetPerChunkDataOffsetForStructMatchCheck()
             {
-                var array = default(PerChunkArray);
-                return (int)((byte*)&array.m_PerChunkData - (byte*)&array);
+                PerChunkArray* arrayPtr = (PerChunkArray*)StaticIdentifier.Ref.UnsafeDataPointer;
+                return (int)((byte*)arrayPtr->m_PerChunkData - (byte*)arrayPtr);
             }
         }
 
@@ -1089,6 +1166,42 @@ namespace Unity.Entities
             UnsafeUtility.MemCpy(ptr, data, size);
         }
 
+        // HasComponent and GetComponentDataWithTypeRW with one entity lookup, so like HasComponent it doesn't check the world.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryGetComponentDataWithTypeRW(Entity entity, TypeIndex typeIndex, out byte* ptr)
+        {
+            ptr = null;
+            ValidateEntity(entity);
+            var archetype = GetArchetypeOrNull(entity, out var entityInChunk);
+            if (Hint.Unlikely(archetype == null))
+                return false;
+            var indexInTypeArray = ChunkDataUtility.GetIndexInTypeArray(archetype, typeIndex);
+            if (Hint.Unlikely(indexInTypeArray < 0))
+                return false;
+
+            archetype->Chunks.SetChangeVersion(indexInTypeArray, entityInChunk.Chunk.ListIndex, GlobalSystemVersion);
+            ptr = ChunkDataUtility.GetComponentDataRO(entityInChunk.Chunk, archetype, entityInChunk.IndexInChunk, indexInTypeArray);
+            return true;
+        }
+
+        internal bool TrySetComponentDataRaw(Entity entity, TypeIndex typeIndex, void* data, int size)
+        {
+            AssertComponentSizeMatches(typeIndex, size);
+            if (!TryGetComponentDataWithTypeRW(entity, typeIndex, out var ptr))
+                return false;
+            UnsafeUtility.MemCpy(ptr, data, size);
+            return true;
+        }
+
+        internal bool TrySetBufferRaw(Entity entity, TypeIndex typeIndex, BufferHeader* tempBuffer, int sizeInChunk)
+        {
+            if (!TryGetComponentDataWithTypeRW(entity, typeIndex, out var ptr))
+                return false;
+            BufferHeader.Destroy((BufferHeader*)ptr);
+            UnsafeUtility.MemCpy(ptr, tempBuffer, sizeInChunk);
+            return true;
+        }
+
         public void SetBufferRaw(Entity entity, TypeIndex componentTypeIndex, BufferHeader* tempBuffer, int sizeInChunk)
         {
             var ptr = GetComponentDataWithTypeRW(entity, componentTypeIndex,
@@ -1103,7 +1216,7 @@ namespace Unity.Entities
         public int GetSharedComponentDataIndex(Entity entity, TypeIndex typeIndex)
         {
             var archetype = GetArchetype(entity);
-            var indexInTypeArray = ChunkDataUtility.GetIndexInTypeArray(archetype, typeIndex);
+            var indexInTypeArray = ChunkDataUtility.GetIndexInTypeArrayOrThrow(archetype, typeIndex);
             var chunk = GetChunk(entity);
             var sharedComponentValueArray = archetype->Chunks.GetSharedComponentValues(chunk.ListIndex);
             var sharedComponentOffset = indexInTypeArray - archetype->FirstSharedComponent;
@@ -1646,12 +1759,19 @@ namespace Unity.Entities
         internal static void EntityBatchFromEntityChunkDataShared(EntityComponentStore* ecs, in EntityInChunk* chunkData,
             int chunkCount,
             EntityBatchInChunk* entityBatchList, int* currentbatchIndex,
-            int nSharedComponentsToAdd, int* foundError)
+            int nSharedComponentsToAdd, int* foundError, int* skippedEntityCount)
         {
-
             *foundError = 0;
+            *skippedEntityCount = 0;
 
+            // Entities that don't exist resolve to the null chunk, which sorts first.
             var entityIndex = 0;
+            while (entityIndex < chunkCount && chunkData[entityIndex].Chunk == ChunkIndex.Null)
+                entityIndex++;
+            *skippedEntityCount = entityIndex;
+            if (entityIndex == chunkCount)
+                return;
+
             var entityBatch = new EntityBatchInChunk
             {
                 Chunk = chunkData[entityIndex].Chunk,
@@ -1673,25 +1793,10 @@ namespace Unity.Entities
                 var indexInChunk = chunkData[entityIndex].IndexInChunk;
                 var chunkBreak = (chunk != entityBatch.Chunk);
                 var indexBreak = (indexInChunk != (entityBatch.StartIndex + entityBatch.Count));
-                var runBreak = chunkBreak || indexBreak;
-                if (runBreak && entityBatch.Chunk != ChunkIndex.Null)
+                if (chunkBreak || indexBreak)
                 {
-
-                    var entityBatchArchetype = ecs->GetArchetype(entityBatch.Chunk);
-                    if (nSharedComponentsToAdd + entityBatchArchetype->NumSharedComponents > kMaxSharedComponentCount)
-                    {
-                        *foundError = 1;
+                    if (!AppendEntityBatch(ecs, entityBatch, entityBatchList, currentbatchIndex, chunkCount, nSharedComponentsToAdd, foundError, skippedEntityCount))
                         return;
-                    }
-
-                    entityBatchList[*currentbatchIndex] = entityBatch;
-                    *currentbatchIndex = *currentbatchIndex + 1;
-                    //just to make sure we do not overflow our entityBatchList buffer
-                    if (*currentbatchIndex > chunkCount)
-                    {
-                        *foundError = 1;
-                        return;
-                    }
 
                     entityBatch = new EntityBatchInChunk
                     {
@@ -1702,25 +1807,33 @@ namespace Unity.Entities
                 }
                 else
                 {
-                    entityBatch = new EntityBatchInChunk
-                    {
-                        Chunk = entityBatch.Chunk,
-                        StartIndex = entityBatch.StartIndex,
-                        Count = entityBatch.Count + 1
-                    };
+                    entityBatch.Count++;
                 }
 
                 entityIndex++;
             }
 
-            if (entityBatch.Chunk == ChunkIndex.Null)
-                return;
+            AppendEntityBatch(ecs, entityBatch, entityBatchList, currentbatchIndex, chunkCount, nSharedComponentsToAdd, foundError, skippedEntityCount);
+        }
 
-            // Deleted Entity (not an error)
-            if (nSharedComponentsToAdd + ecs->GetArchetype(entityBatch.Chunk)->NumSharedComponents > kMaxSharedComponentCount)
+        // False when building the list must stop because of an error.
+        static bool AppendEntityBatch(EntityComponentStore* ecs, in EntityBatchInChunk entityBatch,
+            EntityBatchInChunk* entityBatchList, int* currentbatchIndex, int chunkCount,
+            int nSharedComponentsToAdd, int* foundError, int* skippedEntityCount)
+        {
+            var archetype = ecs->GetArchetype(entityBatch.Chunk);
+
+            // An entity of another world must not be changed through this world's store.
+            if (Hint.Unlikely(archetype->EntityComponentStore != ecs))
+            {
+                *skippedEntityCount += entityBatch.Count;
+                return true;
+            }
+
+            if (nSharedComponentsToAdd + archetype->NumSharedComponents > kMaxSharedComponentCount)
             {
                 *foundError = 1;
-                return;
+                return false;
             }
 
             entityBatchList[*currentbatchIndex] = entityBatch;
@@ -1729,7 +1842,9 @@ namespace Unity.Entities
             if (*currentbatchIndex > chunkCount)
             {
                 *foundError = 1;
+                return false;
             }
+            return true;
         }
 
         [BurstCompile]
@@ -1752,6 +1867,15 @@ namespace Unity.Entities
         internal bool CreateEntityBatchList(NativeArray<Entity> entities, int nSharedComponentsToAdd,
             AllocatorManager.AllocatorHandle allocator, out NativeList<EntityBatchInChunk> entityBatchList)
         {
+            return CreateEntityBatchList(entities, nSharedComponentsToAdd, allocator, out entityBatchList, out _);
+        }
+
+        // Entities that don't exist or belong to another world are left out of the batches and counted.
+        internal bool CreateEntityBatchList(NativeArray<Entity> entities, int nSharedComponentsToAdd,
+            AllocatorManager.AllocatorHandle allocator, out NativeList<EntityBatchInChunk> entityBatchList,
+            out int skippedEntityCount)
+        {
+            skippedEntityCount = 0;
             if (entities.Length == 0)
             {
                 entityBatchList = default;
@@ -1771,13 +1895,15 @@ namespace Unity.Entities
 
             int foundError = 0;
             int finalBatchSize = 0;
+            int skipped = 0;
 
             fixed (EntityComponentStore* ecs = &this)
             {
                 EntityBatchFromEntityChunkDataShared(ecs, (EntityInChunk*)entityChunkData.GetUnsafePtr(),
                     entityChunkData.Length, (EntityBatchInChunk*)entityBatchList.GetUnsafePtr(),&finalBatchSize,
-                    nSharedComponentsToAdd,&foundError);
+                    nSharedComponentsToAdd,&foundError,&skipped);
             }
+            skippedEntityCount = skipped;
 
             entityBatchList.Length = finalBatchSize;
 
@@ -1890,11 +2016,11 @@ namespace Unity.Entities
             Ulong16384 m_megachunk;
             Ulong16384 m_chunkInUse;
             Ulong256   m_megachunkIsFull;
-            static readonly int log2ChunksPerMegachunk = 6;
-            static readonly int chunksPerMegachunk = 1 << log2ChunksPerMegachunk;
-            static readonly int log2MegachunksInUniverse = 14;
-            static readonly int megachunksInUniverse = 1 << log2MegachunksInUniverse;
-            public static readonly int kMaximumChunkCount = 1 << (log2ChunksPerMegachunk + log2MegachunksInUniverse);
+            internal const int log2ChunksPerMegachunk = 6;
+            internal const int chunksPerMegachunk = 1 << log2ChunksPerMegachunk;
+            internal const int log2MegachunksInUniverse = 14;
+            internal const int megachunksInUniverse = 1 << log2MegachunksInUniverse;
+            public const int kMaximumChunkCount = 1 << (log2ChunksPerMegachunk + log2MegachunksInUniverse);
 
             public static readonly int kErrorNone = 0;
             public static readonly int kErrorAllocationFailed = -1;
@@ -1910,6 +2036,7 @@ namespace Unity.Entities
             public static void Initialize()
             {
                 // Mark first mega chunk as used so chunk index 0 can be used as a Null value
+                PerChunkArray.AllocateMegachunk(0);
                 s_chunkStore.Data.m_chunkInUse.ElementAt(0) = ~0L;
                 s_chunkStore.Data.m_megachunkIsFull.ElementAt(0) = 1L;
             }
@@ -1971,6 +2098,8 @@ namespace Unity.Entities
                             if (allocated == 0L) // if the allocation failed...
                                 return AllocationFailed(firstChunkIndex, actualCount);
                             Interlocked.Exchange(ref m_megachunk.ElementAt(megachunkIndex), allocated); // store the pointer to the freshly allocated memory
+                            // Potentially allocate this megachunk's PerChunkData too.
+                            PerChunkArray.AllocateMegachunk(megachunkIndex);
                             Interlocked.Exchange(ref m_chunkInUse.ElementAt(megachunkIndex), maskAfterAllocation); // change the mask from ~0L to the true mask after our allocation (which may be ~0L)
                         }
                         if(maskAfterAllocation == ~0L)

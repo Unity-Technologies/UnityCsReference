@@ -6,8 +6,10 @@ using System;
 using Unity.Properties;
 using System.Diagnostics;
 using UnityEditor;
+using UnityEditor.Search;
 using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.Search;
 using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
@@ -24,7 +26,12 @@ internal partial class BindingDataSourceView : BindableElement
     const string k_DataSourceObjectTabStatusIndicatorName = "DataSourceAsObjTabStatusIndicator";
     const string k_DataSourceTypeTabStatusIndicatorName = "DataSourceAsTypeTabStatusIndicator";
     const string k_IsFieldConfiguredPropertyId = "__BindingDataSourceView_FieldConfigured";
+    const string k_PathPickerButtonUssClassName = "unity-binding-data-source-path-picker-button";
+    const string k_PathSuggestionUssClassName = "unity-binding-data-source-path-suggestion";
+    const int k_PathSuggestionDelayMs = 300;
+    const int k_PathSuggestionMaxVisits = 50000;
     static readonly string k_DataSourceLabel = L10n.Tr("Data Source", null);
+    static readonly string k_DataSourcePathLabel = L10n.Tr("Data Source Path", null);
 
     internal const string k_DataSourceUnityObjectPropertyId = nameof(dataSourceUnityObject);
     internal const string k_DataSourcePathPropertyId = nameof(dataSourcePathString);
@@ -42,7 +49,7 @@ internal partial class BindingDataSourceView : BindableElement
         public AnyObjectField dataSourceObjectField_VisualInput;
         public UxmlTypeReferenceField dataSourceTypeField_VisualInput;
         public TextField dataSourcePathField_VisualInput;
-        public DataSourcePathCompleter dataSourcePathCompleter;
+        public Button dataSourcePathPickerButton;
         public HelpBox pathWarningBox;
         public VisualElement dataSourceObjectTabStatusIndicator;
         public VisualElement dataSourceTypeTabStatusIndicator;
@@ -58,7 +65,7 @@ internal partial class BindingDataSourceView : BindableElement
         dataSourceObjectField_VisualInput = m_DataSourceObjectField.Q<AnyObjectField>(),
         dataSourceTypeField_VisualInput = m_DataSourceTypeField.Q<UxmlTypeReferenceField>(),
         dataSourcePathField_VisualInput = m_DataSourcePathField.Q<TextField>(),
-        dataSourcePathCompleter = m_DataSourcePathCompleter,
+        dataSourcePathPickerButton = m_DataSourcePathPickerButton,
         pathWarningBox = m_PathWarningBox,
         dataSourceObjectTabStatusIndicator = m_DataSourceObjectTabStatusIndicator,
         dataSourceTypeTabStatusIndicator = m_DataSourceTypeTabStatusIndicator,
@@ -70,7 +77,16 @@ internal partial class BindingDataSourceView : BindableElement
     UxmlAttributeField m_DataSourceObjectField;
     UxmlAttributeField m_DataSourceTypeField;
     UxmlAttributeField m_DataSourcePathField;
-    DataSourcePathCompleter m_DataSourcePathCompleter;
+    Button m_DataSourcePathPickerButton;
+    Button m_PathSuggestionButton;
+    Label m_PathSuggestionPathLabel;
+    Label m_PathSuggestionTypeLabel;
+    string m_PathSuggestion;
+    IVisualElementScheduledItem m_PathSuggestionItem;
+    VisualElement m_PathPickerElement;
+    DataBinding m_PathPickerBinding;
+    object m_PathPickerSource;
+    Type m_PathPickerType;
     HelpBox m_PathWarningBox;
 
     IVisualElementScheduledItem m_UpdateControlsScheduledItem;
@@ -173,26 +189,31 @@ internal partial class BindingDataSourceView : BindableElement
             field.SetProperty(k_IsFieldConfiguredPropertyId, true);
             field.isDelayed = true;
             field.RegisterValueChangedCallback(OnFieldValueChanged);
-            m_DataSourcePathCompleter = new DataSourcePathCompleter(field);
-            // HACK: We pass the text field as the field to "edit" by the completer.
-            // When writing directly into the field (so not choosing an item from the auto-complete),
-            // it triggers a ChangeEvent<string>, which is picked up by the PropertyField to change
-            // the data inside the UXMLSerializedData. When choosing an item using the completer,
-            // the event is not sent, so we need to rely on the itemChosen API to be notified of it.
-            // Since we still need to go through the PropertyField, we fake a change event that will
-            // be picked up by the PropertyField.
-            // Changing the behaviour of the completer to send an event would break variable handling
-            // of the DimensionStyleFields.
-            m_DataSourcePathCompleter.ItemChosen += i =>
+            m_DataSourcePathPickerButton = new Button(ShowDataSourcePathPicker)
             {
-                var path = m_DataSourcePathCompleter.Results[i].propertyPath.ToString();
-                using (var evt = ChangeEvent<string>.GetPooled(path, path))
-                {
-                    var textField = m_DataSourcePathField.Q<TextField>();
-                    evt.elementTarget = textField;
-                    textField.SendEvent(evt);
-                }
+                tooltip = L10n.Tr("Select a path from the data source", null),
+                enabledSelf = false
             };
+            m_DataSourcePathPickerButton.AddToClassList(k_PathPickerButtonUssClassName);
+            m_DataSourcePathPickerButton.style.backgroundImage =
+                Background.FromTexture2D(EditorGUIUtility.FindTexture("Search Icon"));
+            field.Add(m_DataSourcePathPickerButton);
+
+            m_PathSuggestionButton = new Button(() => ApplyDataSourcePath(m_PathSuggestion));
+            m_PathSuggestionButton.AddToClassList(k_PathSuggestionUssClassName);
+            m_PathSuggestionPathLabel = new Label();
+            m_PathSuggestionPathLabel.AddToClassList(k_PathSuggestionUssClassName + "__path");
+            m_PathSuggestionTypeLabel = new Label();
+            m_PathSuggestionTypeLabel.AddToClassList(k_PathSuggestionUssClassName + "__type");
+            m_PathSuggestionButton.Add(m_PathSuggestionPathLabel);
+            m_PathSuggestionButton.Add(m_PathSuggestionTypeLabel);
+            m_PathSuggestionButton.style.display = DisplayStyle.None;
+            RegisterCallback<DetachFromPanelEvent>(_ => m_PathSuggestionButton.RemoveFromHierarchy());
+
+            field.RegisterCallback<InputEvent>(OnPathInput);
+            field.RegisterCallback<KeyDownEvent>(OnPathKeyDown, TrickleDown.TrickleDown);
+            field.RegisterCallback<FocusOutEvent>(_ =>
+                m_PathSuggestionItem = schedule.Execute(HidePathSuggestion).StartingIn(200));
         };
 
         m_PathWarningBox = this.Q<HelpBox>("PathWarningBox");
@@ -389,24 +410,23 @@ internal partial class BindingDataSourceView : BindableElement
     /// </summary>
     void UpdateControls()
     {
-        UpdateCompleter();
+        UpdateDataSourcePathPicker();
         UpdateWarningBox();
         UpdateTabsIndicators();
     }
 
-    void UpdateCompleter()
+    void UpdateDataSourcePathPicker()
     {
-        if (m_DataSourcePathCompleter == null || m_DataSourceObjectField == null || m_DataSourceTypeField == null
+        if (m_DataSourcePathPickerButton == null || m_DataSourceObjectField == null || m_DataSourceTypeField == null
             || m_DataSourcePathField?.Context?.element == null
             || m_DataSourcePathField?.boundProperty is not { isValid: true })
             return;
 
         var context = m_DataSourcePathField.Context;
 
-        m_DataSourcePathCompleter.Element = context.element;
-        m_DataSourcePathCompleter.BindingDataSourceObject =
-            GetDataSourceObjectValue() ?? GetInheritedDataSourceObject();
-        m_DataSourcePathCompleter.BindingDataSourceType = GetDataSourceTypeValue() ?? GetInheritedDataSourceType();
+        m_PathPickerElement = context.element;
+        m_PathPickerSource = UsesDataSourceObject ? GetDataSourceObjectValue() ?? GetInheritedDataSourceObject() : null;
+        m_PathPickerType = UsesDataSourceObject ? null : GetDataSourceTypeValue() ?? GetInheritedDataSourceType();
 
         var parentProperty = m_DataSourcePathField.boundProperty.Copy();
 
@@ -416,10 +436,132 @@ internal partial class BindingDataSourceView : BindableElement
         {
             var result = UxmlAssetUtilities.SynchronizePath(context, parentProperty.propertyPath, true);
 
-            m_DataSourcePathCompleter.Binding = result.attributeOwner as DataBinding;
+            m_PathPickerBinding = result.attributeOwner as DataBinding;
         }
 
-        m_DataSourcePathCompleter.UpdateResults(UsesDataSourceObject);
+        m_DataSourcePathPickerButton.SetEnabled(m_PathPickerSource != null || m_PathPickerType != null);
+    }
+
+    void ShowDataSourcePathPicker()
+    {
+        var provider = new DataSourcePathSearchProvider(m_PathPickerElement, m_PathPickerBinding, m_PathPickerSource, m_PathPickerType);
+        var query = provider.HasBinding ? $"{DataSourcePathSearchProvider.CompatibleToken}:true " : string.Empty;
+        var context = SearchService.CreateContext(provider, query);
+        var state = new SearchViewState(context)
+        {
+            title = k_DataSourcePathLabel,
+            queryBuilderEnabled = true,
+            hideTabs = true,
+            selectHandler = SelectDataSourcePath,
+            flags = SearchViewFlags.CompactView |
+                    SearchViewFlags.DisableBuilderModeToggle |
+                    SearchViewFlags.DisableInspectorPreview |
+                    SearchViewFlags.ObjectPicker
+        };
+        state.resultViewDescriptorList = new SearchResultViewDescriptorList(new[] { SearchListView.GetDescriptor() });
+        SearchService.ShowPicker(state);
+    }
+
+    void OnPathInput(InputEvent evt)
+    {
+        var text = evt.newData;
+        m_PathSuggestionItem?.Pause();
+        if (string.IsNullOrEmpty(text) || !m_DataSourcePathPickerButton.enabledSelf)
+        {
+            HidePathSuggestion();
+            return;
+        }
+
+        m_PathSuggestionItem = schedule.Execute(() => ShowPathSuggestion(text))
+            .StartingIn(k_PathSuggestionDelayMs);
+    }
+
+    void ShowPathSuggestion(string text)
+    {
+        var provider = new DataSourcePathSearchProvider(m_PathPickerElement, m_PathPickerBinding, m_PathPickerSource, m_PathPickerType);
+        if (!provider.TryFindClosest(text, k_PathSuggestionMaxVisits, out var path, out var type) || path == text)
+        {
+            HidePathSuggestion();
+            return;
+        }
+
+        m_PathSuggestion = path;
+        m_PathSuggestionPathLabel.text = path;
+        m_PathSuggestionTypeLabel.text = type != null ? "(" + type.Name + ")" : string.Empty;
+        m_PathSuggestionButton.style.display = DisplayStyle.Flex;
+        AlignPathSuggestion();
+    }
+
+    void AlignPathSuggestion()
+    {
+        var input = m_DataSourcePathField.Q<TextField>()?.Q(className: TextField.inputUssClassName);
+        var root = panel?.visualTree;
+        if (input == null || root == null || float.IsNaN(input.worldBound.x))
+            return;
+
+        if (m_PathSuggestionButton.parent != root)
+        {
+            for (var ancestor = this as VisualElement; ancestor != null; ancestor = ancestor.parent)
+            {
+                for (var i = 0; i < ancestor.styleSheets.count; i++)
+                {
+                    if (!m_PathSuggestionButton.styleSheets.Contains(ancestor.styleSheets[i]))
+                        m_PathSuggestionButton.styleSheets.Add(ancestor.styleSheets[i]);
+                }
+            }
+
+            root.Add(m_PathSuggestionButton);
+        }
+
+        var parent = root;
+
+        m_PathSuggestionButton.style.left = input.worldBound.x - parent.worldBound.x;
+        m_PathSuggestionButton.style.top = input.worldBound.yMax - parent.worldBound.y - 1;
+        m_PathSuggestionButton.style.width = input.worldBound.width;
+        m_PathSuggestionButton.BringToFront();
+    }
+
+    void HidePathSuggestion()
+    {
+        if (m_PathSuggestionButton != null)
+            m_PathSuggestionButton.style.display = DisplayStyle.None;
+    }
+
+    void OnPathKeyDown(KeyDownEvent evt)
+    {
+        if (m_PathSuggestionButton.style.display == DisplayStyle.None)
+            return;
+
+        if (evt.keyCode == KeyCode.Tab)
+        {
+            ApplyDataSourcePath(m_PathSuggestion);
+            evt.StopPropagation();
+        }
+        else if (evt.keyCode == KeyCode.Escape)
+        {
+            HidePathSuggestion();
+            evt.StopPropagation();
+        }
+    }
+
+    void SelectDataSourcePath(SearchItem item, bool cancelled)
+    {
+        if (cancelled)
+            return;
+
+        ApplyDataSourcePath(item?.data is PropertyPathInfo info ? info.propertyPath.ToString() : string.Empty);
+    }
+
+    void ApplyDataSourcePath(string path)
+    {
+        HidePathSuggestion();
+
+        // Setting the text does not send a ChangeEvent, which the PropertyField needs to update the UXML data.
+        var textField = m_DataSourcePathField.Q<TextField>();
+        using var evt = ChangeEvent<string>.GetPooled(textField.value, path);
+        evt.elementTarget = textField;
+        textField.SetValueWithoutNotify(path);
+        textField.SendEvent(evt);
     }
 
     void UpdateWarningBox()

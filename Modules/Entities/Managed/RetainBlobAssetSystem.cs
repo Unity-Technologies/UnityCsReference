@@ -94,6 +94,12 @@ namespace Unity.Entities
                 retainPtr.BlobAsset->Invalidate();
                 Memory.Unmanaged.Free(retainPtr.BlobAsset, Allocator.Persistent);
             }
+
+            // The World can outlive this system, and a new one must neither release nor free these again
+            EntityManager.RemoveComponent(m_RetainedBatchesQuery, new ComponentTypeSet(ComponentType.ReadWrite<RetainBlobAssets>(), ComponentType.ReadWrite<RetainBlobAssetBatchPtr>()));
+            EntityManager.RemoveComponent(m_RetainedBlobAssetsQuery, new ComponentTypeSet(ComponentType.ReadWrite<RetainBlobAssets>(), ComponentType.ReadWrite<RetainBlobAssetPtr>()));
+            EntityManager.RemoveComponent<RetainBlobAssetBatchPtr>(m_AllRetainedBatchesQuery);
+            EntityManager.RemoveComponent<RetainBlobAssetPtr>(m_AllRetainedBlobAssetsQuery);
         }
     }
 }

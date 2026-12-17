@@ -323,9 +323,6 @@ namespace UnityEditor
         // ------------------------------------
         void DrawTopSection(float topSectionHeight)
         {
-            // Bg
-            GUI.Label(new Rect(k_FrameWidth, 0, position.width - 2 * k_FrameWidth, topSectionHeight), "", EditorStyles.inspectorBig);
-
             float topmargin = 7;
             float margin = 11;
             float curY = topmargin;

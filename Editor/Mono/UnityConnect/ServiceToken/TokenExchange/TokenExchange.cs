@@ -26,6 +26,8 @@ namespace UnityEditor.Connect
             k_SerializationFailureMessage + "Payload that failed to deserialize: ";
         const string k_KeyMissingSerializationFailureMessage =
             k_SerializationFailureMessage + "Deserialized response does not contain the key: ";
+        const string k_ReleasedForReloadMessage =
+            "Token Exchange was cancelled because the scripting domain is reloading.";
 
         public async Task<string> GetServiceTokenAsync(
             string genesisToken,
@@ -71,35 +73,63 @@ namespace UnityEditor.Connect
 
             using (var exchangeRequest = CreateExchangeRequest(endpoint, postBytes))
             {
-                var exchangeTask = exchangeRequest.SendWebRequest();
+                var releasedForReload = false;
 
-                while (!exchangeRequest.isDone)
+                // The continuation never runs once the domain unloads, so release the native request synchronously.
+                AssemblyReloadEvents.AssemblyReloadCallback releaseForReload = () =>
                 {
-                    if (cancellationToken.IsCancellationRequested)
+                    releasedForReload = true;
+                    exchangeRequest.Abort();
+                    exchangeRequest.Dispose();
+                };
+
+                AddBeforeAssemblyReloadHandler(releaseForReload);
+
+                try
+                {
+                    var exchangeTask = exchangeRequest.SendWebRequest();
+
+                    while (!releasedForReload && !exchangeRequest.isDone)
                     {
-                        exchangeRequest.Abort();
-                        cancellationToken.ThrowIfCancellationRequested();
+                        if (cancellationToken.IsCancellationRequested)
+                        {
+                            exchangeRequest.Abort();
+                            cancellationToken.ThrowIfCancellationRequested();
+                        }
+
+                        await Task.Yield();
                     }
 
-                    await Task.Yield();
+                    if (releasedForReload)
+                        throw new OperationCanceledException(k_ReleasedForReloadMessage);
+
+                    await exchangeTask;
+
+                    VerifyTokenExchangeResponse(exchangeRequest);
+
+                    return new TokenExchangeResult(
+                        exchangeRequest.result.ToString(),
+                        exchangeRequest.error,
+                        exchangeRequest.responseCode.ToString(),
+                        exchangeRequest.downloadHandler.text);
                 }
-
-                await exchangeTask;
-
-                VerifyTokenExchangeResponse(exchangeRequest);
-
-                return new TokenExchangeResult(
-                    exchangeRequest.result.ToString(),
-                    exchangeRequest.error,
-                    exchangeRequest.responseCode.ToString(),
-                    exchangeRequest.downloadHandler.text);
+                finally
+                {
+                    RemoveBeforeAssemblyReloadHandler(releaseForReload);
+                }
             }
         }
 
         internal virtual string GetExchangeEndpoint()
             => UnityConnect.instance.GetConfigurationURL(CloudConfigUrl.ServicesGateway) + "/api/auth/v1/genesis-token-exchange/unity";
 
-        internal static UnityWebRequest CreateExchangeRequest(string endpoint, byte[] postBytes)
+        internal virtual void AddBeforeAssemblyReloadHandler(AssemblyReloadEvents.AssemblyReloadCallback handler)
+            => AssemblyReloadEvents.beforeAssemblyReload += handler;
+
+        internal virtual void RemoveBeforeAssemblyReloadHandler(AssemblyReloadEvents.AssemblyReloadCallback handler)
+            => AssemblyReloadEvents.beforeAssemblyReload -= handler;
+
+        internal virtual UnityWebRequest CreateExchangeRequest(string endpoint, byte[] postBytes)
         {
             var exchangeRequest = new UnityWebRequest(endpoint, UnityWebRequest.kHttpVerbPOST);
             exchangeRequest.uploadHandler = new UploadHandlerRaw(postBytes) { contentType = k_RequestContentType };

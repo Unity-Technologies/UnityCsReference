@@ -194,6 +194,31 @@ namespace UnityEditor.Networking
             return EncodingFor(contentType, bodyBytes, start, count).GetString(bodyBytes, start, count);
         }
 
+        // The first maxBytes bytes decoded as DecodeBody would, minus a character the cap cut in half.
+        public static string DecodeBodyPrefix(byte[] bodyBytes, int maxBytes, string contentType, out int bytesUsed)
+        {
+            var count = maxBytes > 0 ? Math.Min(maxBytes, bodyBytes.Length) : bodyBytes.Length;
+            var encoding = EncodingFromBom(bodyBytes, 0, bodyBytes.Length, out var bomLength)
+                ?? EncodingFor(contentType, bodyBytes, 0, bodyBytes.Length);
+            if (count <= bomLength)
+            {
+                bytesUsed = 0;
+                return string.Empty;
+            }
+
+            var length = count - bomLength;
+            if (count < bodyBytes.Length)
+            {
+                // A cut character flushes as an extra U+FFFD, so the whole-character end decodes to wholeChars.
+                var wholeChars = encoding.GetDecoder().GetCharCount(bodyBytes, bomLength, length, false);
+                while (length > 0 && encoding.GetCharCount(bodyBytes, bomLength, length) != wholeChars)
+                    --length;
+            }
+
+            bytesUsed = bomLength + length;
+            return encoding.GetString(bodyBytes, bomLength, length);
+        }
+
         static readonly byte[] k_Utf8Bom = { 0xEF, 0xBB, 0xBF };
         static readonly byte[] k_Utf32LittleEndianBom = { 0xFF, 0xFE, 0x00, 0x00 };
         static readonly byte[] k_Utf32BigEndianBom = { 0x00, 0x00, 0xFE, 0xFF };

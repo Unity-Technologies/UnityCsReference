@@ -89,7 +89,8 @@ namespace UnityEngine.UIElements
         /// Adds an event handler to the instance.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp) through
+        /// RegisterCallback or RegisterCallbackOnce, this method replaces that registration.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         /// </remarks>
@@ -108,8 +109,8 @@ namespace UnityEngine.UIElements
         /// The event handler is automatically unregistered after it has been invoked exactly once.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp)
-        /// and hasn't been invoked yet, this method has no effect.
+        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp) through
+        /// RegisterCallback or RegisterCallbackOnce, this method replaces that registration.
         /// </remarks>
         /// <seealso cref="PropagationPhase"/>
         /// <seealso cref="CallbackEventHandler.RegisterCallback"/>
@@ -135,7 +136,8 @@ namespace UnityEngine.UIElements
         /// Adds an event handler to the instance.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp) through
+        /// RegisterCallback or RegisterCallbackOnce, this method replaces that registration.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         /// </remarks>
@@ -158,8 +160,8 @@ namespace UnityEngine.UIElements
         /// The event handler is automatically unregistered after it has been invoked exactly once.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp)
-        /// and hasn't been invoked yet, this method has no effect.
+        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp) through
+        /// RegisterCallback or RegisterCallbackOnce, this method replaces that registration.
         /// </remarks>
         /// <seealso cref="PropagationPhase"/>
         /// <seealso cref="CallbackEventHandler.RegisterCallback"/>
@@ -178,7 +180,8 @@ namespace UnityEngine.UIElements
         /// Adds an event handler to the instance.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp) through
+        /// RegisterCallback or RegisterCallbackOnce, this method replaces that registration.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         /// </remarks>
@@ -195,7 +198,8 @@ namespace UnityEngine.UIElements
         /// Adds an event handler to the instance.
         /// </summary>
         /// <remarks>
-        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp), this method has no effect.
+        /// If the event handler is already registered for the same phase (either TrickleDown or BubbleUp) through
+        /// RegisterCallback or RegisterCallbackOnce, this method replaces that registration.
         ///
         /// Refer to the [[wiki:UIE-Events-Handling|Handle event callbacks and value changes]] manual page for more information and examples.
         /// </remarks>

@@ -548,9 +548,9 @@ namespace UnityEditor
 
         private static Type GetScriptTypeFromProperty(SerializedProperty property)
         {
-            var targetType = property.serializedObject.GetTargetType();
-            if (targetType != null)
-                return targetType;
+            var rootType = property.serializedObject.GetPropertyPathRootType();
+            if (rootType != null)
+                return rootType;
 
             // Fallback in case the targetObject has been destroyed but the property is still valid.
             SerializedProperty scriptProp = property.serializedObject.FindProperty("m_Script");

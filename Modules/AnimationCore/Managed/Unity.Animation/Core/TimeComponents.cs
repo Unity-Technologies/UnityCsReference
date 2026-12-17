@@ -15,12 +15,14 @@ namespace Unity.Animations
     /// Options for the play state of a timer: stopped, paused, or playing.
     /// </summary>
     /// <remarks>
-    /// The distinction between Stopped and Paused is important regarding clip markup gathering :
-    ///- If the timer state transitions from Paused to Playing at time t, we don't want to gather
-    ///  markups located exactly at time t, since they were gathered previously when the timer
-    ///  was paused at time t.
-    ///- If the timer state transitions from Stopped to Playing at time t, we want to gather
-    ///  markups located exactly at time t, since they were not gathered previously.
+    /// A stopped timer and a paused timer don't advance. The difference between <see cref="Stopped"/> and
+    /// <see cref="Paused"/> matters when you gather animation events with
+    /// <see cref="AnimationEventUtility.GatherAnimationEvents(ref Clip, in TimerState, NativeList{GatheredAnimationEvent})"/>:
+    ///
+    ///- If the timer goes from paused to playing at time t, the animation events at exactly time t aren't gathered,
+    ///  because they were gathered when the timer paused at time t.
+    ///- If the timer goes from stopped to playing at time t, the animation events at exactly time t are gathered,
+    ///  because they weren't gathered before.
     /// </remarks>
     public enum TimeControlState
     {
@@ -127,7 +129,7 @@ namespace Unity.Animations
         // The timer was rewound or jumped since the last update, so that the next update starts from a reset time
         internal byte Reset;
 
-        // The last update started from a reset time, so that the gatherers include the markups at the previous time
+        // The last update started from a reset time, so the gatherers include the animation events at that time
         internal byte WasReset;
 
         /// <summary>

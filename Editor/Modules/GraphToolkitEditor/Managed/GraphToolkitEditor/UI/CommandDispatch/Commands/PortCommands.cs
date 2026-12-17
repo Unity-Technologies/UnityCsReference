@@ -5,6 +5,7 @@
 using System.Collections.Generic;
 using JetBrains.Annotations;
 using Unity.CSO;
+using UnityEditor;
 
 namespace Unity.GraphToolkit.Editor
 {
@@ -14,16 +15,11 @@ namespace Unity.GraphToolkit.Editor
     [UnityRestricted]
     internal class ExpandPortCommand : ModelCommand<PortModel, bool>
     {
-        const string k_CollapseUndoStringSingular = "Collapse Port";
-        const string k_CollapseUndoStringPlural = "Collapse Ports";
-        const string k_ExpandUndoStringSingular = "Expand Port";
-        const string k_ExpandUndoStringPlural = "Expand Ports";
-
         /// <summary>
         /// Initializes a new instance of the <see cref="CollapseNodeCommand"/> class.
         /// </summary>
         public ExpandPortCommand()
-            : base(k_CollapseUndoStringSingular) { }
+            : base(L10n.Tr("Collapse Port", null)) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ExpandPortCommand"/> class.
@@ -32,11 +28,11 @@ namespace Unity.GraphToolkit.Editor
         /// <param name="ports">The ports to expand or collapse.</param>
         /// <param name="recursive">Whether the expandable descendants of the ports are also expanded or collapsed.</param>
         public ExpandPortCommand(bool expand, IReadOnlyList<PortModel> ports, bool recursive = false)
-            : base(expand ? k_ExpandUndoStringSingular : k_CollapseUndoStringSingular, expand ? k_ExpandUndoStringPlural : k_CollapseUndoStringPlural, expand, ports)
+            : base(expand ? L10n.Tr("Expand Port", null) : L10n.Tr("Collapse Port", null), expand ? L10n.Tr("Expand Ports", null) : L10n.Tr("Collapse Ports", null), expand, ports)
         {
             Recursive = recursive;
             if (recursive)
-                UndoString = expand ? k_ExpandUndoStringPlural : k_CollapseUndoStringPlural;
+                UndoString = expand ? L10n.Tr("Expand Ports", null) : L10n.Tr("Collapse Ports", null);
         }
 
         /// <summary>

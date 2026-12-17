@@ -5,3 +5,6 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("Unity.ProjectAuditorRules.EditorTests")]
+
+// Temporary: only until AnalysisContext.CreateOverride is made public
+[assembly: InternalsVisibleTo("Unity.VisualEffectGraph.Editor")]

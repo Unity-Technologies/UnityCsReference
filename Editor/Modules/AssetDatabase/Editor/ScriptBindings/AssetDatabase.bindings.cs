@@ -120,6 +120,7 @@ namespace UnityEditor
     [NativeHeader("Editor/Modules/AssetDatabase/Editor/ScriptBindings/AssetDatabase.bindings.h")]
     [NativeHeader("NativeKernel/Core/PreventExecutionInState.h")]
     [NativeHeader("Editor/Modules/AssetDatabase/Editor/Public/AssetDatabasePreventExecution.h")]
+    [NativeHeader("Editor/Modules/AssetDatabase/Editor/Public/AssetBlockTesting.h")]
     [NativeHeader("Editor/Modules/AssetDatabase/Editor/V2/AssetDatabaseProfiler.h")]
     [NativeHeader("Editor/Modules/AssetPackageEditor/AssetPackage.h")]
     [NativeHeader("Editor/Src/VersionControl/VC_bindings.h")]
@@ -158,6 +159,13 @@ namespace UnityEditor
         [FreeFunction("AssetDatabase::GetConstantGUIDsOutsideReservedRules")]
         [PreventExecutionInState(AssetDatabasePreventExecution.kCodeReload, PreventExecutionSeverity.PreventExecution_ManagedException, kPreventExecutionDuringCodeReloadHowToFixMsg)]
         extern internal static string[] GetConstantGUIDsOutsideReservedRules();
+
+        // Test seams for asset blocking.
+        [FreeFunction("AssetDatabase::GetAssetBlockSnapshotHashForTesting")]
+        extern internal static string GetAssetBlockSnapshotHashForTesting();
+
+        [FreeFunction("AssetDatabase::GetNativePluginPathsForTesting")]
+        extern internal static string[] GetNativePluginPathsForTesting();
 
         // returns true if the folder is known by the asset database
         // rootFolder is true if the path is a registered root folder

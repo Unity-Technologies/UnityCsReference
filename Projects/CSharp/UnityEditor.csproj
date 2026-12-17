@@ -11155,14 +11155,8 @@
     <Compile Include="..\..\Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\BindingWindow.cs">
       <Link>Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\BindingWindow.cs</Link>
     </Compile>
-    <Compile Include="..\..\Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\DataSourcePathCompleter.cs">
-      <Link>Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\DataSourcePathCompleter.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\PropertyPathInfoDetailsView.cs">
-      <Link>Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\PropertyPathInfoDetailsView.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\PropertyPathInfoViewItem.cs">
-      <Link>Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\PropertyPathInfoViewItem.cs</Link>
+    <Compile Include="..\..\Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\DataSourcePathSearchProvider.cs">
+      <Link>Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\DataSourcePathSearchProvider.cs</Link>
     </Compile>
     <Compile Include="..\..\Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\ShowOnlyCompatibleResultsToggle.cs">
       <Link>Editor\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\ShowOnlyCompatibleResultsToggle.cs</Link>
@@ -12201,6 +12195,9 @@
     </Compile>
     <Compile Include="..\..\Editor\Mono\AssetPipeline\AssemblyDefinitionReferenceImporter.cs">
       <Link>Editor\Mono\AssetPipeline\AssemblyDefinitionReferenceImporter.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Editor\Mono\AssetPipeline\AssetComplianceTesting.bindings.cs">
+      <Link>Editor\Mono\AssetPipeline\AssetComplianceTesting.bindings.cs</Link>
     </Compile>
     <Compile Include="..\..\Editor\Mono\AssetPipeline\AssetImportCallbackDispatch.cs">
       <Link>Editor\Mono\AssetPipeline\AssetImportCallbackDispatch.cs</Link>
@@ -13273,6 +13270,9 @@
     <Compile Include="..\..\Editor\Mono\GUI\EditorGUIContents.cs">
       <Link>Editor\Mono\GUI\EditorGUIContents.cs</Link>
     </Compile>
+    <Compile Include="..\..\Editor\Mono\GUI\EditorGUIDropdownMenu.cs">
+      <Link>Editor\Mono\GUI\EditorGUIDropdownMenu.cs</Link>
+    </Compile>
     <Compile Include="..\..\Editor\Mono\GUI\EditorGUIInternal.cs">
       <Link>Editor\Mono\GUI\EditorGUIInternal.cs</Link>
     </Compile>
@@ -14334,6 +14334,9 @@
     </Compile>
     <Compile Include="..\..\Editor\Mono\Inspector\MinMaxGradientPropertyDrawer.cs">
       <Link>Editor\Mono\Inspector\MinMaxGradientPropertyDrawer.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Editor\Mono\Inspector\MissingTypeComponentEditor.cs">
+      <Link>Editor\Mono\Inspector\MissingTypeComponentEditor.cs</Link>
     </Compile>
     <Compile Include="..\..\Editor\Mono\Inspector\ModelInspector.cs">
       <Link>Editor\Mono\Inspector\ModelInspector.cs</Link>
@@ -18042,7 +18045,7 @@
     </Compile>
     <Reference Include="..\..\artifacts\UnityEditor.MSBuild.dll\Release\UnityEditor.MSBuild.dll" />
     <Reference Include="..\..\artifacts\Unity.BuildService.dll\Release\Unity.BuildService.dll" />
-    <Reference Include="..\..\artifacts\Stevedore\msbu-tools_bbf2\managed\Unity.ScriptUpdater.Common.dll" />
+    <Reference Include="..\..\artifacts\Stevedore\msbu-tools_31c8\managed\Unity.ScriptUpdater.Common.dll" />
     <Reference Include="..\..\artifacts\AsmDefToCSProjLib.dll\Release\AsmDefToCSProjLib.dll" />
     <Reference Include="..\..\External\Unity.Cecil\builds\lib\net40\Unity.Cecil.dll" />
     <Reference Include="..\..\External\ExCSS\builds\builds\lib\netstandard2.0\ExCSS.Unity.dll" />

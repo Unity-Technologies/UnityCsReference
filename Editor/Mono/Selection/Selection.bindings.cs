@@ -53,6 +53,7 @@ namespace UnityEditor
             [NativeMethod("GetActiveTransform", true)]
             get;
             [NativeMethod("SetActiveObject", true)]
+            [param: AcceptsDataComponent]
             set;
         }
 
@@ -69,6 +70,7 @@ namespace UnityEditor
             [NativeMethod("GetActiveGO", true)]
             get;
             [NativeMethod("SetActiveObject", true)]
+            [param: AcceptsDataComponent]
             set;
         }
 
@@ -78,6 +80,7 @@ namespace UnityEditor
             [NativeMethod("GetActiveObject", true)]
             get;
             [NativeMethod("SetActiveObject", true)]
+            [param: AcceptsDataComponent]
             set;
         }
 
@@ -218,7 +221,7 @@ namespace UnityEditor
         }
 
         [NativeMethod("SetActiveObjectWithContextInternal", true)]
-        extern public static void SetActiveObjectWithContext(Object obj, Object context);
+        extern public static void SetActiveObjectWithContext([AcceptsDataComponent] Object obj, [AcceptsDataComponent] Object context);
 
         // Allows for fine grained control of the selection type using the [[SelectionMode]] bitmask.
         [NativeMethod("GetTransformSelection", true)]

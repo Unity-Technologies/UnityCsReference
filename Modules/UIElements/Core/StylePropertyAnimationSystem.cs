@@ -696,6 +696,9 @@ namespace UnityEngine.UIElements
                     // property in the after-change style, then:
                     if (SameFunc(endValue, running.style[index].endValue))
                     {
+                        // Equal values can still differ by authored unit (90deg and 0.25turn), so keep the
+                        // running timing but take the new end value, which the computed style gets on completion.
+                        running.style[index].endValue = style.endValue;
                         return false;
                     }
 
@@ -1927,6 +1930,17 @@ namespace UnityEngine.UIElements
                     durationOverride, delay, iterationCount, direction);
                 binder.SampleClip(clip, sampleTime);
             }
+
+            public void SamplePaused()
+            {
+                if (clip == null || binder == null || !isPaused)
+                    return;
+                if (isPreviewing)
+                    return;
+
+                binder.SampleClip(clip, ComputeClipSampleTime(pausedElapsed, clipLength,
+                    durationOverride, delay, iterationCount, direction));
+            }
         }
 
         // durationOverride == 0 samples across the clip's intrinsic length (unlike CSS, where 0s is instant).
@@ -2318,6 +2332,9 @@ namespace UnityEngine.UIElements
                     {
                         binder.ClearBindings();
                         binder.IncrementBoundElementsStyleVersion();
+                        // Update() never samples paused survivors, so re-seed their held values here.
+                        for (int k = 0; k < result.Count; k++)
+                            result[k].SamplePaused();
                         break;
                     }
                 }

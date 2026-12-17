@@ -2,8 +2,8 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
-using Unity.Scripting.LifecycleManagement;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine.Bindings;
 using UnityEngine.UIElements.StyleSheets;
 using UnityEngine.UIElements.StyleSheets.Syntax;
@@ -16,9 +16,7 @@ namespace UnityEngine.UIElements
         // UniqueStyleString id for the variable name; lets TryFindVariable compare ints
         // instead of running string equality on every backward-scan step.
         public readonly int nameId;
-        // Identity hash combining nameId + sheet + handles, precomputed at construction
-        // so StyleVariableContext can dedup and order-hash without re-hashing per Add and
-        // without a parallel hash list.
+        // Precomputed from nameId, sheet, handles and tier. Not unique: different declarations can collide.
         public readonly int hash;
         public readonly StyleSheet sheet;
         public readonly StyleValueHandle[] handles;
@@ -26,6 +24,9 @@ namespace UnityEngine.UIElements
         // the asset (a plain USS imported by a theme carries the theme's tier here even though the
         // sheet itself is Default). Editor authoring code keys "theme content" off this.
         public readonly StyleSheetPriority tier;
+        // Mixed independently of hash, so declarations that collide on hash still tell contexts apart.
+        // Declared last so it fills tier's padding: the struct stays 32 bytes under sequential layout.
+        public readonly int secondaryHash;
 
         // Recovered from nameId via UniqueStyleString's id→string table; kept as a
         // computed property for inspector / authoring callers that still want the name.
@@ -39,14 +40,33 @@ namespace UnityEngine.UIElements
             this.sheet = sheet;
             this.handles = handles;
             this.tier = tier;
+            var sheetHash = sheet.GetHashCode();
+            var handlesHash = handles.GetHashCode();
             unchecked
             {
                 int h = nameId;
-                h = (h * 397) ^ sheet.GetHashCode();
-                h = (h * 397) ^ handles.GetHashCode();
+                h = (h * 397) ^ sheetHash;
+                h = (h * 397) ^ handlesHash;
                 h = (h * 397) ^ (int)tier;
-                this.hash = h;
+                hash = h;
+
+                var s = (uint)handlesHash * 0x85EBCA77u ^ (uint)sheetHash * 0xC2B2AE3Du ^
+                    (uint)nameId * 0x27D4EB2Fu ^ (uint)tier;
+                s = (s ^ (s >> 15)) * 0x2C1B3C6Du;
+                secondaryHash = (int)(s ^ (s >> 16));
             }
+        }
+
+        internal StyleVariable(int nameId, StyleSheet sheet, StyleValueHandle[] handles, StyleSheetPriority tier, int hash)
+            : this(nameId, sheet, handles, tier)
+        {
+            this.hash = hash;
+        }
+
+        public bool IsSameDeclaration(in StyleVariable other)
+        {
+            return hash == other.hash && nameId == other.nameId && tier == other.tier &&
+                ReferenceEquals(handles, other.handles) && ReferenceEquals(sheet, other.sheet);
         }
 
         public override int GetHashCode() => hash;
@@ -62,6 +82,7 @@ namespace UnityEngine.UIElements
         internal const int k_ScansBeforeIndexing = 8;
 
         private int m_VariableHash;
+        private int m_SecondaryVariableHash;
         private List<StyleVariable> m_Variables;
         private List<int> m_SortedHash;
         private Dictionary<int, int> m_IndexByNameId;
@@ -72,58 +93,79 @@ namespace UnityEngine.UIElements
 
         internal bool isIndexed => m_IndexByNameIdValid;
 
+        internal IReadOnlyList<int> sortedHashes => m_SortedHash;
+
+        // Reversible and order-sensitive; the secondary multiplier is odd so the term keeps every bit of the hash.
+        void ToggleOrderTerms(int index, in StyleVariable sv)
+        {
+            unchecked
+            {
+                m_VariableHash ^= (index + 1) * sv.hash;
+                m_SecondaryVariableHash ^= (2 * index + 1) * sv.secondaryHash;
+            }
+        }
+
         public void Add(StyleVariable sv)
         {
             var hash = sv.hash;
-            int ComputeOrderSensitiveHash(int index)
-            {
-                unchecked
-                {
-                    // This needs to be reversible and order-sensitive. We use (index + 1) to avoid multiplying by 0.
-                    return (index + 1) * hash;
-                }
-            }
 
             // Avoid duplicates. Otherwise the variable context explodes as hierarchy gets deeper.
             var hashIndex = m_SortedHash.BinarySearch(hash);
             if (hashIndex >= 0)
             {
                 // UUM-32738: if the variable is already there, we need to move it to the end.
-                // Reading via a Span avoids the 24B struct copy that List<T>.this[int] does on
-                // every read; the span is only used to locate the duplicate and we break out
-                // before any mutation, so it never goes stale.
+                // Reading via a Span avoids the struct copy that List<T>.this[int] does on
+                // every read; every span read happens before RemoveAt, so it never goes stale.
                 var span = NoAllocHelpers.CreateReadOnlySpan(m_Variables);
 
                 // The new variable is already at the end. Nothing to update.
                 var variableIndex = span.Length - 1;
-                if (span[variableIndex].hash == hash)
+                if (span[variableIndex].IsSameDeclaration(sv))
                     return;
 
                 // Look for the variable starting from the end. If this is a variable that gets redefined a lot,
                 // it has more chances to be near the end.
                 for (variableIndex--; variableIndex >= 0; variableIndex--)
-                    if (span[variableIndex].hash == hash)
-                    {
-                        // Found the variable: Remove it and let it be re-added at the end.
-                        m_VariableHash ^= ComputeOrderSensitiveHash(variableIndex);
-                        unchecked
-                        {
-                            for (int i = variableIndex + 1; i < span.Length; i++)
-                            {
-                                var shiftedHash = span[i].hash;
-                                m_VariableHash ^= (i + 1) * shiftedHash ^ i * shiftedHash;   // entry shifts down one slot
-                            }
-                        }
-                        m_Variables.RemoveAt(variableIndex);
+                {
+                    if (span[variableIndex].IsSameDeclaration(sv))
                         break;
+                }
+
+                if (variableIndex >= 0)
+                {
+                    // Found the variable: Remove it and let it be re-added at the end.
+                    ToggleOrderTerms(variableIndex, span[variableIndex]);
+                    int shiftTerms = 0;
+                    int secondaryShiftTerms = 0;
+                    unchecked
+                    {
+                        for (int i = variableIndex + 1; i < span.Length; i++)
+                        {
+                            // Entry shifts down a slot: (i + 1) * h -> i * h and (2i + 1) * h2 -> (2i - 1) * h2.
+                            ref readonly var shifted = ref span[i];
+                            var h = shifted.hash;
+                            var ih = i * h;
+                            shiftTerms ^= (ih + h) ^ ih;
+                            var h2 = shifted.secondaryHash;
+                            var twoIh2 = 2 * i * h2;
+                            secondaryShiftTerms ^= (twoIh2 + h2) ^ (twoIh2 - h2);
+                        }
                     }
+                    m_VariableHash ^= shiftTerms;
+                    m_SecondaryVariableHash ^= secondaryShiftTerms;
+                    m_Variables.RemoveAt(variableIndex);
+                }
+                else
+                {
+                    m_SortedHash.Insert(hashIndex, hash);   // hash collision: one entry per variable
+                }
             }
             else
             {
                 m_SortedHash.Insert(~hashIndex, hash);
             }
 
-            m_VariableHash ^= ComputeOrderSensitiveHash(m_Variables.Count);
+            ToggleOrderTerms(m_Variables.Count, sv);
             m_Variables.Add(sv);
             InvalidateIndex();
         }
@@ -135,6 +177,7 @@ namespace UnityEngine.UIElements
                 Debug.Assert(m_Variables.Count == 0);
 
                 m_VariableHash = other.m_VariableHash;
+                m_SecondaryVariableHash = other.m_SecondaryVariableHash;
                 m_Variables.AddRange(other.m_Variables);
                 m_SortedHash.AddRange(other.m_SortedHash);
                 InvalidateIndex();
@@ -147,6 +190,7 @@ namespace UnityEngine.UIElements
             {
                 m_Variables.Clear();
                 m_VariableHash = 0;
+                m_SecondaryVariableHash = 0;
                 m_SortedHash.Clear();
                 InvalidateIndex();
             }
@@ -163,6 +207,7 @@ namespace UnityEngine.UIElements
         {
             m_Variables = new List<StyleVariable>(other.m_Variables);
             m_VariableHash = other.m_VariableHash;
+            m_SecondaryVariableHash = other.m_SecondaryVariableHash;
             m_SortedHash = new List<int>(other.m_SortedHash);
         }
 
@@ -229,9 +274,9 @@ namespace UnityEngine.UIElements
             m_IndexByNameIdValid = true;
         }
 
-        public int GetVariableHash()
+        public long GetVariableHash()
         {
-            return m_VariableHash;
+            return ((long)m_VariableHash << 32) | (uint)m_SecondaryVariableHash;
         }
     }
 

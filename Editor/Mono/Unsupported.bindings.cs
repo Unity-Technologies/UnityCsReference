@@ -159,13 +159,13 @@ namespace UnityEditor
         public static extern void DuplicateGameObjectsUsingPasteboard();
 
         [FreeFunction]
-        public static extern bool CopyComponentToPasteboard(Component component);
+        public static extern bool CopyComponentToPasteboard([AcceptsDataComponent] Component component);
 
         [FreeFunction]
         public static extern bool PasteComponentFromPasteboard(GameObject go);
 
         [FreeFunction]
-        public static extern bool PasteComponentValuesFromPasteboard(Component component);
+        public static extern bool PasteComponentValuesFromPasteboard([AcceptsDataComponent] Component component);
 
         [FreeFunction("UnityEditor::StateMachineTransitionCopyPaste::HasParametersInPasteboard")]
         public static extern bool HasStateMachineTransitionDataInPasteboard();

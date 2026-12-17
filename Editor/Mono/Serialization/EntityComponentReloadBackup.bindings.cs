@@ -7,9 +7,8 @@ using UnityEngine.Bindings;
 
 namespace UnityEditor
 {
-    // A data component whose type is missing after a domain reload, kept as a missing type backup until the type
-    // returns. The fields of ManagedReferenceMissingType without the reference id: a GameObject has at most one
-    // component of a type.
+    // A data component whose type is missing, which a MissingTypeComponent holds until the type returns. The fields of
+    // ManagedReferenceMissingType without the reference id: a GameObject has at most one component of a type.
     // Must match the declaration in EntityComponentReloadBackup.h.
     [NativeHeader("Runtime/Mono/SerializationBackend_DirectMemoryAccess/EntityComponentReloadBackup.h")]
     internal readonly struct DataComponentMissingType
@@ -42,5 +41,9 @@ namespace UnityEditor
 
         [FreeFunction("EntityComponentReloadBackup::GetDataComponentsWithMissingTypes")]
         internal static extern DataComponentMissingType[] GetDataComponentsWithMissingTypes(GameObject gameObject);
+
+        // The data component one MissingTypeComponent holds; an empty className when the id names none.
+        [FreeFunction("EntityComponentReloadBackup::GetMissingDataComponent")]
+        internal static extern DataComponentMissingType GetMissingDataComponent(EntityId missingTypeComponent);
     }
 }

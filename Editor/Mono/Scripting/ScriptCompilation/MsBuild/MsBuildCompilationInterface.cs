@@ -116,5 +116,11 @@ namespace UnityEditor.Scripting.ScriptCompilation.MsBuild
         {
             Instance.SetAllScripts(allScripts);
         }
+
+        [RequiredByNativeCode]
+        public static void LogAssemblyDefinitionReferencesWithMissingAssembliesMsBuild()
+        {
+            Instance.LogAssemblyDefinitionReferencesWithMissingAssemblies();
+        }
     }
 }

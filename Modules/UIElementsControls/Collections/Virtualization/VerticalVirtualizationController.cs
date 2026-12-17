@@ -512,7 +512,7 @@ namespace UnityEngine.UIElements
             }
 
             if (m_EmptyRows.parent == null)
-                viewport.Add(m_EmptyRows);
+                viewport.Insert(viewport.IndexOf(m_ScrollView.contentContainer) + 1, m_EmptyRows);
 
             var pixelAlignedItemHeight = GetExpectedItemHeight(-1);
             var itemCount = Mathf.FloorToInt(backgroundFillHeight / pixelAlignedItemHeight) + 1;
