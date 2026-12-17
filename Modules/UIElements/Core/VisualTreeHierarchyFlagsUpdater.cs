@@ -153,8 +153,14 @@ namespace UnityEngine.UIElements
     /// </summary>
     internal class VisualTreeWorldSpaceHierarchyFlagsUpdater : VisualTreeHierarchyFlagsUpdater
     {
+        // A filter or render hint change can start or stop the render texture that flattens the children's 3D bounds.
+        private const VersionChangeType RenderTextureMayHaveChanged = VersionChangeType.Repaint | VersionChangeType.RenderHints;
+
         public override void OnVersionChanged(VisualElement ve, VersionChangeType versionChangeType)
         {
+            if ((versionChangeType & RenderTextureMayHaveChanged) != 0)
+                DirtyBounds3DIfFlatteningChanged(ve);
+
             if ((versionChangeType & AnythingChanged) == 0)
                 return;
 
@@ -225,6 +231,18 @@ namespace UnityEngine.UIElements
                 flags &= ~VisualElementTransformFlags.LocalBoundsWithoutNested3DDirty;
 
             DirtyParentHierarchy(ve.hierarchy.parent, flags);
+        }
+
+        private static void DirtyBounds3DIfFlatteningChanged(VisualElement ve)
+        {
+            if (!ve.needs3DBounds)
+                return;
+
+            bool flattened = (ve.transformFlags & VisualElementTransformFlags.Bounds3DFlattenChildren) != 0;
+            if (ve.useRenderTexture == flattened)
+                return;
+
+            DirtyParentHierarchy(ve, VisualElementTransformFlags.LocalBounds3DDirty | VisualElementTransformFlags.LocalBoundsWithoutNested3DDirty);
         }
 
         private static void DirtyParentHierarchy(VisualElement ve, VisualElementTransformFlags flags)

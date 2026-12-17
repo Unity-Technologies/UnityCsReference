@@ -1112,7 +1112,7 @@ namespace Unity.Collections
                 return new UnsafeText(0, allocator);
             }
 
-            var end = fs.TrimEndIndex();
+            var end = fs.TrimEndIndex(trimRunes);
             var lengthInBytes = end - start;
             var result = new UnsafeText(lengthInBytes, allocator);
             result.Append(fs.GetUnsafePtr() + start, lengthInBytes);
@@ -1135,7 +1135,7 @@ namespace Unity.Collections
                 return new NativeText(0, allocator);
             }
 
-            var end = fs.TrimEndIndex();
+            var end = fs.TrimEndIndex(trimRunes);
             var lengthInBytes = end - start;
             var result = new NativeText(lengthInBytes, allocator);
             result.Append(fs.GetUnsafePtr() + start, lengthInBytes);

@@ -190,7 +190,7 @@ namespace UnityEngine.UIElements
         {
         }
 
-        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
+        [VisibleToOtherModules("UnityEditor.UIBuilderModule", "UnityEditor.UIToolkitAuthoringModule")]
         internal virtual bool EqualsCurrentValue(TValueType v) => EqualityComparer<TValueType>.Default.Equals(m_Value, v);
 
         internal virtual TValueType GetValueBeforeChange() => m_Value;

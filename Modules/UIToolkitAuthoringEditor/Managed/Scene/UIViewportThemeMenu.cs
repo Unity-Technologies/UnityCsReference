@@ -21,6 +21,7 @@ sealed partial class UIViewportThemeMenu : VisualElement
 
     PanelSettings m_PanelSettings;
     ThemeStyleSheet m_SelectedTheme;
+    bool m_IsSetUp;
 
     public event Action<ThemeStyleSheet> ThemeSelected;
 
@@ -30,6 +31,7 @@ sealed partial class UIViewportThemeMenu : VisualElement
         set
         {
             m_PanelSettings = value;
+            m_IsSetUp = true;
             RebuildMenu();
             UpdateResetButtonState();
         }
@@ -82,6 +84,7 @@ sealed partial class UIViewportThemeMenu : VisualElement
         m_Menu.menu.ClearItems();
         m_Menu.text = string.Empty;
         m_ResetButton.style.display = DisplayStyle.None;
+        m_IsSetUp = false;
         m_PanelSettings = null;
         m_SelectedTheme = null;
     }
@@ -139,7 +142,7 @@ sealed partial class UIViewportThemeMenu : VisualElement
 
     void OnThemeFilesChanged()
     {
-        if (m_PanelSettings == null)
+        if (!m_IsSetUp)
             return;
 
         // If the selected theme asset was deleted it becomes a fake-null (a non-null C# reference

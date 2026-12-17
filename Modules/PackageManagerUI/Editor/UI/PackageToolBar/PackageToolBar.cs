@@ -129,7 +129,7 @@ namespace UnityEditor.PackageManager.UI.Internal
                 new PackageToolBarSimpleButton(new UpdateAction(m_OperationDispatcher, m_Application, m_PackageDatabase, m_PageManager)),
                 new PackageToolBarSimpleButton(new LocateAction(m_Application)),
                 new PackageToolBarSimpleButton(new SignInAction(m_UnityConnect, m_Application)),
-                new PackageToolBarSimpleButton(new ExportAction(m_ModalManager, m_UnityConnect)),
+                new PackageToolBarSimpleButton(new ExportAction(m_ModalManager)),
                 new PackageToolBarSimpleButton(new AddAction(m_OperationDispatcher, m_Application, m_PackageDatabase)),
                 new LegacyFormatDropdownButton(m_OperationDispatcher, m_AssetStoreDownloadManager, m_UnityConnect, m_Application),
                 new ManageDropdownButton(m_Application, m_UpmCache, m_PackageManagerPrefs, m_PackageDatabase, m_OperationDispatcher, m_PageManager)

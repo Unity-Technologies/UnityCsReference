@@ -18,7 +18,7 @@ namespace Unity.Multiplayer.PlayMode.Editor
         internal const string k_TryButtonName = "scenario-recommendation-try-button";
 
         static readonly string k_ConvertedScenarioBaseName = L10n.Tr("Multiplayer Play Mode", null);
-        static readonly string k_MessageText = L10n.Tr("Multiplayer Play Mode will be leaving in Unity 7.1. The replacement solution is Play Mode Scenarios. You can convert your current configuration to a scenario and continue testing multiplayer in the editor.", null);
+        static readonly string k_MessageText = L10n.Tr("Multiplayer Play Mode is being phased out and will be removed in a future version of Unity. The replacement solution is Play Mode Scenarios. You can convert your current configuration to a scenario and continue testing multiplayer in the editor.", null);
         internal static readonly string k_TryScenariosLabel = L10n.Tr("Use Play Mode Scenarios", null);
         internal const string k_LearnMoreLinkName = "scenario-recommendation-learn-more-link";
         internal const string k_LearnMoreLinkClass = "scenario-recommendation__learn-more";

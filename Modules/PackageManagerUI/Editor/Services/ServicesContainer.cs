@@ -178,7 +178,7 @@ namespace UnityEditor.PackageManager.UI.Internal
             Register(new SampleFactory(ioProxy, upmCache, sampleCache, packageDatabase));
             Register(new PackageLinkFactory(upmCache, assetStoreCache, applicationProxy, ioProxy));
             Register(new DropdownHandler(resourceLoader, upmClient, assetStoreDownloadManager, packageDatabase, pageManager, operationDispatcher, customDisplayDialog, packageCreator, applicationProxy));
-            Register(new ModalManager(applicationProxy, ioProxy, resourceLoader, unityConnectProxy, upmClient));
+            Register(new ModalManager(applicationProxy, ioProxy, resourceLoader, unityConnectProxy, upmClient, settingsProxy));
 
             // We need to save some services as serialized members for them to survive domain reload properly
             m_SerializedUnityConnectProxy = unityConnectProxy;

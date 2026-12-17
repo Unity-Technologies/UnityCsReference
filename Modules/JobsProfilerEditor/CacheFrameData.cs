@@ -742,11 +742,11 @@ struct CacheFrameJob : IJob
         if (!AddCacheSample(ref outputData, ref handleStack, inputFrameData, threadIndex, index, level, 0) && index == 0)
             level = -1;
 
-        var count = (ushort)inputFrameData.GetSampleChildrenCount(index++);
+        int count = inputFrameData.GetSampleChildrenCount(index++);
 
         if (count == 1 && outputData.events.Length > parent && TryMergeEngineJob(ref outputData, inputFrameData, parent, index - 1, index))
         {
-            count = (ushort)inputFrameData.GetSampleChildrenCount(index++);
+            count = inputFrameData.GetSampleChildrenCount(index++);
         }
 
         for (int i = 0; i < count; ++i)

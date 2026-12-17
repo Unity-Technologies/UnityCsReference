@@ -17401,6 +17401,9 @@
     <Compile Include="..\..\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\DataSourcePathCompleter.cs">
       <Link>Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\DataSourcePathCompleter.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\DataSourcePathSearchProvider.cs">
+      <Link>Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\DataSourcePathSearchProvider.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\PropertyPathInfoDetailsView.cs">
       <Link>Modules\UIToolkitAuthoringEditor\Managed\Inspector\Controls\Binding\PropertyPathInfoDetailsView.cs</Link>
     </Compile>
@@ -18169,7 +18172,7 @@
     <Compile Include="..\..\artifacts\MonolithicEditorDlls\InternalsVisibleTo.cs">
       <Link>artifacts\MonolithicEditorDlls\InternalsVisibleTo.cs</Link>
     </Compile>
-    <Reference Include="..\..\artifacts\Stevedore\unity-compiler-win-x64_6c40\Unity.CompilationPipeline.Common\Unity.CompilationPipeline.Common.dll" />
+    <Reference Include="..\..\artifacts\Stevedore\unity-compiler-win-x64_bcf0\Unity.CompilationPipeline.Common\Unity.CompilationPipeline.Common.dll" />
     <Reference Include="..\..\artifacts\Stevedore\msbu-tools_5852\buildTools\UnityEditor.MSBuild.dll" />
     <Reference Include="..\..\artifacts\Stevedore\msbu-tools_5852\buildTools\Unity.BuildService.dll" />
     <Reference Include="..\..\artifacts\Stevedore\msbu-tools_5852\asmDefToCSProj\AsmDefToCSProjLib.dll" />

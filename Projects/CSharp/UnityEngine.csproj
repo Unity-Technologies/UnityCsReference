@@ -778,6 +778,9 @@
     <Compile Include="..\..\Modules\Animation\ScriptBindings\AvatarMask.bindings.cs">
       <Link>Modules\Animation\ScriptBindings\AvatarMask.bindings.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\Animation\ScriptBindings\AvatarMaskConstant.bindings.cs">
+      <Link>Modules\Animation\ScriptBindings\AvatarMaskConstant.bindings.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\Animation\ScriptBindings\BoundProperty.bindings.cs">
       <Link>Modules\Animation\ScriptBindings\BoundProperty.bindings.cs</Link>
     </Compile>
@@ -3519,9 +3522,6 @@
     </Compile>
     <Compile Include="..\..\Modules\TextCoreTextEngine\Managed\TextGenerator\GlyphRenderInfo.bindings.cs">
       <Link>Modules\TextCoreTextEngine\Managed\TextGenerator\GlyphRenderInfo.bindings.cs</Link>
-    </Compile>
-    <Compile Include="..\..\Modules\TextCoreTextEngine\Managed\TextGenerator\LayoutTextMeasure.bindings.cs">
-      <Link>Modules\TextCoreTextEngine\Managed\TextGenerator\LayoutTextMeasure.bindings.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\TextCoreTextEngine\Managed\TextGenerator\NativeRichTextParser.bindings.cs">
       <Link>Modules\TextCoreTextEngine\Managed\TextGenerator\NativeRichTextParser.bindings.cs</Link>

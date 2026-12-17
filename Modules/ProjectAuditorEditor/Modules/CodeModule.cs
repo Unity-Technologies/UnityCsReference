@@ -917,6 +917,9 @@ namespace Unity.ProjectAuditor.Editor.Modules
         static void WriteAnalyzerProps(IReadOnlyCollection<string> analyzerAssetPaths)
         {
             var propsPath = Path.Combine(ProjectAuditor.ProjectPath, "Library", "ScriptAnalysis.props");
+            var responseFilePath = Path.Combine(ProjectAuditor.ProjectPath, "Library", "ScriptAnalysis.rsp");
+
+            File.WriteAllText(responseFilePath, "-warnaserror-\n");
 
             var settings = new XmlWriterSettings { Indent = true, IndentChars = "  ", OmitXmlDeclaration = true };
             using (var writer = XmlWriter.Create(propsPath, settings))
@@ -928,6 +931,8 @@ namespace Unity.ProjectAuditor.Editor.Modules
                 writer.WriteStartElement("PropertyGroup");
                 writer.WriteElementString("TreatWarningsAsErrors", "false");
                 writer.WriteElementString("WarningsAsErrors", string.Empty);
+                // csc.rsp switches override TreatWarningsAsErrors; only a later response file overrides them
+                writer.WriteElementString("CompilerResponseFile", "$(CompilerResponseFile);$(SolutionDir)Library/ScriptAnalysis.rsp");
                 writer.WriteEndElement();
 
                 writer.WriteStartElement("ItemGroup");

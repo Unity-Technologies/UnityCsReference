@@ -177,6 +177,8 @@ namespace UnityEditor
             public static readonly GUIContent allowedAutoRotateToLandscapeRight = L10n.TextContent("Landscape Right", null, null, null);
             public static readonly GUIContent allowedAutoRotateToLandscapeLeft = L10n.TextContent("Landscape Left", null, null, null);
             public static readonly GUIContent UIRequiresFullScreen = L10n.TextContent("Requires Fullscreen", null, null, null);
+            public static readonly GUIContent iOSMinimumWindowWidth = L10n.TextContent("Minimum Window Width", "The minimum width in points to which the window can be resized on iPad. Set to 0 for no restriction.", null, null);
+            public static readonly GUIContent iOSMinimumWindowHeight = L10n.TextContent("Minimum Window Height", "The minimum height in points to which the window can be resized on iPad. Set to 0 for no restriction.", null, null);
             public static readonly GUIContent UIStatusBarHidden = L10n.TextContent("Status Bar Hidden", null, null, null);
             public static readonly GUIContent UIStatusBarStyle = L10n.TextContent("Status Bar Style", null, null, null);
             public static readonly GUIContent fullscreenMode = L10n.TextContent("Fullscreen Mode ", " Not all platforms support all modes", null, null);
@@ -398,6 +400,8 @@ namespace UnityEditor
         SerializedProperty m_UIRequiresPersistentWiFi;
         SerializedProperty m_UIStatusBarHidden;
         SerializedProperty m_UIRequiresFullScreen;
+        SerializedProperty m_IOSMinimumWindowWidth;
+        SerializedProperty m_IOSMinimumWindowHeight;
         SerializedProperty m_UIStatusBarStyle;
 
         SerializedProperty m_InsecureHttpOption;
@@ -995,6 +999,8 @@ namespace UnityEditor
 
 
             m_UIRequiresFullScreen          = FindPropertyAssert("uIRequiresFullScreen");
+            m_IOSMinimumWindowWidth         = FindPropertyAssert("iosMinimumWindowWidth");
+            m_IOSMinimumWindowHeight        = FindPropertyAssert("iosMinimumWindowHeight");
 
             m_UIStatusBarHidden             = FindPropertyAssert("uIStatusBarHidden");
             m_UIStatusBarStyle              = FindPropertyAssert("uIStatusBarStyle");
@@ -1802,6 +1808,8 @@ namespace UnityEditor
                     {
                         GUILayout.Label(SettingsContent.multitaskingSupportTitle, EditorStyles.boldLabel);
                         EditorGUILayout.PropertyField(m_UIRequiresFullScreen, SettingsContent.UIRequiresFullScreen);
+                        EditorGUILayout.PropertyField(m_IOSMinimumWindowWidth, SettingsContent.iOSMinimumWindowWidth);
+                        EditorGUILayout.PropertyField(m_IOSMinimumWindowHeight, SettingsContent.iOSMinimumWindowHeight);
                         EditorGUILayout.Space();
 
                         GUILayout.Label(SettingsContent.statusBarTitle, EditorStyles.boldLabel);
@@ -4998,92 +5006,98 @@ namespace UnityEditor
             return GetGUIContentsForValues(m_NiceManagedStrippingLevelNames, managedStrippingLevels);
         }
 
-        internal static void BuildPathBoxButton(SerializedProperty prop, string uiString, string directory)
+        static bool DrawPathBox(Rect rect, GUIContent label, string pathText)
         {
-            BuildPathBoxButton(prop, uiString, directory, null, null);
-        }
-
-        internal static void BuildPathBoxButton(SerializedProperty prop, string uiString, string directory, Action onSelect, Action onChanged)
-        {
-            float h = EditorGUI.kSingleLineHeight;
-            float kLabelFloatMinW = EditorGUI.kLabelW + EditorGUIUtility.fieldWidth + EditorGUI.kSpacing;
-            float kLabelFloatMaxW = EditorGUI.kLabelW + EditorGUIUtility.fieldWidth + EditorGUI.kSpacing;
-            Rect r = GUILayoutUtility.GetRect(kLabelFloatMinW, kLabelFloatMaxW, h, h, EditorStyles.layerMaskField, null);
-
             float labelWidth = EditorGUIUtility.labelWidth;
-            Rect buttonRect = new Rect(r.x + EditorGUI.indent, r.y, labelWidth - EditorGUI.indent, r.height);
-            Rect fieldRect = new Rect(r.x + labelWidth, r.y, r.width - labelWidth, r.height);
+            var buttonRect = new Rect(rect.x + EditorGUI.indent, rect.y, labelWidth - EditorGUI.indent, rect.height);
+            var fieldRect = new Rect(rect.x + labelWidth, rect.y, rect.width - labelWidth, rect.height);
 
-            string display = (prop.stringValue.Length == 0) ? "Not selected" : prop.stringValue;
-            EditorGUI.LabelField(fieldRect, display, EditorStyles.label);
-
-            bool changed = false;
-            if (GUI.Button(buttonRect, EditorGUIUtility.TextContent(uiString)))
-            {
-                string prevVal = prop.stringValue;
-                string path = EditorUtility.OpenFolderPanel(EditorGUIUtility.TextContent(uiString).text, directory, "");
-
-                string relPath = FileUtil.GetProjectRelativePath(path);
-                prop.stringValue = (relPath != string.Empty) ? relPath : path;
-                changed = (prop.stringValue != prevVal);
-
-                if (onSelect != null)
-                    onSelect();
-
-                prop.serializedObject.ApplyModifiedProperties();
-
-                if (changed && onChanged != null)
-                    onChanged();
-
-                // Necessary to avoid the error "BeginLayoutGroup must be called first".
-                GUIUtility.ExitGUI();
-            }
+            EditorGUI.LabelField(fieldRect, pathText, EditorStyles.label);
+            return GUI.Button(buttonRect, label);
         }
 
-        internal static void BuildFileBoxButton(SerializedProperty prop, string uiString, string directory, string ext)
+        internal static bool FolderBoxButton(Rect rect, GUIContent label, string pathText, string directory,
+            out string selectedFolderPath)
         {
-            BuildFileBoxButton(prop, uiString, directory, ext, null, null);
+            bool clicked = DrawPathBox(rect, label, pathText);
+            selectedFolderPath = clicked ? EditorUtility.OpenFolderPanel(label.text, directory, "") : string.Empty;
+            return clicked;
         }
 
-        internal static void BuildFileBoxButton(SerializedProperty prop, string uiString, string directory,
-            string ext, Action onSelect, Action onChanged)
+        internal static bool FileBoxButton(Rect rect, GUIContent label, string pathText, string directory, string fileExtension,
+            out string selectedFilePath)
         {
-            bool changed = false;
-            using (var vertical = new EditorGUILayout.VerticalScope())
-            using (new EditorGUI.PropertyScope(vertical.rect, GUIContent.none, prop))
+            bool clicked = DrawPathBox(rect, label, pathText);
+            selectedFilePath = clicked ? EditorUtility.OpenFilePanel(label.text, directory, fileExtension) : string.Empty;
+            return clicked;
+        }
+
+        internal delegate bool ValidateSelectedPath(string path);
+        internal delegate void CommitSelectedPath(SerializedProperty property, string path);
+        delegate bool PathBoxButton(Rect rect, string pathText, out string selectedPath);
+
+        internal static void FileBoxFieldForProperty(SerializedProperty property, GUIContent label, string directory, string fileExtension)
+        {
+            FileBoxFieldForProperty(property, label, directory, fileExtension, null, null);
+        }
+
+        internal static void FileBoxFieldForProperty(SerializedProperty property, GUIContent label, string directory, string fileExtension,
+            ValidateSelectedPath validateFilePath, CommitSelectedPath commitFilePath)
+        {
+            PathBoxFieldForProperty(property,
+                (Rect rect, string pathText, out string selectedPath) => FileBoxButton(rect, label, pathText, directory, fileExtension, out selectedPath),
+                validateFilePath, commitFilePath);
+        }
+
+        internal static void FolderBoxFieldForProperty(SerializedProperty property, GUIContent label, string directory)
+        {
+            FolderBoxFieldForProperty(property, label, directory, null, null);
+        }
+
+        internal static void FolderBoxFieldForProperty(SerializedProperty property, GUIContent label, string directory,
+            ValidateSelectedPath validateFolderPath, CommitSelectedPath commitFolderPath)
+        {
+            PathBoxFieldForProperty(property,
+                (Rect rect, string pathText, out string selectedPath) => FolderBoxButton(rect, label, pathText, directory, out selectedPath),
+                validateFolderPath, commitFolderPath);
+        }
+
+        static void PathBoxFieldForProperty(SerializedProperty property, PathBoxButton pathBoxButton,
+            ValidateSelectedPath validateSelectedPath, CommitSelectedPath commitPathOverride)
+        {
+            const string pathIsEmptyPlaceholder = "Not Selected";
+            string path = string.IsNullOrEmpty(property.stringValue) ? pathIsEmptyPlaceholder : property.stringValue;
+            Rect rect = EditorGUILayout.GetControlRect();
+            using (new EditorGUI.PropertyScope(rect, GUIContent.none, property))
             {
-                float h = EditorGUI.kSingleLineHeight;
-                float kLabelFloatMinW = EditorGUI.kLabelW + EditorGUIUtility.fieldWidth + EditorGUI.kSpacing;
-                float kLabelFloatMaxW = EditorGUI.kLabelW + EditorGUIUtility.fieldWidth + EditorGUI.kSpacing;
-                Rect r = GUILayoutUtility.GetRect(kLabelFloatMinW, kLabelFloatMaxW, h, h, EditorStyles.layerMaskField, null);
+                if (!pathBoxButton(rect, path, out var selectedPath))
+                    return;
 
-                float labelWidth = EditorGUIUtility.labelWidth;
-                Rect buttonRect = new Rect(r.x + EditorGUI.indent, r.y, labelWidth - EditorGUI.indent, r.height);
-                Rect fieldRect = new Rect(r.x + labelWidth, r.y, r.width - labelWidth, r.height);
-
-                string display = (prop.stringValue.Length == 0) ? "Not selected" : prop.stringValue;
-                EditorGUI.LabelField(fieldRect, display, EditorStyles.label);
-
-                if (GUI.Button(buttonRect, EditorGUIUtility.TextContent(uiString)))
+                if (string.IsNullOrEmpty(selectedPath))
                 {
-                    string prevVal = prop.stringValue;
-                    string path = EditorUtility.OpenFilePanel(EditorGUIUtility.TextContent(uiString).text, directory, ext);
-
-                    string relPath = FileUtil.GetProjectRelativePath(path);
-                    prop.stringValue = (relPath != string.Empty) ? relPath : path;
-                    changed = (prop.stringValue != prevVal);
-
-                    if (onSelect != null)
-                        onSelect();
-
-                    prop.serializedObject.ApplyModifiedProperties();
-
-                    if (changed && onChanged != null)
-                        onChanged();
-
-                    // Necessary to avoid the error "BeginLayoutGroup must be called first".
-                    GUIUtility.ExitGUI();
+                    selectedPath = null;
                 }
+                else
+                {
+                    string relativePath = FileUtil.GetProjectRelativePath(selectedPath);
+                    if (relativePath != string.Empty)
+                        selectedPath = relativePath;
+                }
+
+                if (validateSelectedPath == null || validateSelectedPath(selectedPath))
+                {
+                    if (commitPathOverride != null)
+                    {
+                        commitPathOverride(property, selectedPath);
+                    }
+                    else
+                    {
+                        property.stringValue = selectedPath ?? string.Empty;
+                        property.serializedObject.ApplyModifiedProperties();
+                    }
+                }
+
+                GUIUtility.ExitGUI();
             }
         }
 

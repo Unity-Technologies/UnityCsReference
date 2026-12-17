@@ -279,9 +279,9 @@ internal class StyleSheetNodeTypeHandler : HierarchyNodeTypeHandler
                     m_Map[hierarchyNode] = remap.Remapped;
                     m_ReversedMap[remap.Remapped] = hierarchyNode;
                     m_ReversedMap.Remove(remap.Previous);
-                    if (TryGetValue(hierarchyNode, out var node)) {
-                        m_HierarchyNodeToNode[hierarchyNode] = node;
-                    }
+                    // The header's node holds the style sheet too, or it reads "<null>" once the previous one is destroyed.
+                    if (TryGetValue(hierarchyNode, out var node) && node.Rule == null && !node.IsGroup)
+                        m_HierarchyNodeToNode[hierarchyNode] = new Node(remap.Remapped, node.IsReadOnly, node.OwningDocument);
                     // Intentionally not remapping selection, because it's based on the node.
                 }
             }

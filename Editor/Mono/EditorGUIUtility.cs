@@ -1389,6 +1389,9 @@ namespace UnityEditor
         // Get one of the built-in GUI skins, which can be the game view, inspector or scene view skin as chosen by the parameter.
         public static GUISkin GetBuiltinSkin(EditorSkin skin)
         {
+            if (skin < EditorSkin.Game || skin > EditorSkin.Scene)
+                throw new ArgumentOutOfRangeException(nameof(skin), skin, null);
+
             return GUIUtility.GetBuiltinSkin((int)skin);
         }
 

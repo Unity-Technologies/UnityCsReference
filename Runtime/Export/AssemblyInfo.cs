@@ -185,7 +185,6 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("UnityEngine.SpriteShapeModule")]
 [assembly: InternalsVisibleTo("Unity.RenderPipelines.Universal.2D.Runtime")]
 [assembly: InternalsVisibleTo("Unity.RenderPipelines.Universal.2D.Editor.Overrides")]
-[assembly: InternalsVisibleTo("Unity.RenderPipelines.Universal.Editor")]
 [assembly: InternalsVisibleTo("UnityEngine.TestTools.Graphics.Contexts")]
 [assembly: InternalsVisibleTo("UnityEngine.TestTools.Graphics")]
 [assembly: InternalsVisibleTo("Unity.2D.Common.Editor")]

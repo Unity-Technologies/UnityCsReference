@@ -101,9 +101,10 @@ namespace Unity.UIToolkit.Editor
             return v;
         }
 
+        // Compares the gradient angle unit too, so that the field refreshes when only the unit changes.
         internal override bool EqualsCurrentValue(StyleBackground v)
         {
-            return value == v;
+            return value.keyword == v.keyword && value.value.IdenticalTo(v.value);
         }
 
         public override void SetValueWithoutNotify(StyleBackground newValue)
@@ -270,6 +271,7 @@ namespace Unity.UIToolkit.Editor
             {
                 type = effective.type,
                 angle = effective.angle,
+                angleIsToCorner = effective.angleIsToCorner,
                 angleUnit = effective.angleUnit,
                 shape = effective.shape,
                 size = effective.size,
@@ -279,7 +281,7 @@ namespace Unity.UIToolkit.Editor
 
             // Route through the value field so the regular change callback writes the style.
             var newBackground = Background.FromGradient(built);
-            bool sameResolvedValue = valueField.value == newBackground;
+            bool sameResolvedValue = valueField.EqualsCurrentValue(newBackground);
             valueField.value = newBackground;
 
             // Binding/unbinding a var leaves the resolved gradient unchanged, so the

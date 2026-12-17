@@ -24,6 +24,9 @@ namespace UnityEditor
         static PerformedAction performedAction = PerformedAction.None;
         internal static void DuplicateSelectedAssets()
         {
+            if (EditorApplication.isUpdating)
+                return;
+
             performedAction = PerformedAction.None;
 #pragma warning disable UAC2001 // Avoid Linq
             Selection.objects = DuplicateAssets(Selection.objects).ToArray();
@@ -32,6 +35,9 @@ namespace UnityEditor
 
         internal static void CutCopySelectedAssets(PerformedAction action)
         {
+            if (EditorApplication.isUpdating)
+                return;
+
             performedAction = action;
 
             if (Selection.objects.Length > 0)
@@ -40,6 +46,9 @@ namespace UnityEditor
 
         internal static void PasteSelectedAssets(bool isTwoColumnView)
         {
+            if (EditorApplication.isUpdating)
+                return;
+
             string targetPath;
 
             // If we are using OneColumnLayout rely on object selection, otherwise rely on active folder
@@ -80,6 +89,9 @@ namespace UnityEditor
 
         internal static IEnumerable<Object> DuplicateAssets(IEnumerable<Object> assets)
         {
+            if (EditorApplication.isUpdating)
+                return Array.Empty<Object>();
+
             CutCopyAssets(assets);
             return PasteCopiedAssets();
         }
@@ -227,12 +239,18 @@ namespace UnityEditor
         // Returns list of duplicated instanceIDs
         internal static EntityId[] DuplicateFolders(EntityId[] instanceIDs)
         {
+            if (EditorApplication.isUpdating)
+                return Array.Empty<EntityId>();
+
             CutCopySelectedFolders(instanceIDs, PerformedAction.Copy);
             return PasteFoldersAfterCopy();
         }
 
         internal static void CutCopySelectedFolders(EntityId[] instanceIDs, PerformedAction action)
         {
+            if (EditorApplication.isUpdating)
+                return;
+
             Reset();
             performedAction = action;
             AssetDatabase.Refresh();
@@ -251,6 +269,9 @@ namespace UnityEditor
 
         internal static EntityId[] PasteFolders()
         {
+            if (EditorApplication.isUpdating)
+                return Array.Empty<EntityId>();
+
             if (performedAction == PerformedAction.Cut)
             {
                 return PasteFoldersAfterCut(ProjectWindowUtil.GetActiveFolderPath());
@@ -353,6 +374,9 @@ namespace UnityEditor
 
         internal static void CancelCut()
         {
+            if (EditorApplication.isUpdating)
+                return;
+
             Reset();
             performedAction = PerformedAction.None;
         }

@@ -11,6 +11,12 @@ using static UnityEngine.TextEditingUtilities;
 
 namespace UnityEngine
 {
+    [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+    internal interface ITextSelectionSource
+    {
+        ReadOnlySpan<char> text { get; }
+    }
+
     [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.IMGUIModule")]
     internal class TextSelectingUtilities
     {
@@ -26,50 +32,20 @@ namespace UnityEngine
 
         public DblClickSnapping dblClickSnap
         {
-            get
-            {
-                if (useAdvancedText)
-                    return (DblClickSnapping)TextSelectionService.GetDblClickSnap(tgi);
-                return m_DblClickSnap;
-            }
-            set
-            {
-                if (useAdvancedText)
-                    TextSelectionService.SetDblClickSnap(tgi, (int)value);
-                m_DblClickSnap = value;
-            }
+            get { return m_DblClickSnap; }
+            set { m_DblClickSnap = value; }
         }
 
         public int iAltCursorPos
         {
-            get
-            {
-                if (useAdvancedText)
-                    return TextSelectionService.GetIAltCursorPos(tgi);
-                return m_IAltCursorPos;
-            }
-            set
-            {
-                if (useAdvancedText)
-                    TextSelectionService.SetIAltCursorPos(tgi, value);
-                m_IAltCursorPos = value;
-            }
+            get { return m_IAltCursorPos; }
+            set { m_IAltCursorPos = value; }
         }
 
         public bool hasHorizontalCursorPos
         {
-            get
-            {
-                if (useAdvancedText)
-                    return TextSelectionService.GetHasHorizontalCursorPos(tgi);
-                return m_HasHorizontalCursorPos;
-            }
-            set
-            {
-                if (useAdvancedText)
-                    TextSelectionService.SetHasHorizontalCursorPos(tgi, value);
-                m_HasHorizontalCursorPos = value;
-            }
+            get { return m_HasHorizontalCursorPos; }
+            set { m_HasHorizontalCursorPos = value; }
         }
         public TextHandle textHandle;
         private const int kMoveDownHeight = 5;
@@ -84,23 +60,9 @@ namespace UnityEngine
         bool m_RevealCursor;
         public bool revealCursor
         {
-            get
-            {
-                if (useAdvancedText)
-                    return TextSelectionService.GetRevealCursor(tgi);
-                return m_RevealCursor;
-            }
+            get { return m_RevealCursor; }
             set
             {
-                if (useAdvancedText)
-                {
-                    if (TextSelectionService.SetRevealCursor(tgi, value))
-                    {
-                        m_RevealCursor = value;
-                        OnRevealCursorChange?.Invoke();
-                    }  
-                    return;
-                }
                 if (m_RevealCursor != value)
                 {
                     m_RevealCursor = value;
@@ -121,21 +83,11 @@ namespace UnityEngine
             {
                 if (textHandle.IsPlaceholder) return 0;
                 if (useAdvancedText)
-                    return TextSelectionService.GetCursorIndex(tgi);
+                    return ClampEditingIndex(m_CursorIndex);
                 return ClampTextIndex(m_CursorIndex);
             }
             set
             {
-                if (useAdvancedText)
-                {
-                    if (TextSelectionService.SetCursorIndex(tgi, value))
-                    {
-                        m_CursorIndex = value;
-                        OnCursorIndexChange?.Invoke();
-                    }
-                        
-                    return;
-                }
                 if (m_CursorIndex != value)
                 {
                     m_CursorIndex = value;
@@ -147,21 +99,9 @@ namespace UnityEngine
         [VisibleToOtherModules("UnityEngine.IMGUIModule")]
         internal int cursorIndexNoValidation
         {
-            get
-            {
-                if (useAdvancedText)
-                    return TextSelectionService.GetCursorIndexNoValidation(tgi);
-                return m_CursorIndex;
-            }
+            get { return m_CursorIndex; }
             set
             {
-                if (useAdvancedText)
-                {
-                    m_CursorIndex = value;
-                    if (TextSelectionService.SetCursorIndex(tgi, value))
-                        OnCursorIndexChange?.Invoke();
-                    return;
-                }
                 if (m_CursorIndex != value)
                 {
                     SetCursorIndexWithoutNotify(value);
@@ -172,14 +112,7 @@ namespace UnityEngine
 
         internal void SetCursorIndexWithoutNotify(int index)
         {
-            if (useAdvancedText)
-            {
-
-                TextSelectionService.SetCursorIndex(tgi, index);
-                m_CursorIndex = index;
-            }
-            else
-                m_CursorIndex = index;
+            m_CursorIndex = index;
         }
 
         internal int m_SelectIndex = 0;
@@ -189,20 +122,11 @@ namespace UnityEngine
             {
                 if (textHandle.IsPlaceholder) return 0;
                 if (useAdvancedText)
-                    return TextSelectionService.GetSelectIndex(tgi);
+                    return ClampEditingIndex(m_SelectIndex);
                 return ClampTextIndex(m_SelectIndex);
             }
             set
             {
-                if (useAdvancedText)
-                {
-                    if (TextSelectionService.SetSelectIndex(tgi, value))
-                    {
-                        OnSelectIndexChange?.Invoke();
-                    }
-                        
-                    return;
-                }
                 if (m_SelectIndex != value)
                 {
                     SetSelectIndexWithoutNotify(value);
@@ -214,21 +138,9 @@ namespace UnityEngine
         [VisibleToOtherModules("UnityEngine.IMGUIModule")]
         internal int selectIndexNoValidation
         {
-            get
-            {
-                if (useAdvancedText)
-                    return TextSelectionService.GetSelectIndexNoValidation(tgi);
-                return m_SelectIndex;
-            }
+            get { return m_SelectIndex; }
             set
             {
-                if (useAdvancedText)
-                {
-                    m_SelectIndex = value;
-                    if (TextSelectionService.SetSelectIndex(tgi, value))
-                        OnSelectIndexChange?.Invoke();
-                    return;
-                }
                 if (m_SelectIndex != value)
                 {
                     SetSelectIndexWithoutNotify(value);
@@ -239,13 +151,7 @@ namespace UnityEngine
 
         internal void SetSelectIndexWithoutNotify(int index)
         {
-            if (useAdvancedText)
-            {
-                TextSelectionService.SetSelectIndex(tgi, index);
-                m_SelectIndex = index;
-            }
-            else
-                m_SelectIndex = index;
+            m_SelectIndex = index;
         }
 
         /// Returns the selected text
@@ -254,7 +160,7 @@ namespace UnityEngine
             get
             {
                 if (useAdvancedText)
-                    return TextSelectionService.GetSelectedText(tgi);
+                    return TextSelectionService.GetSelectedText(SyncToNative());
 
                 if (cursorIndex == selectIndex)
                     return "";
@@ -388,43 +294,111 @@ namespace UnityEngine
             return null;
         }
 
-        internal void NotifyFromFlags(int flags)
-        {
-            if ((flags & (int)EditingEventFlags.CursorIndexChanged) != 0)
-            {
-                OnCursorIndexChange?.Invoke();
-                m_CursorIndex = cursorIndex;
-            }
-            if ((flags & (int)EditingEventFlags.SelectIndexChanged) != 0)
-            {
-                OnSelectIndexChange?.Invoke();
-                m_SelectIndex = selectIndex;
-            }
-            if ((flags & (int)EditingEventFlags.RevealCursorChanged) != 0)
-            {
-                OnRevealCursorChange?.Invoke();
-                m_RevealCursor = revealCursor;
-            }
-        }
+        // For ATG this state is the source of truth; the TextGenerationInfo only holds it during a native operation
+        string m_EditingText = string.Empty;
+        int m_CursorIndexSavedState = -1;
+        int m_PreviewCompositionLength;
 
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
-        internal void SyncStateToNative()
+        internal string editingText
         {
-            if (tgi != IntPtr.Zero)
+            get { return m_TextSource != null ? m_TextSource.text.ToString() : m_EditingText; }
+            set { m_EditingText = value ?? string.Empty; }
+        }
+
+        ITextSelectionSource m_TextSource;
+
+        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
+        internal ITextSelectionSource textSource
+        {
+            get => m_TextSource;
+            set => m_TextSource = value;
+        }
+
+        ReadOnlySpan<char> currentText => m_TextSource != null ? m_TextSource.text : m_EditingText;
+
+        int ClampEditingIndex(int index)
+        {
+            int length = currentText.Length;
+            if (m_CursorIndexSavedState != -1)
+                length += m_PreviewCompositionLength;
+            return Mathf.Clamp(index, 0, length);
+        }
+
+        internal IntPtr SyncToNative()
+        {
+            IntPtr textGenerationInfo = tgi;
+            if (textGenerationInfo == IntPtr.Zero)
+                return IntPtr.Zero;
+
+            TextEditingService.SetText(textGenerationInfo, currentText);
+            var state = new TextEditingStateData
             {
-                TextSelectionService.SetCursorIndex(tgi, m_CursorIndex);
-                TextSelectionService.SetSelectIndex(tgi, m_SelectIndex);
-                TextSelectionService.SetRevealCursor(tgi, m_RevealCursor);
+                cursorIndex = m_CursorIndex,
+                selectIndex = m_SelectIndex,
+                iAltCursorPos = m_IAltCursorPos,
+                dblClickInitPosStart = m_DblClickInitPosStart,
+                dblClickInitPosEnd = m_DblClickInitPosEnd,
+                dblClickSnap = (int)m_DblClickSnap,
+                cursorIndexSavedState = m_CursorIndexSavedState,
+                previewCompositionLength = m_PreviewCompositionLength,
+                revealCursor = m_RevealCursor,
+                hasHorizontalCursorPos = m_HasHorizontalCursorPos,
+                justSelected = m_bJustSelected,
+                mouseDragSelectsWholeWords = m_MouseDragSelectsWholeWords,
+            };
+            TextEditingService.SetState(textGenerationInfo, state);
+            return textGenerationInfo;
+        }
+
+        internal int SyncFromNative(IntPtr textGenerationInfo, int flags)
+        {
+            if (textGenerationInfo == IntPtr.Zero)
+                return 0;
+
+            int oldCursorIndex = m_CursorIndex;
+            int oldSelectIndex = m_SelectIndex;
+            bool oldRevealCursor = m_RevealCursor;
+
+            var state = new TextEditingStateData();
+            TextEditingService.GetState(textGenerationInfo, ref state);
+            m_CursorIndex = state.cursorIndex;
+            m_SelectIndex = state.selectIndex;
+            m_IAltCursorPos = state.iAltCursorPos;
+            m_DblClickInitPosStart = state.dblClickInitPosStart;
+            m_DblClickInitPosEnd = state.dblClickInitPosEnd;
+            m_DblClickSnap = (DblClickSnapping)state.dblClickSnap;
+            m_CursorIndexSavedState = state.cursorIndexSavedState;
+            m_PreviewCompositionLength = state.previewCompositionLength;
+            m_RevealCursor = state.revealCursor;
+            m_HasHorizontalCursorPos = state.hasHorizontalCursorPos;
+            m_bJustSelected = state.justSelected;
+            m_MouseDragSelectsWholeWords = state.mouseDragSelectsWholeWords;
+
+            if ((flags & (int)EditingEventFlags.TextChanged) != 0)
+            {
+                m_EditingText = TextEditingService.GetText(textGenerationInfo);
+                OnTextChanged?.Invoke();
             }
+
+            if (m_CursorIndex != oldCursorIndex)
+                OnCursorIndexChange?.Invoke();
+            if (m_SelectIndex != oldSelectIndex)
+                OnSelectIndexChange?.Invoke();
+            if (m_RevealCursor != oldRevealCursor)
+                OnRevealCursorChange?.Invoke();
+
+            return flags;
+        }
+
+        internal int RunNativeOperation(Func<IntPtr, int> operation)
+        {
+            IntPtr textGenerationInfo = SyncToNative();
+            return SyncFromNative(textGenerationInfo, operation(textGenerationInfo));
         }
 
         public void ClearCursorPos()
         {
-            if (useAdvancedText)
-            {
-                TextSelectionService.ClearCursorPos(tgi);
-                return;
-            }
             hasHorizontalCursorPos = false;
             iAltCursorPos = -1;
         }
@@ -442,7 +416,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectAll(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectAll(t));
                 return;
             }
             cursorIndex = 0; selectIndex = Int32.MaxValue;
@@ -454,7 +428,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectNone(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectNone(t));
                 return;
             }
             selectIndex = cursorIndex;
@@ -466,7 +440,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectLeft(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectLeft(t));
                 return;
             }
             if (m_bJustSelected)
@@ -485,7 +459,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectRight(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectRight(t));
                 return;
             }
             if (m_bJustSelected)
@@ -504,7 +478,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectUp(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectUp(t));
                 return;
             }
             cursorIndex = textHandle.LineUpCharacterPosition(cursorIndex);
@@ -514,7 +488,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectDown(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectDown(t));
                 return;
             }
             cursorIndex = textHandle.LineDownCharacterPosition(cursorIndex);
@@ -525,7 +499,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectTextEnd(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectTextEnd(t));
                 return;
             }
             // This is not quite like the mac - there, when you select to end of text, the position of the cursor becomes somewhat i'll defined
@@ -539,7 +513,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectTextStart(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectTextStart(t));
                 return;
             }
             // Same thing as SelectTextEnd...
@@ -550,7 +524,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectToStartOfNextWord(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectToStartOfNextWord(t));
                 return;
             }
             ClearCursorPos();
@@ -561,7 +535,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectToEndOfPreviousWord(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectToEndOfPreviousWord(t));
                 return;
             }
             ClearCursorPos();
@@ -572,7 +546,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectWordRight(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectWordRight(t));
                 return;
             }
             ClearCursorPos();
@@ -594,7 +568,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectWordLeft(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectWordLeft(t));
                 return;
             }
             ClearCursorPos();
@@ -618,7 +592,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectGraphicalLineStart(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectGraphicalLineStart(t));
                 return;
             }
             ClearCursorPos();
@@ -631,7 +605,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectGraphicalLineEnd(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectGraphicalLineEnd(t));
                 return;
             }
             ClearCursorPos();
@@ -642,7 +616,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectParagraphForward(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectParagraphForward(t));
                 return;
             }
             ClearCursorPos();
@@ -659,7 +633,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectParagraphBackward(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectParagraphBackward(t));
                 return;
             }
             ClearCursorPos();
@@ -680,7 +654,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectCurrentWord(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectCurrentWord(t));
                 return;
             }
 
@@ -705,7 +679,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectCurrentParagraph(tgi));
+                RunNativeOperation(static t => TextSelectionService.SelectCurrentParagraph(t));
                 return;
             }
 
@@ -723,7 +697,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveRight(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveRight(t));
                 return;
             }
             ClearCursorPos();
@@ -746,7 +720,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveLeft(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveLeft(t));
                 return;
             }
             if (selectIndex == cursorIndex)
@@ -769,7 +743,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveUp(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveUp(t));
                 return;
             }
             if (selectIndex < cursorIndex)
@@ -786,7 +760,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveDown(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveDown(t));
                 return;
             }
             if (selectIndex > cursorIndex)
@@ -803,7 +777,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveLineStart(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveLineStart(t));
                 return;
             }
 
@@ -825,7 +799,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveLineEnd(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveLineEnd(t));
                 return;
             }
 
@@ -851,7 +825,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveGraphicalLineStart(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveGraphicalLineStart(t));
                 return;
             }
             cursorIndex = selectIndex = GetGraphicalLineStart(cursorIndex < selectIndex ? cursorIndex : selectIndex);
@@ -862,7 +836,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveGraphicalLineEnd(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveGraphicalLineEnd(t));
                 return;
             }
             cursorIndex = selectIndex = GetGraphicalLineEnd(cursorIndex > selectIndex ? cursorIndex : selectIndex);
@@ -873,7 +847,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveTextStart(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveTextStart(t));
                 return;
             }
             selectIndex = cursorIndex = 0;
@@ -884,7 +858,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveTextEnd(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveTextEnd(t));
                 return;
             }
             selectIndex = cursorIndex = characterCount;
@@ -895,7 +869,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveParagraphForward(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveParagraphForward(t));
                 return;
             }
 
@@ -911,7 +885,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveParagraphBackward(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveParagraphBackward(t));
                 return;
             }
 
@@ -932,7 +906,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveWordRight(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveWordRight(t));
                 return;
             }
             cursorIndex = cursorIndex > selectIndex ? cursorIndex : selectIndex;
@@ -944,7 +918,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveToStartOfNextWord(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveToStartOfNextWord(t));
                 return;
             }
             ClearCursorPos();
@@ -960,7 +934,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveToEndOfPreviousWord(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveToEndOfPreviousWord(t));
                 return;
             }
             ClearCursorPos();
@@ -976,7 +950,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveWordLeft(tgi));
+                RunNativeOperation(static t => TextSelectionService.MoveWordLeft(t));
                 return;
             }
             cursorIndex = cursorIndex < selectIndex ? cursorIndex : selectIndex;
@@ -989,7 +963,9 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                TextSelectionService.MouseDragSelectsWholeWords(tgi, on);
+                IntPtr textGenerationInfo = SyncToNative();
+                TextSelectionService.MouseDragSelectsWholeWords(textGenerationInfo, on);
+                SyncFromNative(textGenerationInfo, 0);
                 return;
             }
             m_MouseDragSelectsWholeWords = on;
@@ -1003,7 +979,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.ExpandSelectGraphicalLineStart(tgi));
+                RunNativeOperation(static t => TextSelectionService.ExpandSelectGraphicalLineStart(t));
                 return;
             }
             ClearCursorPos();
@@ -1023,7 +999,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.ExpandSelectGraphicalLineEnd(tgi));
+                RunNativeOperation(static t => TextSelectionService.ExpandSelectGraphicalLineEnd(t));
                 return;
             }
             ClearCursorPos();
@@ -1046,7 +1022,9 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.MoveCursorToPosition(tgi, textHandle.PointsToPixels(cursorPosition), shift));
+                IntPtr textGenerationInfo = SyncToNative();
+                int flags = TextSelectionService.MoveCursorToPosition(textGenerationInfo, textHandle.PointsToPixels(cursorPosition), shift);
+                SyncFromNative(textGenerationInfo, flags);
                 return;
             }
             selectIndex = textHandle.GetCursorIndexFromPosition(cursorPosition);
@@ -1061,7 +1039,9 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                TextSelectionService.MoveAltCursorToPosition(tgi, textHandle.PointsToPixels(cursorPosition));
+                IntPtr textGenerationInfo = SyncToNative();
+                TextSelectionService.MoveAltCursorToPosition(textGenerationInfo, textHandle.PointsToPixels(cursorPosition));
+                SyncFromNative(textGenerationInfo, 0);
                 return;
             }
             // This action is invalid if the entire text is selected
@@ -1077,7 +1057,7 @@ namespace UnityEngine
         protected internal bool IsOverSelection(Vector2 cursorPosition)
         {
             if (useAdvancedText)
-                return TextSelectionService.IsOverSelection(tgi, textHandle.PointsToPixels(cursorPosition));
+                return TextSelectionService.IsOverSelection(SyncToNative(), textHandle.PointsToPixels(cursorPosition));
 
             int p = textHandle.GetCursorIndexFromPosition(cursorPosition);
             return ((p < Mathf.Max(cursorIndex, selectIndex)) && (p > Mathf.Min(cursorIndex, selectIndex)));
@@ -1088,7 +1068,9 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextSelectionService.SelectToPosition(tgi, textHandle.PointsToPixels(cursorPosition)));
+                IntPtr textGenerationInfo = SyncToNative();
+                int flags = TextSelectionService.SelectToPosition(textGenerationInfo, textHandle.PointsToPixels(cursorPosition));
+                SyncFromNative(textGenerationInfo, flags);
                 return;
             }
 
@@ -1275,6 +1257,8 @@ namespace UnityEngine
         public Action OnSelectIndexChange;
         [VisibleToOtherModules("UnityEngine.UIElementsModule")]
         internal Action OnRevealCursorChange;
+        // Raised by editing operations only; owned here so it fires before the cursor and selection events
+        internal Action OnTextChanged;
 
         int ClampTextIndex(int index)
         {
@@ -1328,7 +1312,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                string selected = TextSelectionService.GetSelectedText(tgi);
+                string selected = TextSelectionService.GetSelectedText(SyncToNative());
                 if (selected.Length > 0)
                     StytemCopyBuffer.systemCopyBuffer = selected;
                 return;

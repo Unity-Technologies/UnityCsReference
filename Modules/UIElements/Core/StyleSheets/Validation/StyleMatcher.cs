@@ -564,7 +564,119 @@ namespace UnityEngine.UIElements.StyleSheets
         // CSS Grid <track-size>: a length/percentage, a fractional (fr) unit, one of the
         // content keywords, or a minmax()/repeat()/fit-content() function.
         static readonly Regex s_FractionRegex = new Regex(@"^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?fr$", RegexOptions.Compiled);
-        static readonly Regex s_TrackFunctionRegex = new Regex(@"^(?:minmax|repeat|fit-content)\(.+\)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex s_TrackFunctionRegex = new Regex(@"^(minmax|repeat|fit-content)\((.+)\)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        static List<string> SplitTopLevelArguments(string text)
+        {
+            var args = new List<string>();
+            int depth = 0;
+            int start = 0;
+            for (int i = 0; i < text.Length; ++i)
+            {
+                if (text[i] == '(')
+                    ++depth;
+                else if (text[i] == ')')
+                    --depth;
+                else if (text[i] == ',' && depth == 0)
+                {
+                    args.Add(text.Substring(start, i - start).Trim());
+                    start = i + 1;
+                }
+            }
+            args.Add(text.Substring(start).Trim());
+            return args;
+        }
+
+        static bool IsSingleTrackArgument(string arg)
+        {
+            if (arg.Length == 0 || s_TrackFunctionRegex.IsMatch(arg))
+                return false;
+
+            int depth = 0;
+            foreach (var c in arg)
+            {
+                if (c == '(')
+                    ++depth;
+                else if (c == ')')
+                    --depth;
+                else if (char.IsWhiteSpace(c) && depth == 0)
+                    return false;
+            }
+            return true;
+        }
+
+        static bool MatchTrackFunction(string value)
+        {
+            var match = s_TrackFunctionRegex.Match(value);
+            if (!match.Success)
+                return false;
+
+            var argText = match.Groups[2].Value;
+            // A var() can expand to any number of arguments, so only the resolved value can be checked.
+            if (argText.IndexOf("var(", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+            var name = match.Groups[1].Value;
+            var args = SplitTopLevelArguments(argText);
+            if (string.Equals(name, "repeat", StringComparison.OrdinalIgnoreCase))
+                return MatchRepeatArguments(args);
+
+            int expectedArgCount = string.Equals(name, "minmax", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+            if (args.Count != expectedArgCount)
+                return false;
+            foreach (var arg in args)
+            {
+                if (!IsSingleTrackArgument(arg))
+                    return false;
+            }
+            return true;
+        }
+
+        static bool MatchRepeatArguments(List<string> args)
+        {
+            if (args.Count != 2)
+                return false;
+
+            var count = args[0];
+            if (!(int.TryParse(count, out var n) && n > 0)
+                && !string.Equals(count, "auto-fill", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(count, "auto-fit", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var tracks = SplitTopLevelWhitespace(args[1]);
+            if (tracks.Count == 0)
+                return false;
+            foreach (var track in tracks)
+            {
+                var function = s_TrackFunctionRegex.Match(track);
+                if (function.Success
+                    && (string.Equals(function.Groups[1].Value, "repeat", StringComparison.OrdinalIgnoreCase) || !MatchTrackFunction(track)))
+                    return false;
+            }
+            return true;
+        }
+
+        static List<string> SplitTopLevelWhitespace(string text)
+        {
+            var parts = new List<string>();
+            int depth = 0;
+            int start = 0;
+            for (int i = 0; i <= text.Length; ++i)
+            {
+                if (i < text.Length && text[i] == '(')
+                    ++depth;
+                else if (i < text.Length && text[i] == ')')
+                    --depth;
+                else if (i == text.Length || (char.IsWhiteSpace(text[i]) && depth == 0))
+                {
+                    if (i > start)
+                        parts.Add(text.Substring(start, i - start));
+                    start = i + 1;
+                }
+            }
+            return parts;
+        }
+
         protected override bool MatchTrackSize()
         {
             if (MatchLength() || MatchPercentage())
@@ -577,7 +689,7 @@ namespace UnityEngine.UIElements.StyleSheets
                 || string.Equals(value, "min-content", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(value, "max-content", StringComparison.OrdinalIgnoreCase))
                 return true;
-            return s_TrackFunctionRegex.IsMatch(value);
+            return MatchTrackFunction(value);
         }
 
         static readonly Regex s_HexColorRegex = new Regex(@"^#[a-fA-F0-9]{3}(?:[a-fA-F0-9]{3})?$", RegexOptions.Compiled);
@@ -856,9 +968,9 @@ namespace UnityEngine.UIElements.StyleSheets
                     || string.Equals(s, "min-content", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(s, "max-content", StringComparison.OrdinalIgnoreCase);
             }
-            return MatchFunction(StyleValueFunction.Minmax)
-                || MatchFunction(StyleValueFunction.Repeat)
-                || MatchFunction(StyleValueFunction.FitContent);
+            return MatchTrackFunction(StyleValueFunction.Minmax, 3)
+                || MatchRepeatFunction()
+                || MatchTrackFunction(StyleValueFunction.FitContent, 1);
         }
 
         protected override bool MatchResource()
@@ -903,6 +1015,65 @@ namespace UnityEngine.UIElements.StyleSheets
             return handle.valueType == StyleValueType.Function
                 && (StyleValueFunction)handle.valueIndex == expected
                 && SkipFunctionArguments();
+        }
+
+        // Matches minmax()/fit-content() whose arguments are plain values; argCount includes the commas between them.
+        bool MatchTrackFunction(StyleValueFunction expected, int expectedArgCount)
+        {
+            var handle = current.handle;
+            if (handle.valueType != StyleValueType.Function || (StyleValueFunction)handle.valueIndex != expected)
+                return false;
+
+            int argCountIndex = currentIndex + 1;
+            int argsStart = currentIndex + 2;
+            if (argsStart + expectedArgCount > valueCount || m_Values[argCountIndex].handle.valueType != StyleValueType.Float)
+                return false;
+
+            var argCountValue = m_Values[argCountIndex];
+            if ((int)argCountValue.sheet.ReadFloat(argCountValue.handle) != expectedArgCount)
+                return false;
+
+            return StylePropertyReader.HasPlainCommaSeparatedArguments(m_Values, argsStart, expectedArgCount)
+                && SkipFunctionArguments();
+        }
+
+        // Matches repeat() and checks the arguments of any minmax()/fit-content() in its track list.
+        bool MatchRepeatFunction()
+        {
+            var handle = current.handle;
+            if (handle.valueType != StyleValueType.Function || (StyleValueFunction)handle.valueIndex != StyleValueFunction.Repeat)
+                return false;
+
+            int index = currentIndex + 1;
+            if (index >= valueCount || m_Values[index].handle.valueType != StyleValueType.Float)
+                return false;
+
+            int argCount = (int)m_Values[index].sheet.ReadFloat(m_Values[index].handle);
+            ++index;
+            for (int i = 0; i < argCount; ++i)
+            {
+                if (index >= valueCount)
+                    return false;
+
+                var arg = m_Values[index].handle;
+                if (arg.valueType != StyleValueType.Function)
+                {
+                    ++index;
+                    continue;
+                }
+
+                var function = (StyleValueFunction)arg.valueIndex;
+                int expectedArgCount = function == StyleValueFunction.Minmax ? 3 : function == StyleValueFunction.FitContent ? 1 : -1;
+                if (index + 1 >= valueCount || m_Values[index + 1].handle.valueType != StyleValueType.Float)
+                    return false;
+
+                int nestedArgCount = (int)m_Values[index + 1].sheet.ReadFloat(m_Values[index + 1].handle);
+                if (nestedArgCount != expectedArgCount || !StylePropertyReader.HasPlainCommaSeparatedArguments(m_Values, index + 2, nestedArgCount))
+                    return false;
+                index += 2 + nestedArgCount;
+            }
+
+            return SkipFunctionArguments();
         }
 
         bool SkipFunctionArguments()

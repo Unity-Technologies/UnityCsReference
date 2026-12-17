@@ -50,6 +50,8 @@ internal enum VisualElementTransformFlags
     ZIndexPromotionRoot = 1 << 18,
     // Between a promoted element and its stacking context root (excluded); sticky until the element is re-added
     ZIndexPromotionPath = 1 << 19,
+    // Local 3D bounds were last computed with the children flattened onto the element's plane (render texture)
+    Bounds3DFlattenChildren = 1 << 20,
 
     Init = WorldTransformDirty | WorldTransformInverseDirty | BoundingBoxDirty | WorldBoundingBoxDirty | BoundingBoxWithoutNestedDirty | LocalBounds3DDirty | LocalBoundsWithoutNested3DDirty
 }

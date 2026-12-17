@@ -52,6 +52,9 @@ namespace UnityEditor.UIElements.StyleSheets
 
         const string k_ResourcePathFunctionName = "resource";
 
+        [NoAutoStaticsCleanup]
+        static readonly Type[] k_FilterFunctionArgumentTypes = { typeof(FilterFunctionDefinition) };
+
         protected readonly AssetImportContext m_Context;
         protected readonly UnityStylesheetParser m_Parser;
         protected readonly StyleSheetBuilder m_Builder;
@@ -472,7 +475,39 @@ namespace UnityEditor.UIElements.StyleSheets
             }
         }
 
-        void VisitUrlFunction(string path)
+        static bool IsAssignableToAny(Type type, IReadOnlyList<Type> types)
+        {
+            for (int i = 0; i < types.Count; ++i)
+            {
+                if (types[i].IsAssignableFrom(type))
+                    return true;
+            }
+
+            return false;
+        }
+
+        internal static Object LoadSubAssetOfType(string path, string subAssetPath, IReadOnlyList<Type> types)
+        {
+            if (string.IsNullOrEmpty(subAssetPath))
+                return null;
+
+            var mainAsset = AssetDatabase.LoadMainAssetAtPath(path);
+            if (mainAsset == null)
+                return null;
+
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
+            {
+                if (o != mainAsset && o.name == subAssetPath && IsAssignableToAny(o.GetType(), types))
+                    return o;
+            }
+
+            if (mainAsset.name == subAssetPath && IsAssignableToAny(mainAsset.GetType(), types))
+                return mainAsset;
+
+            return null;
+        }
+
+        void VisitUrlFunction(string path, IReadOnlyList<Type> expectedTypes = null)
         {
             // An unassigned material or asset-reference variable is stored as url(""); keep it as a null asset reference so it resolves to empty without a false invalid-URI warning.
             if (string.IsNullOrEmpty(path)
@@ -501,6 +536,7 @@ namespace UnityEditor.UIElements.StyleSheets
                 var projectRelativePath = response.resolvedProjectRelativePath;
                 var subAssetPath = response.resolvedSubAssetPath;
                 var asset = response.resolvedQueryAsset;
+                expectedTypes ??= StylePropertyUtil.GetAllowedAssetTypesForProperty(m_Builder.currentProperty.id);
 
                 if (asset)
                 {
@@ -524,6 +560,10 @@ namespace UnityEditor.UIElements.StyleSheets
                 else
                 {
                     asset = DeclareDependencyAndLoad(projectRelativePath, subAssetPath);
+
+                    // Sub-assets can share a name, e.g. a Filter Shader Graph's Material and definition
+                    if (asset != null && expectedTypes.Count > 0 && !IsAssignableToAny(asset.GetType(), expectedTypes))
+                        asset = LoadSubAssetOfType(projectRelativePath, subAssetPath, expectedTypes) ?? asset;
                 }
 
                 bool isTexture = asset is Texture2D;
@@ -573,20 +613,18 @@ namespace UnityEditor.UIElements.StyleSheets
                         if (m_Builder.currentProperty.id == StylePropertyId.Unknown)
                             return;
 
-                        var allowed = StylePropertyUtil.GetAllowedAssetTypesForProperty(m_Builder.currentProperty.id);
-
                         // If no types were returned, it means this property doesn't support assets.
                         // Normal syntax validation should cover this.
-                        if (allowed.Count == 0)
+                        if (expectedTypes.Count == 0)
                             return;
 
                         var assetType = assetToStore.GetType();
 
                         // If none of the allowed types are compatible with the asset type, output a warning
-                        if (!allowed.Exists(t => t.IsAssignableFrom(assetType)))
+                        if (!IsAssignableToAny(assetType, expectedTypes))
                         {
 #pragma warning disable UAC2001 // Avoid Linq
-                            string allowedTypes = string.Join(", ", allowed.Select(t => t.Name));
+                            string allowedTypes = string.Join(", ", expectedTypes.Select(t => t.Name));
 #pragma warning restore UAC2001
                             m_Errors.AddValidationWarning(
                                 string.Format(glossary.invalidAssetType, assetType.Name, projectRelativePath, allowedTypes),
@@ -1030,7 +1068,7 @@ namespace UnityEditor.UIElements.StyleSheets
             if (args.Count > 0)
             {
                 var valueCount = m_Builder.valueCount;
-                VisitUrlFunction(args[0].Data);
+                VisitUrlFunction(args[0].Data, k_FilterFunctionArgumentTypes);
                 if (m_Builder.valueCount == valueCount)
                     anyArgumentDropped = true;
             }

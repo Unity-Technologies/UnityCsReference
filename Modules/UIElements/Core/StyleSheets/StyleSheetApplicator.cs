@@ -127,15 +127,15 @@ namespace UnityEngine.UIElements.StyleSheets
             return valid;
         }
 
-        // grid-column / grid-row shorthand -> (start line, end line). Grammar: "<n>", "<n> / <n>",
-        // "span <n>", "<n> / span <n>". End encodes: an explicit end line, or (auto start) a span count.
+        // grid-column / grid-row shorthand -> (start line, end line). Grammar: "<line> [ / <line> ]?" with
+        // <line> = "auto | <n> | span <n>". End encodes: an explicit end line, or (auto start) a span count.
         private static void CompileGridColumn(StylePropertyReader reader, out GridLine gridColumnStart, out GridLine gridColumnEnd)
             => CompileGridLine(reader, out gridColumnStart, out gridColumnEnd);
 
         private static void CompileGridRow(StylePropertyReader reader, out GridLine gridRowStart, out GridLine gridRowEnd)
             => CompileGridLine(reader, out gridRowStart, out gridRowEnd);
 
-        // CSS Grid. Shorthand: "<line> [ / [ <line> | span <n> ] ]? | span <n>". Span is kept
+        // CSS Grid. Shorthand: "<line> [ / <line> ]?", <line> = "auto | <n> | span <n>". Span is kept
         // as GridLine.Span (not baked into an absolute line) so authored values round-trip.
         private static void CompileGridLine(StylePropertyReader reader, out GridLine start, out GridLine end)
         {

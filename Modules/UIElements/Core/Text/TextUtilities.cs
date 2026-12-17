@@ -57,22 +57,16 @@ namespace UnityEngine.UIElements
                 measuredHeight = Mathf.Min(measuredHeight, height);
             }
 
+            if (IsAdvancedTextEnabledForElement(te))
+                return new Vector2(measuredWidth, measuredHeight);
+
             float roundedWidth = AlignmentUtils.CeilToPixelGrid(measuredWidth, pixelsPerPoint, 0.0f);
             float roundedHeight = AlignmentUtils.CeilToPixelGrid(measuredHeight, pixelsPerPoint, 0.0f);
             var roundedValues = new Vector2(roundedWidth, roundedHeight);
 
-            if (IsAdvancedTextEnabledForElement(te))
-            {
-                te.uitkTextHandle.ATGMeasuredWidth = measuredWidth;
-                te.uitkTextHandle.ATGRoundedWidth = roundedWidth;
-                te.uitkTextHandle.LastPixelPerPoint = pixelsPerPoint;
-            }
-            else
-            {
-                te.uitkTextHandle.MeasuredWidth = measuredWidth;
-                te.uitkTextHandle.RoundedWidth = roundedWidth;
-                te.uitkTextHandle.LastPixelPerPoint = pixelsPerPoint;
-            }
+            te.uitkTextHandle.MeasuredWidth = measuredWidth;
+            te.uitkTextHandle.RoundedWidth = roundedWidth;
+            te.uitkTextHandle.LastPixelPerPoint = pixelsPerPoint;
 
             return roundedValues;
         }

@@ -80,8 +80,11 @@ namespace UnityEngine.UIElements
         public float angle;                                             //  4
         public Vector2 position;                                        //  8
         public int stopCount;                                           //  4
-        public AngleUnit angleUnit;                                     //  4  (also aligns stops to 8 bytes)
+        public AngleUnit angleUnit;                                     //  4
+        public int angleFlags;                                          //  4  ToCornerFlag (int for C++ parity)
         public FixedBuffer4<UnmanagedBackgroundGradientStop> stops;     // 96
+
+        public const int ToCornerFlag = 1; // BackgroundGradient.angleIsToCorner
 
         public bool IsEmpty => stopCount <= 0;
 
@@ -94,6 +97,7 @@ namespace UnityEngine.UIElements
                 size = g.size,
                 angle = g.angle,
                 angleUnit = g.angleUnit,
+                angleFlags = g.angleIsToCorner ? ToCornerFlag : 0,
                 position = g.position,
                 stopCount = 0,
             };
@@ -136,6 +140,7 @@ namespace UnityEngine.UIElements
                 shape = shape,
                 size = size,
                 angle = angle,
+                angleIsToCorner = (angleFlags & ToCornerFlag) != 0,
                 angleUnit = angleUnit,
                 position = position,
                 stops = managedStops,
@@ -144,6 +149,9 @@ namespace UnityEngine.UIElements
 
         public static implicit operator BackgroundGradient(UnmanagedBackgroundGradient u) => u.ToManaged();
 
+        // Unlike BackgroundGradient.Equals, this compares the angle unit on purpose: computed style change
+        // detection uses it, so a unit-only change still repaints, reaches StyleDiff and goes through
+        // StartTransition, which then declines it because the managed values are equal.
         public bool Equals(UnmanagedBackgroundGradient other)
         {
             if (type != other.type) return false;
@@ -151,6 +159,7 @@ namespace UnityEngine.UIElements
             if (size != other.size) return false;
             if (!angle.Equals(other.angle)) return false;
             if (angleUnit != other.angleUnit) return false;
+            if (angleFlags != other.angleFlags) return false;
             if (!position.Equals(other.position)) return false;
             if (stopCount != other.stopCount) return false;
             for (int i = 0; i < stopCount; ++i)
@@ -169,6 +178,7 @@ namespace UnityEngine.UIElements
             h = (h * -1521134295) + size.GetHashCode();
             h = (h * -1521134295) + angle.GetHashCode();
             h = (h * -1521134295) + angleUnit.GetHashCode();
+            h = (h * -1521134295) + angleFlags.GetHashCode();
             h = (h * -1521134295) + position.GetHashCode();
             for (int i = 0; i < stopCount; ++i)
                 h = (h * -1521134295) + stops[i].GetHashCode();

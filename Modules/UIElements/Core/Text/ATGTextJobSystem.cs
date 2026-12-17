@@ -114,7 +114,7 @@ internal partial class ATGTextJobSystem
         textElement.uitkTextHandle.EnsureIsReadyForJobs();
 
         if (textElement.PostProcessTextVertices != null)
-            textElement.uitkTextHandle.CacheTextGenerationInfoWithEditingState();
+            textElement.uitkTextHandle.CacheTextGenerationInfo();
 
         // Password and placeholders do not support rich text
         if (textElement.enableRichText && !textElement.edition.isPassword && !textElement.showPlaceholderText && textElement.textBuffer.length > 0)
@@ -283,6 +283,8 @@ internal partial class ATGTextJobSystem
                 if (!valid)
                     textJobDatas.RemoveAt(i);
             }
+
+            FontAsset.CreateHbFaceIfNeeded();
 
             if (k_IsMultiThreaded)
             {

@@ -158,6 +158,10 @@ namespace Unity.Hierarchy.Editor
 
             public static void OnEnable(HierarchyWindow hierarchyWindow) => hierarchyWindow.OnEnable();
             public static void OnDisable(HierarchyWindow hierarchyWindow) => hierarchyWindow.OnDisable();
+
+            // Runs the smallest possible update unit, as if the time budget was at its lowest value
+            public static void UpdateSingleStep(HierarchyWindow hierarchyWindow) =>
+                hierarchyWindow.OnUpdateStepped(hierarchyWindow.m_HierarchyView.UpdateIncremental());
         }
 
         string ISearchableContainer.SearchText
@@ -556,10 +560,11 @@ namespace Unity.Hierarchy.Editor
             m_Progress = new();
             m_Progress.AddToClassList(k_HierarchyProgress);
             m_Progress.style.display = DisplayStyle.None;
+            m_Progress.Query().ForEach(element => element.pickingMode = PickingMode.Ignore);
+            toolbar.Add(m_Progress);
 
             rootVisualElement.Add(toolbar);
             rootVisualElement.Add(m_StageNavigationView);
-            rootVisualElement.Add(m_Progress);
             rootVisualElement.Add(m_HierarchyView);
 
             m_StatusBar = new Label();
@@ -889,7 +894,7 @@ namespace Unity.Hierarchy.Editor
             if (m_LockTracker.isLocked)
                 return;
 
-            m_HierarchyView.Update();
+            UpdateViewNow();
 
             // Convert EntityId to HierarchyNode. If the entity is a component, fall back to its
             // owning GameObject — matching the behaviour of the legacy SceneHierarchy.
@@ -980,7 +985,7 @@ namespace Unity.Hierarchy.Editor
 
             // The new object's change events are not flushed yet, so force a scan to create its node
             m_Hierarchy.SetDirty();
-            m_HierarchyView.Update();
+            UpdateViewNow();
 
             var node = m_Hierarchy.GetNodeFromEntityId(entityId);
             if (node == HierarchyNode.Null)
@@ -1053,7 +1058,7 @@ namespace Unity.Hierarchy.Editor
                 return;
 
             // Ensure all game object nodes exists
-            m_HierarchyView.Update();
+            UpdateViewNow();
 
             // Synchronize the cut flag with game objects received in parameter
             var viewModel = m_HierarchyView.ViewModel;
@@ -1071,7 +1076,7 @@ namespace Unity.Hierarchy.Editor
             if (cutTransformsSpan.IsEmpty)
                 return;
 
-            m_HierarchyView.Update();
+            UpdateViewNow();
 
             var viewModel = m_HierarchyView.ViewModel;
             using (var _ = new HierarchyViewModelFlagsChangeScope(viewModel))
@@ -1333,25 +1338,30 @@ namespace Unity.Hierarchy.Editor
                 return;
 
             HierarchyLogging.Log($"HierarchyWindow({GetHashCode():X}).Update()");
-
-            if (m_HierarchyView.UpdateIncrementalTimed(HierarchyPreferences.UpdateTimeBudget.value))
-            {
-                if (m_HierarchyView.Filtering)
-                {
-                    m_Progress.style.display = DisplayStyle.Flex;
-                    m_Progress.value = m_HierarchyView.UpdateProgress;
-                }
-                else
-                {
-                    m_Progress.style.display = DisplayStyle.None;
-                }
-            }
-            else // We are done updating
-            {
-                UpdateSearchStatus();
-            }
-
+            OnUpdateStepped(m_HierarchyView.UpdateIncrementalTimed(HierarchyPreferences.UpdateTimeBudget.value));
             HierarchyLogging.Flush();
+        }
+
+        void UpdateViewNow()
+        {
+            m_HierarchyView.Update();
+            UpdateSearchStatus();
+        }
+
+        void OnUpdateStepped(bool stillUpdating)
+        {
+            if (stillUpdating)
+                UpdateProgressBar();
+            else
+                UpdateSearchStatus();
+        }
+
+        void UpdateProgressBar()
+        {
+            var filtering = m_HierarchyView.Filtering;
+            m_Progress.style.display = filtering ? DisplayStyle.Flex : DisplayStyle.None;
+            if (filtering)
+                m_Progress.value = m_HierarchyView.UpdateProgress;
         }
 
         #region ViewStateManagement
@@ -1558,7 +1568,7 @@ namespace Unity.Hierarchy.Editor
             if (IsLocked)
                 return;
 
-            m_HierarchyView.Update();
+            UpdateViewNow();
 
             var node = m_Hierarchy.GetNodeFromEntityId(entityId);
             if (node == HierarchyNode.Null)

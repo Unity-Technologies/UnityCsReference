@@ -985,7 +985,7 @@ namespace UnityEditor.UIElements.Debugger
                     var textSettings = TextUtilities.GetTextSettingsFrom(textElement);
                     m_fontAsset.value = textElement.cachedFontAsset ?? textSettings?.GetFontAsset();
                     m_textSettings.value = textSettings;
-                    m_CacheInfo.text = handle.ATGMeasuredWidth.HasValue ? $"Measured:{handle.ATGMeasuredWidth} Rounded:{handle.ATGRoundedWidth} PixelPerPoint:{handle.LastPixelPerPoint}" : "No cache";
+                    m_CacheInfo.text = $"Wrap size:{handle.GetUnsnappedContentSize()} Snapped:{textElement.contentRect.size}";
                     m_UnicodeResult.text = StringToHex(textElement.text);
                     m_SizeInfo.text = $"input:{textElement.text.Length} chars:{handle.GetTextElementCount()} glyphs:{handle.GetGlyphCount()}";
                     m_CursorInfo.text = textElement.isSelectable ? $"Cursor:{textElement.selectingManipulator.cursorIndex} Selection:{textElement.selectingManipulator.selectIndex}" : "Not Selectable";

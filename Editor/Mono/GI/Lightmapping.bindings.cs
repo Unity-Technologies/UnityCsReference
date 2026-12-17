@@ -977,6 +977,6 @@ namespace UnityEditor.Experimental
         }
 
         [FreeFunction]
-        public static extern void SetLightDirty(Light light);
+        public static extern void SetLightDirty([NotNull] Light light);
     }
 }

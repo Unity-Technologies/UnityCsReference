@@ -3,6 +3,7 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using Unity.Collections;
@@ -12,6 +13,16 @@ namespace Unity.U2D.Physics
 {
     static partial class Scripting2D
     {
+        // Disposes a result's native array where it is stored, so the stored array is cleared and disposing the same result again skips it.
+        // Results keep their arrays in readonly fields, and disposing a readonly field directly only clears a copy, which leaves the stored array to be freed a second time.
+        // Skipping a cleared array also stops a second dispose throwing when collections checks are enabled.
+        internal static void DisposeResultArray<T>(in NativeArray<T> resultArray) where T : struct
+        {
+            ref var storedArray = ref Unsafe.AsRef(in resultArray);
+            if (storedArray.IsCreated)
+                storedArray.Dispose();
+        }
+
         /// <summary>
         /// Internal buffer used to marshal results efficiently from the native engine.
         /// </summary>

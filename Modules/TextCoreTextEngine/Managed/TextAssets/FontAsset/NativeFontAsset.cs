@@ -55,6 +55,7 @@ namespace UnityEngine.TextCore.Text
             sourceFont_editorRef = SourceFont_EditorRef;
 
             m_NativeFontAsset = Create(faceInfo, sourceFontFile, sourceFont_editorRef, m_SourceFontFilePath, entityId, fallbacks, weightFallbacks.Item1, weightFallbacks.Item2, m_AtlasRenderMode, italicStyleSlant, boldStyleWeight, (int)(boldStyleSpacing * 64.0f), tabMultiple, (int)(regularStyleSpacing * 64.0f), MarshalledUnityObject.MarshalNotNull(this));
+            UpdateIsEditorFont();
         }
 
 
@@ -68,6 +69,13 @@ namespace UnityEngine.TextCore.Text
             if (m_NativeFontAsset == IntPtr.Zero)
                 return;
             UpdateSourceFontFile(m_NativeFontAsset, m_SourceFontFile);
+        }
+
+        internal void UpdateIsEditorFont()
+        {
+            if (m_NativeFontAsset == IntPtr.Zero)
+                return;
+            UpdateIsEditorFont(m_NativeFontAsset, IsEditorFont);
         }
 
         internal void UpdateFallbacks()
@@ -355,6 +363,7 @@ namespace UnityEngine.TextCore.Text
         static extern void UpdateBoldSpacing(IntPtr ptr, int boldSpacing);
         static extern void UpdateTabMultiple(IntPtr ptr, byte tabMultiple);
         static extern void UpdateNormalSpacingOffset(IntPtr ptr, int normalSpacingOffset);
+        static extern void UpdateIsEditorFont(IntPtr ptr, bool isEditorFont);
 
         static extern bool TryGetGlyphIndex(IntPtr ptr, uint unicode, out uint glyphIndex);
         static extern bool TryGetGlyphMetrics(IntPtr ptr, uint glyphIndex, out GlyphMetrics metrics);

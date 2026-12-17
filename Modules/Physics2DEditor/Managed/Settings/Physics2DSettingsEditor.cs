@@ -221,6 +221,7 @@ namespace UnityEditor
                         // Layer Collision Matrix.
                         LayerCollisionMatrixGUI2D.Draw(
                             Content.kLayerCollisionMatrixLabel,
+                            target,
                             (int layerA, int layerB) => { return !Physics2D.GetIgnoreLayerCollision(layerA, layerB); },
                             (int layerA, int layerB, bool val) => { Physics2D.IgnoreLayerCollision(layerA, layerB, !val); }
                             );

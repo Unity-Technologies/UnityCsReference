@@ -3,14 +3,41 @@
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
 using System;
+using System.Runtime.InteropServices;
 using UnityEngine.Bindings;
 
 namespace UnityEngine.TextCore.Text
 {
+    // Layout must match the C++ TextEditingStateData
+    [StructLayout(LayoutKind.Sequential)]
+    [NativeHeader("Modules/TextCoreTextEngine/Native/TextEditingService.h")]
+    [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.IMGUIModule")]
+    internal struct TextEditingStateData
+    {
+        public int cursorIndex;
+        public int selectIndex;
+        public int iAltCursorPos;
+        public int dblClickInitPosStart;
+        public int dblClickInitPosEnd;
+        public int dblClickSnap;
+        public int cursorIndexSavedState;
+        public int previewCompositionLength;
+        public bool revealCursor;
+        public bool hasHorizontalCursorPos;
+        public bool justSelected;
+        public bool mouseDragSelectsWholeWords;
+    }
+
     [NativeHeader("Modules/TextCoreTextEngine/Native/TextEditingService.h")]
     [VisibleToOtherModules("UnityEngine.UIElementsModule", "UnityEngine.IMGUIModule")]
     internal class TextEditingService
     {
+        [NativeMethod(Name = "TextEditingService::GetState")]
+        internal static extern void GetState(IntPtr textGenerationInfo, ref TextEditingStateData state);
+
+        [NativeMethod(Name = "TextEditingService::SetState")]
+        internal static extern void SetState(IntPtr textGenerationInfo, TextEditingStateData state);
+
         [NativeMethod(Name = "TextEditingService::GetText")]
         internal static extern string GetText(IntPtr textGenerationInfo);
 

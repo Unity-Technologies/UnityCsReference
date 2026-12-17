@@ -273,7 +273,7 @@ namespace UnityEditor
                     // Ensure empty parent after reparenting jumps into rename mode if needed UUM-15042
                     if (HierarchyPreferences.RenameNewObjects)
                     {
-                        SceneHierarchyWindow.FrameAndRenameNewGameObject();
+                        EditorApplication.Internal_FrameAndRenameNewGameObject();
                     }
                 }
             }

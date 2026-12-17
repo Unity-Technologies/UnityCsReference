@@ -672,7 +672,11 @@ namespace Unity.U2D.Physics
         /// Create <see cref="ChainGeometry"/> from the composition by iterating all the layers added to the composition in the layer order specified, applying each operation specified.
         /// A limit is imposed on small vertex distances so be aware that this overload uses a vertex scale of <see cref="Vector2.one"/> so consider using the overload which allows you to increase this if required.
         /// </summary>
-        /// <param name="vertices">The total set of vertices that the chain geometry uses. This must be disposed.</param>
+        /// <param name="vertices">
+        /// The total set of vertices that the chain geometry uses.
+        /// This must be disposed, but only once the chain geometry is no longer used.
+        /// Disposing vertices allocated with <see cref="Unity.Collections.Allocator.Temp"/> does not make the chain geometry throw straight away.
+        /// </param>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>A NativeArray containing the Chain Geometry created from the composer. This NativeArray must be disposed of after use otherwise leaks will occur. The exception to this is if the array is empty.</returns>
         public readonly NativeArray<ChainGeometry> CreateChainGeometry(out NativeArray<Vector2> vertices, Allocator allocator = Allocator.Temp) => CreateChainGeometry(out vertices, vertexScale: Vector2.one, allocator);
@@ -681,7 +685,11 @@ namespace Unity.U2D.Physics
         /// Create <see cref="ChainGeometry"/> from the composition by iterating all the layers added to the composition in the layer order specified, applying each operation specified.
         /// A limit is imposed on small vertex distances so it is recommended that scaling is applied here rather than on the returned geometry so geometry is not discarded due to it being invalid.
         /// </summary>
-        /// <param name="vertices">The total set of vertices that the chain geometry uses. This must be disposed.</param>
+        /// <param name="vertices">
+        /// The total set of vertices that the chain geometry uses.
+        /// This must be disposed, but only once the chain geometry is no longer used.
+        /// Disposing vertices allocated with <see cref="Unity.Collections.Allocator.Temp"/> does not make the chain geometry throw straight away.
+        /// </param>
         /// <param name="vertexScale">The scaling to be applied to the composer vertices.</param>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>A NativeArray containing the Chain Geometry created from the composer. This NativeArray must be disposed of after use otherwise leaks will occur. The exception to this is if the array is empty.</returns>
@@ -693,11 +701,11 @@ namespace Unity.U2D.Physics
             // Assign the vertices.
             vertices = resultsBufferPair.buffer1.ToNativeArray<Vector2>();
 
-            // Create the chain geometry.
-            using var physicsBuffers = resultsBufferPair.buffer2.ToNativeArray<PhysicsBuffer>();
+            // Fetch the range of vertices each chain uses.
+            using var vertexRanges = resultsBufferPair.buffer2.ToNativeArray<RangeInt>();
 
             // If either of the buffers are empty then dispose appropriate and finish.
-            if (vertices.Length == 0 || physicsBuffers.Length == 0)
+            if (vertices.Length == 0 || vertexRanges.Length == 0)
             {
                 if (vertices.Length > 0)
                     vertices.Dispose();
@@ -706,11 +714,13 @@ namespace Unity.U2D.Physics
             }
 
             // Create the chain geometry.
-            var chainGeometry = new NativeArray<ChainGeometry>(physicsBuffers.Length, resultsBufferPair.buffer2.allocator, NativeArrayOptions.UninitializedMemory);
-            for (var i = 0; i < physicsBuffers.Length; ++i)
+            // Each chain is a view of the vertices so it shares their safety handle, which makes using a chain after the vertices are disposed throw.
+            var chainGeometry = new NativeArray<ChainGeometry>(vertexRanges.Length, resultsBufferPair.buffer2.allocator, NativeArrayOptions.UninitializedMemory);
+
+            for (var i = 0; i < vertexRanges.Length; ++i)
             {
-                var buffer = physicsBuffers[i];
-                chainGeometry[i] = new ChainGeometry(buffer.ToNativeArray<Vector2>());
+                var vertexRange = vertexRanges[i];
+                chainGeometry[i] = new ChainGeometry(vertices.GetSubArray(vertexRange.start, vertexRange.length));
             }
 
             return chainGeometry;

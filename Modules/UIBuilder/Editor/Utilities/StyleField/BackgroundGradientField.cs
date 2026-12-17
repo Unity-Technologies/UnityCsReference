@@ -26,6 +26,7 @@ namespace Unity.UI.Builder
         readonly GradientField m_GradientField;
         readonly AngleField m_AngleField;
         float m_Angle = Mathf.PI;
+        bool m_AngleIsToCorner;
         AngleUnit m_AngleUnit;
         readonly VisualElement m_RadialOnlyContainer;
         readonly EnumField m_ShapeField;
@@ -95,6 +96,7 @@ namespace Unity.UI.Builder
                 (radians, unit) =>
                 {
                     m_Angle = radians;
+                    m_AngleIsToCorner = false;
                     m_AngleUnit = unit;
                     OnControlChanged(() => m_VarBindings.angleVarName = null);
                 },
@@ -142,6 +144,9 @@ namespace Unity.UI.Builder
             SendEvent(evt);
         }
 
+        // Compares the angle unit too, so that a unit switch alone still sends a change event.
+        internal override bool EqualsCurrentValue(BackgroundGradient v) => value.IdenticalTo(v);
+
         public override void SetValueWithoutNotify(BackgroundGradient newValue)
         {
             base.SetValueWithoutNotify(newValue);
@@ -161,6 +166,7 @@ namespace Unity.UI.Builder
             {
                 m_TypeField.SetValueWithoutNotify(effective.type);
                 m_Angle = effective.angle;
+                m_AngleIsToCorner = effective.angleIsToCorner;
                 m_AngleUnit = effective.angleUnit;
                 m_AngleField.SetValueWithoutNotify(BackgroundField.RadiansToAngle(effective.angle, effective.angleUnit));
                 m_ShapeField.SetValueWithoutNotify(effective.shape);
@@ -190,6 +196,7 @@ namespace Unity.UI.Builder
             {
                 type = type,
                 angle = m_Angle,
+                angleIsToCorner = m_AngleIsToCorner,
                 angleUnit = m_AngleUnit,
                 shape = (BackgroundGradientShape)m_ShapeField.value,
                 size = (BackgroundGradientSize)m_SizeField.value,
@@ -282,6 +289,7 @@ namespace Unity.UI.Builder
             {
                 type = (GradientType)m_TypeField.value,
                 angle = m_Angle,
+                angleIsToCorner = m_AngleIsToCorner,
                 angleUnit = m_AngleUnit,
                 shape = (BackgroundGradientShape)m_ShapeField.value,
                 size = (BackgroundGradientSize)m_SizeField.value,
@@ -291,7 +299,7 @@ namespace Unity.UI.Builder
 
             // Binding/unbinding a var leaves the resolved gradient unchanged, so the
             // BaseField equality guard would swallow the event and nothing gets written.
-            bool sameResolvedValue = value.Equals(built);
+            bool sameResolvedValue = value.IdenticalTo(built);
             value = built;
             if (sameResolvedValue && varNamesChanged)
                 NotifyCurrentValue();

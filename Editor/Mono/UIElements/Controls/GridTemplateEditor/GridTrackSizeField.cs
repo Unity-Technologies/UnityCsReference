@@ -16,7 +16,7 @@ namespace UnityEditor.UIElements
     {
         // Unit popup values. "min"/"max"/"fit" are short labels for min-content/max-content/fit-content.
         const string k_Px = "px", k_Pct = "%", k_Fr = "fr", k_Auto = "auto",
-            k_Min = "min", k_Max = "max", k_Minmax = "minmax", k_Fit = "fit";
+            k_Min = "min", k_Max = "max", k_Minmax = "minmax", k_Fit = "fit", k_Unset = "not set";
         const int k_UnitWidth = 54;
         const int k_NestedUnitWidth = 34;
         const int k_NestedMinWidth = 64;
@@ -38,6 +38,7 @@ namespace UnityEditor.UIElements
 
         float m_Number = 1;                    // remembered numeric value across unit switches
         bool m_Notify = true;
+        bool m_Unset;
 
         public event Action<GridTrackSize> changed;
 
@@ -103,6 +104,19 @@ namespace UnityEditor.UIElements
             set => SetValueWithoutNotify(value);
         }
 
+        // Shows "not set" instead of the value until the user edits the field.
+        public bool isUnset
+        {
+            get => m_Unset;
+            set
+            {
+                if (m_Unset == value)
+                    return;
+                m_Unset = value;
+                RefreshValueText();
+            }
+        }
+
         public void SetValueWithoutNotify(GridTrackSize track)
         {
             m_Notify = false;
@@ -159,6 +173,8 @@ namespace UnityEditor.UIElements
             if (float.TryParse(evt.newValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var n))
             {
                 m_Number = n;
+                var wasUnset = m_Unset;
+                m_Unset = false;
                 // Typing a number while on a keyword unit (auto / min / max) means the user wants a size:
                 // switch to a fractional track so the value takes effect.
                 if (m_Unit.value is k_Auto or k_Min or k_Max)
@@ -166,6 +182,8 @@ namespace UnityEditor.UIElements
                     m_Unit.SetValueWithoutNotify(k_Fr);
                     UpdateLayout();
                 }
+                else if (wasUnset)
+                    RefreshValueText();
                 Notify();
             }
             else
@@ -177,6 +195,7 @@ namespace UnityEditor.UIElements
         void OnUnitChanged(ChangeEvent<string> evt)
         {
             evt.StopPropagation();
+            m_Unset = false;
             UpdateLayout();
             Notify();
         }
@@ -199,7 +218,6 @@ namespace UnityEditor.UIElements
             var unit = m_Unit.value;
             bool isMinmax = unit == k_Minmax;
             bool isFit = unit == k_Fit;
-            bool isNumeric = unit is k_Px or k_Pct or k_Fr;
 
             m_Unit.tooltip = UnitTooltip(unit);
             m_ValueArea.Clear();
@@ -219,9 +237,16 @@ namespace UnityEditor.UIElements
             }
             else
             {
-                m_Value.SetValueWithoutNotify(isNumeric ? m_Number.ToString(CultureInfo.InvariantCulture) : string.Empty);
+                RefreshValueText();
                 m_ValueArea.Add(m_Value);
             }
+        }
+
+        void RefreshValueText()
+        {
+            bool isNumeric = m_Unit.value is k_Px or k_Pct or k_Fr;
+            m_Value.SetValueWithoutNotify(isNumeric && !m_Unset ? m_Number.ToString(CultureInfo.InvariantCulture) : string.Empty);
+            m_Value.textEdition.placeholder = m_Unset ? k_Unset : string.Empty;
         }
 
         void Notify()

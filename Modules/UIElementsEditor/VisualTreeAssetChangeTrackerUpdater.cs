@@ -361,7 +361,22 @@ namespace UnityEditor.UIElements
                 {
                     m_ChangedStyleSheets.Add(styleSheet);
                 }
+                // A style sheet only used through an @import of a tracked one, such as the theme's.
+                else if (IsImportedByTrackedStyleSheet(styleSheet))
+                {
+                    m_ChangedStyleSheets.Add(styleSheet);
+                }
             }
+        }
+
+        bool IsImportedByTrackedStyleSheet(StyleSheet styleSheet)
+        {
+            foreach (var trackedStyleSheet in m_StyleSheetToTrackerMap.Keys)
+            {
+                if (trackedStyleSheet != null && trackedStyleSheet.flattenedRecursiveImports.Contains(styleSheet))
+                    return true;
+            }
+            return false;
         }
 
         public void OnStyleSheetChanged(List<string> styleSheetPaths)

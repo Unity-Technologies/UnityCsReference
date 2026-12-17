@@ -184,6 +184,18 @@ namespace UnityEditor.Build.Profile
         {
             var settingsExtension = ModuleManager.GetEditorSettingsExtension(EditorUserBuildSettings.activePlatformGuid);
             settingsExtension?.OnActiveProfileChanged(previous, newProfile);
+
+            if (newProfile == null)
+                return;
+
+            // UUM-155741: activePlatformGuid is still the previous platform. The new platform also needs
+            // to know of the change to apply values
+            var newPlatformGuid = newProfile.isMultiTarget ? newProfile.selectedPlatformGuid : newProfile.platformGuid;
+            if (newPlatformGuid != EditorUserBuildSettings.activePlatformGuid)
+            {
+                var newSettingsExtension = ModuleManager.GetEditorSettingsExtension(newPlatformGuid);
+                newSettingsExtension?.OnActiveProfileChanged(previous, newProfile);
+            }
         }
 
         internal static void HandleScriptingDefinesChanged()

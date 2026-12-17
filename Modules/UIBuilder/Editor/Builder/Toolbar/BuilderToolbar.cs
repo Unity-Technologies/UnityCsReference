@@ -71,7 +71,6 @@ namespace Unity.UI.Builder
 
             m_ThemeManager = new ThemeStyleSheetManager(this);
             m_ThemeManager.selection = m_Selection;
-            ThemeUtility.themeFilesChanged += OnThemeFilesChanged;
 
             // File Menu
             m_FileMenu = this.Q<ToolbarMenu>("file-menu");
@@ -137,6 +136,7 @@ namespace Unity.UI.Builder
             if (m_ThemeManager != null)
                 BuilderAssetPostprocessor.Register(m_ThemeManager);
             UIToolkitProjectSettings.onThemeChanged += OnProjectThemeChanged;
+            ThemeUtility.themeFilesChanged += OnThemeFilesChanged;
         }
 
         void UnregisterCallbacks(DetachFromPanelEvent evt)

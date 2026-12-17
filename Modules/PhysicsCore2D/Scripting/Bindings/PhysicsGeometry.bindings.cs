@@ -69,10 +69,10 @@ namespace Unity.U2D.Physics
         [NativeMethod(Name = "ChainSegmentGeometry::CastShape", IsThreadSafe = true)] extern internal static PhysicsQuery.CastResult ChainSegmentGeometry_CastShape(ChainSegmentGeometry geometry, PhysicsQuery.CastShapeInput input);
 
         // Chain Geometry.
-        [NativeMethod(Name = "ChainGeometry::IsValid", IsThreadSafe = true)] extern internal static bool ChainGeometry_IsValid(ChainGeometry geometry);
-        [NativeMethod(Name = "ChainGeometry::CalculateAABB", IsThreadSafe = true)] extern internal static PhysicsAABB ChainGeometry_CalculateAABB(ChainGeometry geometry, PhysicsTransform transform);
-        [NativeMethod(Name = "ChainGeometry::ClosestPoint", IsThreadSafe = true)] extern internal static Vector2 ChainGeometry_ClosestPoint(ChainGeometry geometry, Vector2 point);
-        [NativeMethod(Name = "ChainGeometry::CastRay", IsThreadSafe = true)] extern internal static PhysicsQuery.CastResult ChainGeometry_CastRay(ChainGeometry geometry, PhysicsQuery.CastRayInput input, bool oneSided);
-        [NativeMethod(Name = "ChainGeometry::CastShape", IsThreadSafe = true)] extern internal static PhysicsQuery.CastResult ChainGeometry_CastShape(ChainGeometry geometry, PhysicsQuery.CastShapeInput input);
+        [NativeMethod(Name = "ChainGeometry::IsValid", IsThreadSafe = true)] extern internal static bool ChainGeometry_IsValid(ReadOnlySpan<Vector2> vertices);
+        [NativeMethod(Name = "ChainGeometry::CalculateAABB", IsThreadSafe = true)] extern internal static PhysicsAABB ChainGeometry_CalculateAABB(ReadOnlySpan<Vector2> vertices, PhysicsTransform transform);
+        [NativeMethod(Name = "ChainGeometry::ClosestPoint", IsThreadSafe = true)] extern internal static Vector2 ChainGeometry_ClosestPoint(ReadOnlySpan<Vector2> vertices, Vector2 point);
+        [NativeMethod(Name = "ChainGeometry::CastRay", IsThreadSafe = true)] extern internal static PhysicsQuery.CastResult ChainGeometry_CastRay(ReadOnlySpan<Vector2> vertices, PhysicsQuery.CastRayInput input, bool oneSided);
+        [NativeMethod(Name = "ChainGeometry::CastShape", IsThreadSafe = true)] extern internal static PhysicsQuery.CastResult ChainGeometry_CastShape(ReadOnlySpan<Vector2> vertices, PhysicsQuery.CastShapeInput input);
     }
 }

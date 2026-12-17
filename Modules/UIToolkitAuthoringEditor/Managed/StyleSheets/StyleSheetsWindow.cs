@@ -447,6 +447,9 @@ internal class StyleSheetsWindow : EditorWindow
     {
         RemoveAssetTrackers();
 
+        // Nodes added since the last update only exist once it runs; removed before then, they would stay.
+        PumpHierarchyView();
+
         if (m_Handler != null)
         {
             foreach (var node in m_StyleSheetNodes.Values)

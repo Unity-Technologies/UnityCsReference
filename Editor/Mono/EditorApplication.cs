@@ -626,8 +626,22 @@ namespace UnityEditor
         static void Internal_PlayModeStateChanged(PlayModeStateChange state)
         {
             #pragma warning disable 618
-            playmodeStateChanged?.Invoke();
+            var legacy = playmodeStateChanged;
             #pragma warning restore 618
+            if (legacy != null)
+            {
+                foreach (CallbackFunction callback in legacy.GetInvocationList())
+                {
+                    try
+                    {
+                        callback();
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogException(exception);
+                    }
+                }
+            }
             if (!m_PlayModeStateChangedEvent.hasSubscribers) return;
             var stateName = state.ToString();
 
@@ -637,16 +651,28 @@ namespace UnityEditor
             if (PlayModeView.GetMainPlayModeView() is GameView { enterPlayModeBehavior: PlayModeView.EnterPlayModeBehavior.PlayUnfocused }
                 && state == PlayModeStateChange.EnteredPlayMode)
             {
-                foreach (var evt in m_PlayModeStateChangedEvent)
-                {
-                    evt(state);
-                }
+                InvokePlayModeStateChangedSubscribers(state);
                 return;
             }
             using var scope = new ProgressScope("Running managed callbacks", $"Executing PlayModeStateChanged Callback ({stateName})", forceUpdate: true);
+            InvokePlayModeStateChangedSubscribers(state);
+        }
+
+        static void InvokePlayModeStateChangedSubscribers(PlayModeStateChange state)
+        {
             foreach (var evt in m_PlayModeStateChangedEvent)
             {
-                evt(state);
+                foreach (Action<PlayModeStateChange> subscriber in evt.GetInvocationList())
+                {
+                    try
+                    {
+                        subscriber(state);
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogException(exception);
+                    }
+                }
             }
         }
 

@@ -1037,6 +1037,9 @@ namespace UnityEngine.UIElements
                     pickingBounds.Encapsulate(sagBounds);
             }
 
+            // A render texture (filter) draws the children flat on the element's plane, whatever their Z.
+            bool flattenChildren = useRenderTexture;
+
             if (!ShouldClip())
             {
                 var childCount = hierarchy.childCount;
@@ -1051,6 +1054,8 @@ namespace UnityEngine.UIElements
                         if (childBoundsWithoutNested.extents.x >= 0)
                         {
                             child.TransformAlignedBoundsToParentSpace(ref childBoundsWithoutNested);
+                            if (flattenChildren)
+                                FlattenBoundsDepth(ref childBoundsWithoutNested);
                             localBoundsWithoutNested.Encapsulate(childBoundsWithoutNested);
                         }
                     }
@@ -1060,6 +1065,8 @@ namespace UnityEngine.UIElements
                     if (childLocalBoundsWithNested.extents.x >= 0)
                     {
                         child.TransformAlignedBoundsToParentSpace(ref childLocalBoundsWithNested);
+                        if (flattenChildren)
+                            FlattenBoundsDepth(ref childLocalBoundsWithNested);
                         localBoundsWithNested.Encapsulate(childLocalBoundsWithNested);
                     }
 
@@ -1078,6 +1085,18 @@ namespace UnityEngine.UIElements
             data.localBoundsPicking3D = pickingBounds;
             data.localBoundsWithoutNested3D = localBoundsWithoutNested;
             WorldSpaceDataStore.SetWorldSpaceData(this, data);
+
+            if (flattenChildren)
+                transformFlags |= VisualElementTransformFlags.Bounds3DFlattenChildren;
+            else
+                transformFlags &= ~VisualElementTransformFlags.Bounds3DFlattenChildren;
+        }
+
+        static void FlattenBoundsDepth(ref Bounds bounds)
+        {
+            var center = bounds.center;
+            var size = bounds.size;
+            bounds = new Bounds(new Vector3(center.x, center.y, 0), new Vector3(size.x, size.y, 0));
         }
 
         /// <summary>
@@ -3072,6 +3091,12 @@ namespace UnityEngine.UIElements
             var ve = panel.GetMemberElementFromHandle(node.Handle);
             Debug.Assert(node.Equals(ve.layoutNode), "LayoutNode instance mismatch");
             Vector2 size = ve.DoMeasure(width, (MeasureMode)widthMode, height, (MeasureMode)heightMode);
+            if (ve is TextElement te && TextUtilities.IsAdvancedTextEnabledForElement(te))
+            {
+                result = new LayoutSize(size.x, size.y);
+                return;
+            }
+
             float ppp = ve.scaledPixelsPerPoint;
             result = new LayoutSize(AlignmentUtils.RoundToPixelGrid(size.x, ppp), AlignmentUtils.RoundToPixelGrid(size.y, ppp));
         }

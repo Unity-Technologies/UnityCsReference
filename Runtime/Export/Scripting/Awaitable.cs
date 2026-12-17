@@ -109,9 +109,17 @@ namespace UnityEngine
                 // there is no way to ask cancellationToken not to capture execution context with public API
                 // this uses call to EC.SuppressFlow as a fallback.
                 // Note: not needed with core clr where EC capture are no-ops
-                using (var oldFlow = ExecutionContext.SuppressFlow())
+                // Mono throws if flow is already suppressed, and then there is nothing to capture anyway
+                if (ExecutionContext.IsFlowSuppressed())
                 {
                     awaitable._cancelTokenRegistration = cancellationToken.Register(static coroutine => ((Awaitable)coroutine).Cancel(), awaitable, false);
+                }
+                else
+                {
+                    using (var oldFlow = ExecutionContext.SuppressFlow())
+                    {
+                        awaitable._cancelTokenRegistration = cancellationToken.Register(static coroutine => ((Awaitable)coroutine).Cancel(), awaitable, false);
+                    }
                 }
             }
             finally
@@ -214,18 +222,56 @@ namespace UnityEngine
             }
         }
 
+        // Dispose waits for a cancellation callback running on another thread, and that callback takes _spinLock.
+        // The registration stays set until Dispose returns, so a concurrent releaser also waits instead of pooling early.
+        int DisposeCancellationRegistration()
+        {
+            CancellationTokenRegistration? registration;
+            int poolGeneration;
+            bool lockTaken = false;
+            try
+            {
+                _spinLock.Enter(ref lockTaken);
+                registration = _cancelTokenRegistration;
+                poolGeneration = _poolGeneration;
+            }
+            finally
+            {
+                if (lockTaken)
+                {
+                    _spinLock.Exit();
+                }
+            }
+            if (!registration.HasValue)
+                return poolGeneration;
+
+            registration.Value.Dispose();
+
+            lockTaken = false;
+            try
+            {
+                _spinLock.Enter(ref lockTaken);
+                if (_poolGeneration == poolGeneration)
+                    _cancelTokenRegistration = null;
+            }
+            finally
+            {
+                if (lockTaken)
+                {
+                    _spinLock.Exit();
+                }
+            }
+            return poolGeneration;
+        }
+
         internal void PropagateExceptionAndRelease()
         {
+            DisposeCancellationRegistration();
             bool lockTaken = false;
             try
             {
                 _spinLock.Enter(ref lockTaken);
                 CheckPointerValidity();
-                if (_cancelTokenRegistration.HasValue)
-                {
-                    _cancelTokenRegistration.Value.Dispose();
-                    _cancelTokenRegistration = null;
-                }
                 _managedAwaitableDone = false;
                 _completionThreadAffinity = AwaiterCompletionThreadAffinity.None;
                 var ptr = _handle;

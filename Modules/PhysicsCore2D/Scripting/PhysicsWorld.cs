@@ -9,8 +9,10 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Jobs;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine.Scripting.APIUpdating;
 using UnityEngine.Serialization;
+using Unity.Scripting.LifecycleManagement;
 using static Unity.U2D.Physics.Scripting2D;
 
 namespace Unity.U2D.Physics
@@ -2005,28 +2007,28 @@ namespace Unity.U2D.Physics
         /// </summary>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>The contact callback target results. This must be disposed of after use otherwise leaks will occur. The exception to this is if there are no targets returned.</returns>
-        public PhysicsCallbacks.BodyUpdateCallbackTargets GetBodyUpdateCallbackTargets(Allocator allocator = Unity.Collections.Allocator.Temp) => PhysicsWorld_GetBodyUpdateCallbackTargets(this, allocator);
+        public PhysicsCallbacks.BodyUpdateCallbackTargets GetBodyUpdateCallbackTargets(Allocator allocator = Unity.Collections.Allocator.Temp) => new PhysicsCallbacks.BodyUpdateCallbackTargets(PhysicsWorld_GetBodyUpdateCallbackTargets(this, allocator));
 
         /// <summary>
         /// Get all current <see cref="PhysicsWorld.triggerBeginEvents"/> and <see cref="PhysicsWorld.triggerEndEvents"/> where either of the <see cref="PhysicsShape"/> involved are valid (see <see cref="PhysicsShape.isValid"/>) and have a callback target assigned (see <see cref="PhysicsShape.callbackTarget"/>).
         /// </summary>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>The trigger callback target results. This must be disposed of after use otherwise leaks will occur. The exception to this is if there are no targets returned.</returns>
-        public PhysicsCallbacks.TriggerCallbackTargets GetTriggerCallbackTargets(Allocator allocator = Unity.Collections.Allocator.Temp) => PhysicsWorld_GetTriggerCallbackTargets(this, allocator);
+        public PhysicsCallbacks.TriggerCallbackTargets GetTriggerCallbackTargets(Allocator allocator = Unity.Collections.Allocator.Temp) => new PhysicsCallbacks.TriggerCallbackTargets(PhysicsWorld_GetTriggerCallbackTargets(this, allocator));
 
         /// <summary>
         /// Get all current <see cref="PhysicsWorld.contactBeginEvents"/> and <see cref="PhysicsWorld.contactEndEvents"/> where either of the <see cref="PhysicsShape"/> involved are valid (see <see cref="PhysicsShape.isValid"/>) and have a callback target assigned (see <see cref="PhysicsShape.callbackTarget"/>).
         /// </summary>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>The contact callback target results. This must be disposed of after use otherwise leaks will occur. The exception to this is if there are no targets returned.</returns>
-        public PhysicsCallbacks.ContactCallbackTargets GetContactCallbackTargets(Allocator allocator = Unity.Collections.Allocator.Temp) => PhysicsWorld_GetContactCallbackTargets(this, allocator);
+        public PhysicsCallbacks.ContactCallbackTargets GetContactCallbackTargets(Allocator allocator = Unity.Collections.Allocator.Temp) => new PhysicsCallbacks.ContactCallbackTargets(PhysicsWorld_GetContactCallbackTargets(this, allocator));
 
         /// <summary>
         /// Get all current <see cref="PhysicsWorld.jointThresholdEvents"/> where either of the <see cref="PhysicsJoint"/> involved are valid (see <see cref="PhysicsJoint.isValid"/>) and have a callback target assigned (see <see cref="PhysicsJoint.callbackTarget"/>).
         /// </summary>
         /// <param name="allocator">The memory allocator to use for the results. This can only be <see cref="Unity.Collections.Allocator.Temp"/>, <see cref="Unity.Collections.Allocator.TempJob"/> or <see cref="Unity.Collections.Allocator.Persistent"/>.</param>
         /// <returns>The joint callback target results. This must be disposed of after use otherwise leaks will occur. The exception to this is if there are no targets returned.</returns>
-        public PhysicsCallbacks.JointThresholdCallbackTargets GetJointThresholdCallbackTargets(Allocator allocator = Unity.Collections.Allocator.Temp) => PhysicsWorld_GetJointThresholdCallbackTargets(this, allocator);
+        public PhysicsCallbacks.JointThresholdCallbackTargets GetJointThresholdCallbackTargets(Allocator allocator = Unity.Collections.Allocator.Temp) => new PhysicsCallbacks.JointThresholdCallbackTargets(PhysicsWorld_GetJointThresholdCallbackTargets(this, allocator));
 
 #endregion
 
@@ -2759,7 +2761,7 @@ namespace Unity.U2D.Physics
         /// </summary>
         /// <param name="input">The configuration of the mover to cast.</param>
         /// <returns>The solved mover results.</returns>
-        public readonly PhysicsQuery.WorldMoverResult CastMover(PhysicsQuery.WorldMoverInput input) => PhysicsWorld_CastMover(this, input);
+        public readonly PhysicsQuery.WorldMoverResult CastMover(PhysicsQuery.WorldMoverInput input) => new PhysicsQuery.WorldMoverResult(PhysicsWorld_CastMover(this, input));
 
         /// <summary>
         /// Returns the shape(s) that intersect the specified Circle geometry as it is cast through the world.
@@ -3821,6 +3823,34 @@ namespace Unity.U2D.Physics
             internal readonly PhysicsBuffer m_LineElements;
             internal readonly PhysicsBuffer m_PointElements;
 
+            // The safety handle shared by every array read from the draw results while they are being sent, so arrays kept afterwards throw when used.
+            [NoAutoStaticsCleanup] static AtomicSafetyHandle s_SafetyHandle; // created and released around every send of the draw results, safe to persist across a code reload
+
+            // Create the shared safety handle before the draw results are sent.
+            internal static void CreateSafetyHandle()
+            {
+                s_SafetyHandle = AtomicSafetyHandle.Create();
+            }
+
+            // Release the shared safety handle after the draw results are sent, invalidating every array read from them.
+            // Any job still using those arrays is completed first, as the draw results memory is cleared once the send finishes.
+            internal static void ReleaseSafetyHandle()
+            {
+                AtomicSafetyHandle.EnforceAllBufferJobsHaveCompletedAndRelease(s_SafetyHandle);
+            }
+
+            // Wrap draw results memory in an array that does not own it and uses the shared safety handle.
+            static unsafe NativeArray<T> ToNativeArray<T>(PhysicsBuffer physicsBuffer) where T : struct
+            {
+                if (physicsBuffer.isEmpty)
+                    return default;
+
+                var nativeArray = NativeArrayUnsafeUtility.ConvertExistingDataToNativeArray<T>(physicsBuffer.buffer.ToPointer(), physicsBuffer.size, Allocator.None);
+
+                NativeArrayUnsafeUtility.SetAtomicSafetyHandle(ref nativeArray, s_SafetyHandle);
+                return nativeArray;
+            }
+
             /// <undoc/>
             public override readonly string ToString() => $"PolygonGeometry:{m_PolygonGeometryElements}, CircleGeometry:{m_CircleGeometryElements}, CapsuleGeometry:{m_CapsuleGeometryElements}, Line:{m_LineElements}, Point: {m_PointElements}";
 
@@ -4113,35 +4143,35 @@ namespace Unity.U2D.Physics
             /// Any new <see cref="PhysicsWorld"/> drawing will invalidate this data so referring to this data afterwards may cause an unavoidable crash!
             /// You must immediately extract what information you need and not directly reference the returned data as it will be cleared immediately after being provided.
             /// </summary>
-            public readonly NativeArray<PolygonGeometryElement> polygonGeometryArray => m_PolygonGeometryElements.ToNativeArray<PolygonGeometryElement>();
+            public readonly NativeArray<PolygonGeometryElement> polygonGeometryArray => ToNativeArray<PolygonGeometryElement>(m_PolygonGeometryElements);
 
             /// <summary>
             /// Retrieve the Circle Geometry Elements.
             /// Any new <see cref="PhysicsWorld"/> drawing will invalidate this data so referring to this data afterwards may cause an unavoidable crash!
             /// You must immediately extract what information you need and not directly reference the returned data as it will be cleared immediately after being provided.
             /// </summary>
-            public readonly NativeArray<CircleGeometryElement> circleGeometryArray => m_CircleGeometryElements.ToNativeArray<CircleGeometryElement>();
+            public readonly NativeArray<CircleGeometryElement> circleGeometryArray => ToNativeArray<CircleGeometryElement>(m_CircleGeometryElements);
 
             /// <summary>
             /// Retrieve the Capsule Geometry Element.
             /// Any new <see cref="PhysicsWorld"/> drawing will invalidate this data so referring to this data afterwards may cause an unavoidable crash!
             /// You must immediately extract what information you need and not directly reference the returned data as it will be cleared immediately after being provided.
             /// </summary>
-            public readonly NativeArray<CapsuleGeometryElement> capsuleGeometryArray => m_CapsuleGeometryElements.ToNativeArray<CapsuleGeometryElement>();
+            public readonly NativeArray<CapsuleGeometryElement> capsuleGeometryArray => ToNativeArray<CapsuleGeometryElement>(m_CapsuleGeometryElements);
 
             /// <summary>
             /// Retrieve the Line Elements.
             /// Any new <see cref="PhysicsWorld"/> drawing will invalidate this data so referring to this data afterwards may cause an unavoidable crash!
             /// You must immediately extract what information you need and not directly reference the returned data as it will be cleared immediately after being provided.
             /// </summary>
-            public readonly NativeArray<LineElement> lineArray => m_LineElements.ToNativeArray<LineElement>();
+            public readonly NativeArray<LineElement> lineArray => ToNativeArray<LineElement>(m_LineElements);
 
             /// <summary>
             /// Retrieve the Point Elements.
             /// Any new <see cref="PhysicsWorld"/> drawing will invalidate this data so referring to this data afterwards may cause an unavoidable crash!
             /// You must immediately extract what information you need and not directly reference the returned data as it will be cleared immediately after being provided.
             /// </summary>
-            public readonly NativeArray<PointElement> pointArray => m_PointElements.ToNativeArray<PointElement>();
+            public readonly NativeArray<PointElement> pointArray => ToNativeArray<PointElement>(m_PointElements);
 
             /// <summary>
             /// Retrieve the Polygon Geometry Elements.

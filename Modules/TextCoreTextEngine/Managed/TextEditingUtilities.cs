@@ -47,17 +47,10 @@ namespace UnityEngine
         internal bool isCompositionActive;
 
         [VisibleToOtherModules("UnityEngine.IMGUIModule")]
-        internal Action OnTextChanged;
-
-        void NotifyFromFlags(int flags)
+        internal Action OnTextChanged
         {
-            if ((flags & (int)EditingEventFlags.TextChanged) != 0)
-            {
-                m_Text = text;
-                OnTextChanged?.Invoke();
-            }
-
-            m_TextSelectingUtility.NotifyFromFlags(flags);
+            get { return m_TextSelectingUtility.OnTextChanged; }
+            set { m_TextSelectingUtility.OnTextChanged = value; }
         }
 
         public bool multiline = false;
@@ -70,28 +63,6 @@ namespace UnityEngine
 
         bool useAdvancedText => textHandle.useAdvancedText;
         IntPtr nativeTgi => textHandle.textGenerationInfo;
-
-        [VisibleToOtherModules("UnityEngine.IMGUIModule")]
-        internal void SyncStateToNative(int cursorIndex, int selectIndex, string text = null, bool revealCursor = false)
-        {
-            IntPtr tgi = nativeTgi;
-            if (tgi != IntPtr.Zero)
-            {
-                if (text != null)
-                    TextEditingService.SetText(tgi, text);
-                TextSelectionService.SetCursorIndex(tgi, cursorIndex);
-                TextSelectionService.SetSelectIndex(tgi, selectIndex);
-                TextSelectionService.SetRevealCursor(tgi, revealCursor);
-            }
-        }
-
-        [VisibleToOtherModules("UnityEngine.UIElementsModule")]
-        internal void SyncStateToNative()
-        {
-            if (nativeTgi != IntPtr.Zero)
-                TextEditingService.SetText(nativeTgi, m_Text);
-            m_TextSelectingUtility.SyncStateToNative();
-        }
 
         //Used by automated tests
         [VisibleToOtherModules("UnityEngine.IMGUIModule")]
@@ -130,31 +101,15 @@ namespace UnityEngine
             set => m_TextSelectingUtility.selectIndex = value;
         }
 
-        string m_Text;
         public string text
         {
-            get
-            {
-                if (useAdvancedText)
-                    return TextEditingService.GetText(nativeTgi);
-                return m_Text;
-            }
+            get { return m_TextSelectingUtility.editingText; }
             set
             {
                 var newText = value ?? string.Empty;
-                if (useAdvancedText)
-                {
-                    bool nativeChanged = TextEditingService.SetText(nativeTgi, newText);
-                    if (!nativeChanged && newText == m_Text)
-                        return;
-                    m_Text = newText;
-                }
-                else
-                {
-                    if (newText == m_Text)
-                        return;
-                    m_Text = newText;
-                }
+                if (newText == m_TextSelectingUtility.editingText)
+                    return;
+                m_TextSelectingUtility.editingText = newText;
                 OnTextChanged?.Invoke();
             }
         }
@@ -162,14 +117,7 @@ namespace UnityEngine
         [VisibleToOtherModules("UnityEngine.IMGUIModule")]
         internal void SetTextWithoutNotify(string value)
         {
-            var newText = value ?? string.Empty;
-            if (useAdvancedText)
-            {
-                TextEditingService.SetText(nativeTgi, newText);
-                m_Text = newText;
-            }
-            else
-                m_Text = newText;
+            m_TextSelectingUtility.editingText = value;
         }
 
         public TextEditingUtilities(TextSelectingUtilities selectingUtilities, TextHandle textHandle, string text)
@@ -177,13 +125,9 @@ namespace UnityEngine
             m_TextSelectingUtility = selectingUtilities;
             this.textHandle = textHandle;
             if (useAdvancedText)
-            {
                 textHandle.AddToPermanentCache();
-                TextEditingService.SetText(nativeTgi, text ?? string.Empty);
-                m_Text = text ?? string.Empty;
-            }
-            else
-                m_Text = text ?? string.Empty;
+            m_TextSelectingUtility.textSource = null;
+            m_TextSelectingUtility.editingText = text;
         }
 
         /// <summary>
@@ -234,7 +178,9 @@ namespace UnityEngine
             compositionString ??= string.Empty;
             if (useAdvancedText)
             {
-                TextEditingService.EnableCursorPreviewState(nativeTgi, compositionString.Length);
+                IntPtr textGenerationInfo = m_TextSelectingUtility.SyncToNative();
+                TextEditingService.EnableCursorPreviewState(textGenerationInfo, compositionString.Length);
+                m_TextSelectingUtility.SyncFromNative(textGenerationInfo, 0);
                 return;
             }
 
@@ -252,7 +198,9 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                TextEditingService.RestoreCursorState(nativeTgi);
+                IntPtr textGenerationInfo = m_TextSelectingUtility.SyncToNative();
+                TextEditingService.RestoreCursorState(textGenerationInfo);
+                m_TextSelectingUtility.SyncFromNative(textGenerationInfo, 0);
                 return;
             }
 
@@ -431,8 +379,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                int flags = TextEditingService.DeleteLineBack(nativeTgi);
-                NotifyFromFlags(flags);
+                int flags = m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.DeleteLineBack(t));
                 return (flags & (int)EditingEventFlags.TextChanged) != 0;
             }
 
@@ -463,8 +410,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                int flags = TextEditingService.DeleteWordBack(nativeTgi);
-                NotifyFromFlags(flags);
+                int flags = m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.DeleteWordBack(t));
                 return (flags & (int)EditingEventFlags.TextChanged) != 0;
             }
 
@@ -492,8 +438,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                int flags = TextEditingService.DeleteWordForward(nativeTgi);
-                NotifyFromFlags(flags);
+                int flags = m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.DeleteWordForward(t));
                 return (flags & (int)EditingEventFlags.TextChanged) != 0;
             }
 
@@ -520,8 +465,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                int flags = TextEditingService.Delete(nativeTgi);
-                NotifyFromFlags(flags);
+                int flags = m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.Delete(t));
                 return (flags & (int)EditingEventFlags.TextChanged) != 0;
             }
 
@@ -546,8 +490,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                int flags = TextEditingService.Backspace(nativeTgi);
-                NotifyFromFlags(flags);
+                int flags = m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.Backspace(t));
                 return (flags & (int)EditingEventFlags.TextChanged) != 0;
             }
 
@@ -577,8 +520,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                int flags = TextEditingService.DeleteSelection(nativeTgi);
-                NotifyFromFlags(flags);
+                int flags = m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.DeleteSelection(t));
                 return (flags & (int)EditingEventFlags.TextChanged) != 0;
             }
 
@@ -604,7 +546,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextEditingService.ReplaceSelection(nativeTgi, replace));
+                ReplaceSelectionNative(replace);
                 return;
             }
 
@@ -617,6 +559,13 @@ namespace UnityEngine
             cursorIndexNoValidation = newIndex;
             selectIndexNoValidation = newIndex;
             m_TextSelectingUtility.ClearCursorPos();
+        }
+
+        int ReplaceSelectionNative(string replace)
+        {
+            IntPtr textGenerationInfo = m_TextSelectingUtility.SyncToNative();
+            int flags = TextEditingService.ReplaceSelection(textGenerationInfo, replace);
+            return m_TextSelectingUtility.SyncFromNative(textGenerationInfo, flags);
         }
 
         private char m_HighSurrogate;
@@ -645,7 +594,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                NotifyFromFlags(TextEditingService.MoveSelectionToAltCursor(nativeTgi));
+                m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.MoveSelectionToAltCursor(t));
                 return;
             }
 
@@ -678,8 +627,7 @@ namespace UnityEngine
         {
             if (useAdvancedText)
             {
-                int flags = TextEditingService.Cut(nativeTgi);
-                NotifyFromFlags(flags);
+                int flags = m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.Cut(t));
                 return (flags & (int)EditingEventFlags.TextChanged) != 0;
             }
 
@@ -696,7 +644,7 @@ namespace UnityEngine
                     return false;
                 if (!multiline)
                     pasteval = ReplaceNewlinesWithSpaces(pasteval);
-                NotifyFromFlags(TextEditingService.ReplaceSelection(nativeTgi, pasteval));
+                ReplaceSelectionNative(pasteval);
                 return true;
             }
 
@@ -730,7 +678,7 @@ namespace UnityEngine
             if (useAdvancedText)
             {
                 isCompositionActive = false;
-                NotifyFromFlags(TextEditingService.OnBlur(nativeTgi));
+                m_TextSelectingUtility.RunNativeOperation(static t => TextEditingService.OnBlur(t));
                 return;
             }
 

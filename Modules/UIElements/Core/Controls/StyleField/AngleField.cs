@@ -127,8 +127,8 @@ namespace UnityEngine.UIElements
             popupContainer.name = unitDropdownContainerUssClass;
             popupContainer.AddToClassList(k_UnitDropdownContainerUssClass);
 
+            // Keywords are not listed: none of them is a unit, so selecting one could not change the value.
             m_AllOptionsList.AddRange(KLDefaultUnits);
-            m_AllOptionsList.AddRange(AllKeywords);
             m_OptionsPopup = new PopupField<string>(m_AllOptionsList, 0, OnFormatSelectedValue);
             m_OptionsPopup.AddToClassList(k_UnitDropdownUssClass);
             popupContainer.Add(m_OptionsPopup);
@@ -276,7 +276,7 @@ namespace UnityEngine.UIElements
             };
             if ((int)newUnit < 0)
             {
-                // Keywords have no unit to convert to, so the selector snaps back to the current one.
+                // An unknown entry has no unit to convert to, so the selector snaps back to the current one.
                 SetOptionsPopupFromValue();
             }
             else if (newUnit != value.unit)

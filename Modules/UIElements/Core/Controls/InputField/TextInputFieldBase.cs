@@ -922,10 +922,7 @@ namespace UnityEngine.UIElements
                    UpdateScrollOffset();
                 }
                 if (textElement.hasFocus)
-                {
                     textElement.uitkTextHandle.AddToPermanentCacheAndGenerateMesh();
-                    textElement.editingManipulator?.editingUtilities.SyncStateToNative();
-                }
             }
 
             internal void SetMultiline()
@@ -975,10 +972,7 @@ namespace UnityEngine.UIElements
                     textElement.AddToClassList(innerTextElementUssClassNameUnique);
                 }
                 if (textElement.hasFocus)
-                {
                     textElement.uitkTextHandle.AddToPermanentCacheAndGenerateMesh();
-                    textElement.editingManipulator?.editingUtilities.SyncStateToNative();
-                }
             }
 
             void ScrollViewOnGeometryChangedEvent(GeometryChangedEvent e)

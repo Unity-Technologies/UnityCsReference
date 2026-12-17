@@ -569,6 +569,7 @@ namespace UnityEngine.UIElements.StyleSheets
         {
             float angle = Mathf.PI; // CSS default: "to bottom"
             var angleUnit = AngleUnit.Degree;
+            bool angleIsToCorner = false;
 
             // Direction phase (optional) up to the first comma.
             while (cursor < argsEnd)
@@ -586,6 +587,7 @@ namespace UnityEngine.UIElements.StyleSheets
                 {
                     angle = dirAngle;
                     angleUnit = dirUnit;
+                    angleIsToCorner = false;
                     cursor++;
                     continue;
                 }
@@ -611,9 +613,16 @@ namespace UnityEngine.UIElements.StyleSheets
                             cursor++;
                         }
                         if (!float.IsNaN(sideA) && !float.IsNaN(sideB))
+                        {
                             angle = AverageAngles(sideA, sideB);
+                            // A vertical and a horizontal side name a corner; two opposite sides don't.
+                            angleIsToCorner = Mathf.Abs(Mathf.Cos(sideA - sideB)) < 0.5f;
+                        }
                         else if (!float.IsNaN(sideA))
+                        {
                             angle = sideA;
+                            angleIsToCorner = false;
+                        }
                         continue;
                     }
                     break; // named color / first stop — direction phase is done
@@ -630,6 +639,7 @@ namespace UnityEngine.UIElements.StyleSheets
             {
                 type = GradientType.Linear,
                 angle = angle,
+                angleIsToCorner = angleIsToCorner,
                 angleUnit = angleUnit,
                 stops = stops,
                 position = new Vector2(0.5f, 0.5f),
@@ -1072,33 +1082,68 @@ namespace UnityEngine.UIElements.StyleSheets
         // advancing index past every handle it occupies, including a nested function's flattened args.
         // The importer counts a nested function as one top-level arg token, so callers walk an
         // argument list by top-level count and let this consume the extra handles a function expands to.
-        GridTrackSize ReadTrackEntry(ref int index)
+        // Returns false for a function with the wrong arguments, such as minmax(1px).
+        bool TryReadTrackEntry(ref int index, out GridTrackSize entry)
+        {
+            entry = GridTrackSize.Auto();
+            if (GetValueType(index) != StyleValueType.Function)
+            {
+                entry = ReadSingleTrack(index++);
+                return true;
+            }
+
+            var func = (StyleValueFunction)GetValue(index).handle.valueIndex;
+            int argCount = ReadInt(index + 1);
+            int argsStart = index + 2;
+            index = SkipValue(index);
+
+            if (!HasPlainCommaSeparatedArguments(m_Values, m_CurrentValueIndex + argsStart, argCount))
+                return false;
+
+            if (func == StyleValueFunction.Minmax && argCount == 3)
+            {
+                entry = GridTrackSize.Minmax(ReadSingleTrack(argsStart), ReadSingleTrack(argsStart + 2));
+                return true;
+            }
+            if (func == StyleValueFunction.FitContent && argCount == 1)
+            {
+                var len = ReadSingleTrack(argsStart);
+                entry = GridTrackSize.FitContent(len.maxValue, len.maxUnit);
+                return true;
+            }
+            return false;
+        }
+
+        // The importer counts each comma as an argument, so plain values sit at even offsets and commas at odd ones.
+        internal static bool HasPlainCommaSeparatedArguments(List<StylePropertyValue> values, int argsStart, int argCount)
+        {
+            if (argsStart + argCount > values.Count)
+                return false;
+
+            for (int i = 0; i < argCount; ++i)
+            {
+                var type = values[argsStart + i].handle.valueType;
+                if (type == StyleValueType.Function || (type == StyleValueType.CommaSeparator) != (i % 2 == 1))
+                    return false;
+            }
+            return true;
+        }
+
+        int SkipValue(int index)
         {
             if (GetValueType(index) != StyleValueType.Function)
-                return ReadSingleTrack(index++);
+                return index + 1;
 
-            var func = (StyleValueFunction)GetValue(index++).handle.valueIndex;
-            int argCount = ReadInt(index++);
-            int consumed = 0;
-            GridTrackSize entry = GridTrackSize.Auto();
-            if (func == StyleValueFunction.Minmax)
-            {
-                var min = ReadSingleTrack(index++); ++consumed;
-                if (consumed < argCount && GetValueType(index) == StyleValueType.CommaSeparator) { ++index; ++consumed; }
-                var max = ReadSingleTrack(index++); ++consumed;
-                entry = GridTrackSize.Minmax(min, max);
-            }
-            else if (func == StyleValueFunction.FitContent)
-            {
-                var len = ReadSingleTrack(index++); ++consumed;
-                entry = GridTrackSize.FitContent(len.maxValue, len.maxUnit);
-            }
-            for (; consumed < argCount; ++consumed) ++index;
-            return entry;
+            int argCount = ReadInt(index + 1);
+            index += 2;
+            for (int i = 0; i < argCount; ++i)
+                index = SkipValue(index);
+            return index;
         }
 
         // Authored form of a track list: repeat(<count>, <single track>) stays one entry; any other repeat() group is expanded.
-        public void ReadGridTrackTemplate(List<GridTrackTemplateEntry> result, int index)
+        // Returns false, with an empty result, when a track function has the wrong arguments.
+        public bool ReadGridTrackTemplate(List<GridTrackTemplateEntry> result, int index)
         {
             result.Clear();
             var group = new List<GridTrackSize>();
@@ -1116,7 +1161,12 @@ namespace UnityEngine.UIElements.StyleSheets
                         bool autoFill = string.Equals(kw, "auto-fill", StringComparison.OrdinalIgnoreCase);
                         ++index;
                         if (index < valueCount && GetValueType(index) == StyleValueType.CommaSeparator) ++index;
-                        var pattern = index < valueCount ? ReadTrackEntry(ref index) : GridTrackSize.Auto();
+                        var pattern = GridTrackSize.Auto();
+                        if (index < valueCount && !TryReadTrackEntry(ref index, out pattern))
+                        {
+                            result.Clear();
+                            return false;
+                        }
                         result.Add(new GridTrackTemplateEntry(autoFill ? GridTrackSize.RepeatAutoFill(pattern) : GridTrackSize.RepeatAutoFit(pattern)));
                         continue;
                     }
@@ -1126,7 +1176,12 @@ namespace UnityEngine.UIElements.StyleSheets
                     for (int arg = 1; arg < argCount; ++arg)
                     {
                         if (GetValueType(index) == StyleValueType.CommaSeparator) { ++index; continue; }
-                        group.Add(ReadTrackEntry(ref index));
+                        if (!TryReadTrackEntry(ref index, out var track))
+                        {
+                            result.Clear();
+                            return false;
+                        }
+                        group.Add(track);
                     }
                     if (group.Count == 1 && count > 0)
                     {
@@ -1141,7 +1196,12 @@ namespace UnityEngine.UIElements.StyleSheets
                 }
                 else if (handle.valueType == StyleValueType.Function)
                 {
-                    result.Add(new GridTrackTemplateEntry(ReadTrackEntry(ref index)));
+                    if (!TryReadTrackEntry(ref index, out var track))
+                    {
+                        result.Clear();
+                        return false;
+                    }
+                    result.Add(new GridTrackTemplateEntry(track));
                 }
                 else if (handle.valueType == StyleValueType.Keyword)
                 {
@@ -1159,6 +1219,7 @@ namespace UnityEngine.UIElements.StyleSheets
                     ++index;
                 }
             }
+            return true;
         }
 
         // CSS Grid track list: grid-template-columns/rows, grid-auto-columns/rows.
@@ -1167,7 +1228,8 @@ namespace UnityEngine.UIElements.StyleSheets
         public void ReadListGridTrackSize(ref UnmanagedRefCountedList<GridTrackSize> result, int index)
         {
             using var list = new UnmanagedTempList<GridTrackSize>(4);
-            while (index < valueCount)
+            bool malformed = false;
+            while (index < valueCount && !malformed)
             {
                 var handle = m_Values[m_CurrentValueIndex + index].handle;
                 if (handle.valueType == StyleValueType.Function)
@@ -1201,16 +1263,22 @@ namespace UnityEngine.UIElements.StyleSheets
                             // repeat(auto-fill|auto-fit, <track>): exactly one track pattern (the count
                             // resolves at layout time), so read a single entry rather than iterating argCount.
                             if (index < valueCount && GetValueType(index) == StyleValueType.CommaSeparator) ++index;
-                            var pattern = index < valueCount ? ReadTrackEntry(ref index) : GridTrackSize.Auto();
-                            list.Add(autoFill ? GridTrackSize.RepeatAutoFill(pattern) : GridTrackSize.RepeatAutoFit(pattern));
+                            var pattern = GridTrackSize.Auto();
+                            if (index < valueCount && !TryReadTrackEntry(ref index, out pattern))
+                                malformed = true;
+                            else
+                                list.Add(autoFill ? GridTrackSize.RepeatAutoFill(pattern) : GridTrackSize.RepeatAutoFit(pattern));
                         }
                         else
                         {
                             using var group = new UnmanagedTempList<GridTrackSize>(4);
-                            for (int arg = 1; arg < argCount; ++arg)
+                            for (int arg = 1; arg < argCount && !malformed; ++arg)
                             {
                                 if (GetValueType(index) == StyleValueType.CommaSeparator) { ++index; continue; }
-                                group.Add(ReadTrackEntry(ref index));
+                                if (TryReadTrackEntry(ref index, out var track))
+                                    group.Add(track);
+                                else
+                                    malformed = true;
                             }
                             var groupSpan = group.Span;
                             for (int r = 0; r < count; ++r)
@@ -1220,7 +1288,10 @@ namespace UnityEngine.UIElements.StyleSheets
                     }
                     else
                     {
-                        list.Add(ReadTrackEntry(ref index));
+                        if (TryReadTrackEntry(ref index, out var track))
+                            list.Add(track);
+                        else
+                            malformed = true;
                     }
                 }
                 else if (handle.valueType == StyleValueType.Keyword)
@@ -1241,7 +1312,8 @@ namespace UnityEngine.UIElements.StyleSheets
                 }
             }
 
-            result.CopyFrom(list.Span);
+            // A malformed track drops the whole value, as an unresolvable var() does.
+            result.CopyFrom(malformed ? ReadOnlySpan<GridTrackSize>.Empty : list.Span);
         }
 
         public void ReadListUnmanagedFilterFunction(ref UnmanagedRefCountedList<UnmanagedFilterFunction> result, int index)
@@ -1356,9 +1428,10 @@ namespace UnityEngine.UIElements.StyleSheets
                     var keyword = value.sheet.ReadKeyword(value.handle);
                     propertyName = new StylePropertyName(keyword.ToUssString());
                 }
-                else
+                else if (!value.sheet.TryReadStylePropertyName(value.handle, out propertyName))
                 {
-                    propertyName = value.sheet.ReadStylePropertyName(value.handle);
+                    // Invalid values are imported with a warning; keep the position so durations still line up
+                    propertyName = new StylePropertyName(StylePropertyId.Unknown);
                 }
                 list.Add(propertyName.id);
                 ++index;

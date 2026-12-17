@@ -56,10 +56,25 @@ internal static class UIViewportContextMenuUtility
     public static VisualElement GetFirstSelectedElement(Func<VisualElement, bool> isInScope = null)
     {
         foreach (var selectedId in Selection.entityIds)
-            if (EditorUtility.EntityIdToObject(selectedId) is VisualElementSelection { Element: { } element } && element.panel != null
-                && (isInScope == null || isInScope(element)))
+        {
+            var element = GetSelectedElement(EditorUtility.EntityIdToObject(selectedId));
+            if (element?.panel != null && (isInScope == null || isInScope(element)))
                 return element;
+        }
         return null;
+    }
+
+    static VisualElement GetSelectedElement(UnityEngine.Object selected)
+    {
+        switch (selected)
+        {
+            case VisualElementSelection { Element: { } element }:
+                return element;
+            case VisualTreeAssetSelection { PanelComponent: { } panelComponent } when panelComponent.IsAlive():
+                return panelComponent.GetRootVisualElement();
+            default:
+                return null;
+        }
     }
 
     public static bool CanPaste(Func<VisualElement, bool> isInScope = null)

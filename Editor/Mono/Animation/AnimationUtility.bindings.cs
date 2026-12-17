@@ -188,10 +188,13 @@ namespace UnityEditor
             return Internal_GetScriptableObjectEditorCurveValueType(scriptableObject, binding);
         }
 
+        [NativeMethod(ThrowsException = true)]
         extern private static System.Type Internal_GetGameObjectEditorCurveValueType([NotNull] GameObject root, EditorCurveBinding binding);
         extern private static System.Type Internal_GetScriptableObjectEditorCurveValueType([NotNull] ScriptableObject scriptableObject, EditorCurveBinding binding);
 
+        [NativeMethod(ThrowsException = true)]
         extern public static bool GetFloatValue([NotNull] GameObject root, EditorCurveBinding binding, out float data);
+        [NativeMethod(ThrowsException = true)]
         extern public static bool GetDiscreteIntValue([NotNull] GameObject root, EditorCurveBinding binding, out int data);
         public static bool GetObjectReferenceValue(GameObject root, EditorCurveBinding binding, out Object data)
         {
@@ -199,6 +202,7 @@ namespace UnityEditor
             return result;
         }
 
+        [NativeMethod(ThrowsException = true)]
         extern private static Object Internal_GetObjectReferenceValue([NotNull] GameObject root, EditorCurveBinding binding, out bool result);
 
         extern public static Object GetAnimatedObject([NotNull] GameObject root, EditorCurveBinding binding);
@@ -434,10 +438,10 @@ namespace UnityEditor
 
         extern public static void SetAdditiveReferencePose([NotNull] AnimationClip clip, [NotNull] AnimationClip referenceClip, float time);
 
-        extern internal static bool IsValidOptimizedPolynomialCurve(AnimationCurve curve);
-        extern public static void ConstrainToPolynomialCurve(AnimationCurve curve);
+        extern internal static bool IsValidOptimizedPolynomialCurve([NotNull] AnimationCurve curve);
+        extern public static void ConstrainToPolynomialCurve([NotNull] AnimationCurve curve);
         extern internal static int GetMaxNumPolynomialSegmentsSupported();
-        extern internal static PolynomialValid IsValidPolynomialCurve(AnimationCurve curve);
+        extern internal static PolynomialValid IsValidPolynomialCurve([NotNull] AnimationCurve curve);
 
         extern internal static AnimationClipStats GetAnimationClipStats(AnimationClip clip);
 

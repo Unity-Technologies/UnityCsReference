@@ -215,7 +215,7 @@ namespace UnityEditor
             var wizard = PackageImportWizard.instance;
             var assetPackageInfo = wizard.assetPackageInfo;
             var trustAndSignature =  assetPackageInfo != null
-                    ? TrustAndSignatureHelper.GetTrustAndSignature(assetPackageInfo, ServicesContainer.instance.Resolve<IProjectSettingsProxy>().isSignatureValidationDisabled)
+                    ? TrustAndSignatureHelper.GetTrustAndSignature(assetPackageInfo, ServicesContainer.instance.Resolve<IProjectSettingsProxy>().isSignatureDisabled)
                     : TrustAndSignature.NotApplicable;
 
             if (trustAndSignature == TrustAndSignature.UntrustedNoSignature && wizard.isAssetStorePackage)

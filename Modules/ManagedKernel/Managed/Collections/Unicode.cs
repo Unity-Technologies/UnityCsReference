@@ -427,7 +427,6 @@ namespace Unity.Collections
         internal static ConversionError Utf8ToUcsReverse(out Rune rune, byte* buffer, ref int index, int capacity)
         {
             var prev = index;
-            --index;
 
             index = FindUtf8CharStartInReverse(buffer, ref index);
 

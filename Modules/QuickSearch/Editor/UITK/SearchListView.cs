@@ -5,6 +5,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Bindings;
 using UnityEngine.UIElements;
 
 namespace UnityEditor.Search
@@ -100,6 +101,7 @@ namespace UnityEditor.Search
         }
     }
 
+    [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
     class SearchListView : SearchBaseCollectionView<ListView>
     {
         const float k_CompactItemHeight = 20f;
@@ -119,6 +121,7 @@ namespace UnityEditor.Search
             return EditorGUIUtility.LoadIconRequired("ListView");
         }
 
+        [VisibleToOtherModules("UnityEditor.UIToolkitAuthoringModule")]
         public static SearchResultViewDescriptor GetDescriptor()
         {
             return new SearchResultViewDescriptor(resultViewId, Create, FetchIcon,

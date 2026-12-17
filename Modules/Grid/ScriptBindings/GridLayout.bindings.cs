@@ -2,9 +2,9 @@
 // Copyright (c) Unity Technologies. For terms of use, see
 // https://unity3d.com/legal/licenses/Unity_Reference_Only_License
 
-using RequiredByNativeCodeAttribute = UnityEngine.Scripting.RequiredByNativeCodeAttribute;
-
+using System;
 using UnityEngine.Bindings;
+using RequiredByNativeCodeAttribute = UnityEngine.Scripting.RequiredByNativeCodeAttribute;
 
 namespace UnityEngine
 {
@@ -88,13 +88,22 @@ namespace UnityEngine
         ///<param name="origin">Origin of the group of cells.</param>
         ///<param name="size">Size of the group of cells.</param>
         ///<returns>Local bounds of the group of cells at the location.</returns>
+        ///<exception cref="ArgumentException"><paramref name="origin" /> or <paramref name="size" /> has a component that is NaN or infinite.</exception>
         public Bounds GetBoundsLocal(Vector3 origin, Vector3 size)
         {
+            ThrowIfNotFinite(origin, nameof(origin));
+            ThrowIfNotFinite(size, nameof(size));
             return GetBoundsLocalOriginSize(origin, size);
         }
 
         [FreeFunction("GridLayoutBindings::GetBoundsLocalOriginSize", HasExplicitThis = true)]
         private extern Bounds GetBoundsLocalOriginSize(Vector3 origin, Vector3 size);
+
+        static void ThrowIfNotFinite(Vector3 value, string paramName)
+        {
+            if (!float.IsFinite(value.x) || !float.IsFinite(value.y) || !float.IsFinite(value.z))
+                throw new ArgumentException($"{paramName} must be finite. It is {value}.", paramName);
+        }
 
         ///<summary>Converts a cell position to local position space.</summary>
         ///<param name="cellPosition">Cell position to convert.</param>
@@ -137,8 +146,15 @@ namespace UnityEngine
         ///}
         ///]]></code>
         ///</example>
+        ///<exception cref="ArgumentException"><paramref name="localPosition" /> has a component that is NaN or infinite.</exception>
+        public Vector3Int LocalToCell(Vector3 localPosition)
+        {
+            ThrowIfNotFinite(localPosition, nameof(localPosition));
+            return LocalToCellInternal(localPosition);
+        }
+
         [FreeFunction("GridLayoutBindings::LocalToCell", HasExplicitThis = true)]
-        public extern Vector3Int LocalToCell(Vector3 localPosition);
+        private extern Vector3Int LocalToCellInternal(Vector3 localPosition);
 
         ///<summary>Converts an interpolated cell position in floats to local position space.</summary>
         ///<remarks>Returns the local position in floats.</remarks>
@@ -184,8 +200,15 @@ namespace UnityEngine
         ///}
         ///]]></code>
         ///</example>
+        ///<exception cref="ArgumentException"><paramref name="localPosition" /> has a component that is NaN or infinite.</exception>
+        public Vector3 LocalToCellInterpolated(Vector3 localPosition)
+        {
+            ThrowIfNotFinite(localPosition, nameof(localPosition));
+            return LocalToCellInterpolatedInternal(localPosition);
+        }
+
         [FreeFunction("GridLayoutBindings::LocalToCellInterpolated", HasExplicitThis = true)]
-        public extern Vector3 LocalToCellInterpolated(Vector3 localPosition);
+        private extern Vector3 LocalToCellInterpolatedInternal(Vector3 localPosition);
 
         ///<summary>Converts a cell position to world position space.</summary>
         ///<param name="cellPosition">Cell position to convert.</param>
@@ -229,8 +252,15 @@ namespace UnityEngine
         ///}
         ///]]></code>
         ///</example>
+        ///<exception cref="ArgumentException"><paramref name="worldPosition" /> has a component that is NaN or infinite.</exception>
+        public Vector3Int WorldToCell(Vector3 worldPosition)
+        {
+            ThrowIfNotFinite(worldPosition, nameof(worldPosition));
+            return WorldToCellInternal(worldPosition);
+        }
+
         [FreeFunction("GridLayoutBindings::WorldToCell", HasExplicitThis = true)]
-        public extern Vector3Int WorldToCell(Vector3 worldPosition);
+        private extern Vector3Int WorldToCellInternal(Vector3 worldPosition);
 
         ///<summary>Converts a local position to world position.</summary>
         ///<param name="localPosition">Local Position to convert.</param>

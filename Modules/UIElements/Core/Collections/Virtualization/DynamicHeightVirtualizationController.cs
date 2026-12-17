@@ -26,6 +26,7 @@ namespace UnityEngine.UIElements
         readonly Dictionary<int, float> m_ItemHeightCache = new (32);
         readonly Dictionary<int, ContentHeightCacheInfo> m_ContentHeightCache = new (32);
         readonly HashSet<int> m_WaitingCache = new (32);
+        readonly HashSet<int> m_LaidOutWithoutHeight = new ();
         int? m_ScrolledToItemIndex;
 
         // Internal for tests.
@@ -34,6 +35,7 @@ namespace UnityEngine.UIElements
         int m_ForcedFirstVisibleItem = -1;
         int m_ForcedLastVisibleItem = -1;
         bool m_ForcedLastVisibleItemKeepsOffset;
+        bool m_RebindingForForcedLastVisibleItem;
         bool m_StickToBottom;
         bool m_ScrollOffsetOverrunsLayout;
         VirtualizationChange m_LastChange;
@@ -177,6 +179,7 @@ namespace UnityEngine.UIElements
             if (rebuild)
             {
                 m_WaitingCache.Clear();
+                m_LaidOutWithoutHeight.Clear();
             }
 
             base.Refresh(rebuild);
@@ -516,6 +519,7 @@ namespace UnityEngine.UIElements
                 }
 
                 var itemContentOffset = contentPadding;
+                var itemsToMark = ListPool<T>.Get();
 
                 //Let's rebind everything
                 for (var i = 0; i < m_ActiveItems.Count; i++)
@@ -539,13 +543,21 @@ namespace UnityEngine.UIElements
                     {
                         HideItem(i);
                     }
-                    else if (index != previousIndex || !wasVisible)
+                    else if (index != previousIndex || !wasVisible || (!m_ItemHeightCache.ContainsKey(index) && !m_LaidOutWithoutHeight.Contains(index)))
                     {
-                        MarkWaitingForLayout(recycledItem);
+                        itemsToMark.Add(recycledItem);
                     }
 
                     itemContentOffset += GetExpectedItemHeight(index);
                 }
+
+                // Marked as waiting for layout after the loop, so a removed previous index cannot drop a rebound row's mark
+                foreach (var item in itemsToMark)
+                {
+                    MarkWaitingForLayout(item);
+                }
+
+                ListPool<T>.Release(itemsToMark);
             }
 
             // Save anchored item.
@@ -754,6 +766,20 @@ namespace UnityEngine.UIElements
 
             if (dimensionsOnly || m_LastChange == VirtualizationChange.Resize)
             {
+                // A pinned item can move the offset here; rebind so the pinned item becomes visible and can be released
+                if (dimensionsOnly && offsetMoved && m_ForcedLastVisibleItem != -1 && !m_RebindingForForcedLastVisibleItem)
+                {
+                    m_RebindingForForcedLastVisibleItem = true;
+                    try
+                    {
+                        OnScrollUpdate();
+                    }
+                    finally
+                    {
+                        m_RebindingForForcedLastVisibleItem = false;
+                    }
+                }
+
                 GuardMovedScrollOffset(offsetMoved);
                 ScheduleScrollDirectionReset();
                 return;
@@ -979,6 +1005,7 @@ namespace UnityEngine.UIElements
             if (height <= 0)
                 return;
 
+            m_LaidOutWithoutHeight.Remove(index);
             var resolvedHeight = m_CollectionView.ResolveItemHeight(height);
 
             if (m_ItemHeightCache.TryGetValue(index, out var value))
@@ -1008,6 +1035,7 @@ namespace UnityEngine.UIElements
 
         void UnregisterItemHeight(int index)
         {
+            m_LaidOutWithoutHeight.Remove(index);
             if (!m_ItemHeightCache.TryGetValue(index, out var value))
                 return;
 
@@ -1065,8 +1093,17 @@ namespace UnityEngine.UIElements
 
         void OnRecycledItemGeometryChanged(ReusableCollectionItem item)
         {
-            if (item.index == ReusableCollectionItem.UndefinedIndex || item.isDragGhost || float.IsNaN(item.rootElement.layout.height) || item.rootElement.layout.height == 0)
+            if (item.index == ReusableCollectionItem.UndefinedIndex || item.isDragGhost || float.IsNaN(item.rootElement.layout.height))
                 return;
+
+            // A zero-height row stays waiting (UUM-163560); remember it so CycleItems does not mark it again on every cycle
+            if (item.rootElement.layout.height == 0)
+            {
+                if (m_WaitingCache.Contains(item.index))
+                    m_LaidOutWithoutHeight.Add(item.index);
+
+                return;
+            }
 
             if (UpdateRegisteredHeight(item))
             {
@@ -1138,6 +1175,7 @@ namespace UnityEngine.UIElements
 
             base.ReleaseItem(activeItemsIndex);
             m_WaitingCache.Remove(index);
+            m_LaidOutWithoutHeight.Remove(index);
         }
 
         internal override void StartDragItem(ReusableCollectionItem item)
@@ -1187,6 +1225,7 @@ namespace UnityEngine.UIElements
             var item = m_ActiveItems[activeItemsIndex];
             item.rootElement.style.display = DisplayStyle.None;
             m_WaitingCache.Remove(item.index);
+            m_LaidOutWithoutHeight.Remove(item.index);
         }
 
         void MarkWaitingForLayout(T item)
