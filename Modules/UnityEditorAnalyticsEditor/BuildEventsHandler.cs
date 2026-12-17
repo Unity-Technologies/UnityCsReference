@@ -27,6 +27,8 @@ namespace UnityEditor
         internal struct BuildPackageIds
         {
             public string[] package_ids;
+            // Only packages hooking into the build without shipping code in it, so never overlaps package_ids
+            public string[] build_hook_package_ids;
         }
 
         private static bool s_EventSent = false;
@@ -68,8 +70,21 @@ namespace UnityEditor
 
             var matchingPackages = UnityEditor.PackageManager.PackageInfo.GetForAssemblyFilePaths(managedLibraries);
             var packageIds = matchingPackages.Select(item => SanitizePackageId(item)).ToArray();
-            if (packageIds.Length > 0)
-                EditorAnalytics.SendEventBuildPackageList(new BuildPackageIds() { package_ids = packageIds });
+            var buildHookPackageIds = GetIdsOfPackagesOnlyHookingIntoBuild(matchingPackages);
+            if (packageIds.Length > 0 || buildHookPackageIds.Length > 0)
+                EditorAnalytics.SendEventBuildPackageList(new BuildPackageIds() { package_ids = packageIds, build_hook_package_ids = buildHookPackageIds });
+        }
+
+        private string[] GetIdsOfPackagesOnlyHookingIntoBuild(List<UnityEditor.PackageManager.PackageInfo> packagesShippingCode)
+        {
+            var packagesHookingIntoBuild = UnityEditor.PackageManager.PackageInfo.GetForAssemblyFilePaths(BuildPipelineInterfaces.GetAssemblyPathsDeclaringBuildCallbacks());
+            var packageIds = new List<string>();
+            foreach (var package in packagesHookingIntoBuild)
+            {
+                if (!packagesShippingCode.Exists(packageShippingCode => packageShippingCode.name == package.name))
+                    packageIds.Add(SanitizePackageId(package));
+            }
+            return packageIds.ToArray();
         }
 
         private void ReportSceneViewInfo()

@@ -137,7 +137,7 @@ namespace UnityEditor.PackageManager.UI.Internal
             return packageVersion;
         }
 
-        public static UpmPackageVersion CreateWithCompleteInfo(IUpmPackageData packageData, PackageInfo packageInfo, bool isInstalled, IIOProxy ioProxy, IApplicationProxy applicationProxy, IUnityConnectProxy unityConnectProxy, bool processLoadingError)
+        public static UpmPackageVersion CreateWithCompleteInfo(IUpmPackageData packageData, PackageInfo packageInfo, bool isInstalled, IIOProxy ioProxy, IApplicationProxy applicationProxy, IUnityConnectProxy unityConnectProxy, bool processLoadingError, bool isSignatureValidationDisabled)
         {
             var packageVersion = new UpmPackageVersion(packageInfo.name, packageInfo.version, packageData.availableRegistryType)
             {
@@ -156,7 +156,7 @@ namespace UnityEditor.PackageManager.UI.Internal
                 m_PublishedDateTicks = GetPublishDateTicks(packageInfo),
                 m_MinimumUnityVersion = packageInfo.editorCompatibility?.minimumUnityVersion,
                 m_Author = packageInfo.author,
-                m_TrustAndSignature = GetTrustAndSignature(packageInfo, isInstalled),
+                m_TrustAndSignature = GetTrustAndSignature(packageInfo, isInstalled, isSignatureValidationDisabled),
                 m_SignatureOrgName = packageInfo.signature?.attestation?.ownerOrgName ?? string.Empty,
             };
 
@@ -209,10 +209,13 @@ namespace UnityEditor.PackageManager.UI.Internal
             return PackageTag.None;
         }
 
-        private static TrustAndSignature GetTrustAndSignature(PackageInfo packageInfo, bool isInstalled)
+        private static TrustAndSignature GetTrustAndSignature(PackageInfo packageInfo, bool isInstalled, bool isSignatureValidationDisabled)
         {
             if (!isInstalled)
                 return TrustAndSignature.NotApplicable;
+
+            if (isSignatureValidationDisabled)
+                return TrustAndSignature.SignatureValidationDisabled;
 
             switch (packageInfo.trustLevel)
             {

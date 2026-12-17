@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor.Collaboration;
 using UnityEditorInternal;
 using UnityEngine;
@@ -59,6 +60,27 @@ namespace UnityEditor
 
         internal static class Utils
         {
+            [NoAutoStaticsCleanup] // lazy GUIStyle cache; re-created when EditorStyles changes, safe to persist
+            static GUIStyle s_FoldoutHeaderStyle;
+            [NoAutoStaticsCleanup] // source of s_FoldoutHeaderStyle, compared to detect skin changes
+            static GUIStyle s_FoldoutHeaderBaseStyle;
+
+            static bool DrawFoldoutHeader(Rect rowRect, bool foldout, GUIContent content)
+            {
+                if (s_FoldoutHeaderBaseStyle != EditorStyles.foldout)
+                {
+                    s_FoldoutHeaderBaseStyle = EditorStyles.foldout;
+                    s_FoldoutHeaderStyle = new GUIStyle(s_FoldoutHeaderBaseStyle) { clipping = TextClipping.Ellipsis };
+                }
+
+                // Foldout sizes its label to labelWidth, which can be wider than a narrow row.
+                float labelWidth = EditorGUIUtility.labelWidth;
+                EditorGUIUtility.labelWidth = rowRect.width;
+                foldout = EditorGUI.Foldout(rowRect, foldout, content, s_FoldoutHeaderStyle);
+                EditorGUIUtility.labelWidth = labelWidth;
+                return foldout;
+            }
+
             private static bool DrawRegexWithErrorCheck(string name, SerializedProperty prop, GUIContent standardContent, string text, ref Rect elementRect, StringBuilder errorBuilder)
             {
                 prop.stringValue = EditorGUI.TextField(elementRect, standardContent, prop.stringValue);
@@ -156,7 +178,7 @@ namespace UnityEditor
 
                 bool result = true;
 
-                deviceIdFoldouts[index] = EditorGUI.Foldout(elementRect, deviceIdFoldouts[index], Styles.deviceIdentification);
+                deviceIdFoldouts[index] = DrawFoldoutHeader(elementRect, deviceIdFoldouts[index], Styles.deviceIdentification);
                 elementRect.y += Styles.kElementHeighWithSpace;
 
                 if (deviceIdFoldouts[index])
@@ -176,7 +198,7 @@ namespace UnityEditor
 
                 }
 
-                capabilityMetricsFoldouts[index] = EditorGUI.Foldout(elementRect, capabilityMetricsFoldouts[index], Styles.capabilityMetrics);
+                capabilityMetricsFoldouts[index] = DrawFoldoutHeader(elementRect, capabilityMetricsFoldouts[index], Styles.capabilityMetrics);
                 elementRect.y += Styles.kElementHeighWithSpace;
 
                 if (capabilityMetricsFoldouts[index])

@@ -123,6 +123,16 @@ namespace UnityEditor.PackageManager.UI.Internal
         private RegistryInfoDraft m_RegistryInfoDraft = new RegistryInfoDraft();
         public RegistryInfoDraft registryInfoDraft => m_RegistryInfoDraft;
 
+        private const string k_ClosedNetworkEnabledDraftKey = "PackageManager.ClosedNetworkEnabledDraft";
+
+        public bool closedNetworkEnabledDraft
+        {
+            get => SessionState.GetBool(k_ClosedNetworkEnabledDraftKey, TrustPolicySettings.trustDisabled);
+            set => SessionState.SetBool(k_ClosedNetworkEnabledDraftKey, value);
+        }
+
+        public void ClearClosedNetworkEnabledDraft() => SessionState.EraseBool(k_ClosedNetworkEnabledDraftKey);
+
         public void SelectRegistry(string name)
         {
             var registry = string.IsNullOrEmpty(name) ? null : scopedRegistries.FirstOrDefault(r => r.name == name);

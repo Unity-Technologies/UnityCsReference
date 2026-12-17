@@ -12,6 +12,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Unity.Profiling;
 using Unity.Collections.LowLevel.Unsafe;
+using UnityEngine.Bindings;
 
 namespace UnityEngine.UIElements.UIR
 {
@@ -33,11 +34,14 @@ namespace UnityEngine.UIElements.UIR
         internal uint updateAllocID; // If not 0, the alloc here points to a temporary location managed by an update record with the said ID
     }
 
+    [VisibleToOtherModules("UnityEditor.VectorGraphicsModule")]
     class UIRenderDevice : IDisposable
     {
         public static class Testing
         {
             public static CommandListManager GetCommandListManager(UIRenderDevice device) => device.m_CommandListManager;
+
+            public static int GetDeviceFreeQueueCount() => m_DeviceFreeQueue.Count;
         }
 
         internal struct AllocToUpdate
@@ -1414,6 +1418,7 @@ namespace UnityEngine.UIElements.UIR
         }
 
         internal static void WrapUpGfxDeviceRecreate() { m_ActiveDeviceCount -= 1; }
+        [VisibleToOtherModules("UnityEditor.VectorGraphicsModule")]
         internal static void FlushAllPendingDeviceDisposes()
         {
             Utility.SyncRenderThread();

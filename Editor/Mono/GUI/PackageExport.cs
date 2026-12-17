@@ -51,7 +51,9 @@ namespace UnityEditor
         [RequiredByNativeCode]
         static internal void ShowExportPackage()
         {
-            GetWindow<PackageExport>(true, "Exporting package").RefreshAssetList();
+            var packageExportWindow = GetWindow<PackageExport>(true, "Exporting package");
+            packageExportWindow.GetCurrentProjectBrowserSelection();
+            packageExportWindow.InvalidateAssetList();
         }
 
         internal static IEnumerable<ExportPackageItem> GetAssetItemsForExport(ICollection<string> guids, bool includeDependencies, bool includeScripts)
@@ -73,7 +75,12 @@ namespace UnityEditor
             return assets;
         }
 
-        void RefreshAssetList()
+        void GetCurrentProjectBrowserSelection()
+        {
+            m_ProjectBrowserSelection = Selection.assetGUIDsDeepSelection;
+        }
+
+        void InvalidateAssetList()
         {
             m_ExportPackageItems = null;
         }
@@ -205,7 +212,7 @@ namespace UnityEditor
 
             if (EditorGUI.EndChangeCheck())
             {
-                RefreshAssetList();
+                InvalidateAssetList();
             }
 
             GUILayout.FlexibleSpace();
@@ -303,7 +310,6 @@ namespace UnityEditor
         {
             UnscheduleBuildAssetList();
 
-            m_ProjectBrowserSelection ??= Selection.assetGUIDsDeepSelection;
             m_ExportPackageItems = GetAssetItemsForExport(m_ProjectBrowserSelection, m_IncludeDependencies, m_IncludeScripts).ToArray();
 
             // GUI is reconstructed in OnGUI (when needed)

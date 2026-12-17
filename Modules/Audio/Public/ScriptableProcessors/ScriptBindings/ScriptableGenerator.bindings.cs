@@ -124,7 +124,7 @@ namespace UnityEngine.Audio
     /// through the instance obtained from <see cref="AudioSource.generatorInstance"/>.
     /// </remarks>
     /// <example>
-    /// <code source="../../../../../Tests/EditModeAndPlayModeTests/Audio/Assets/DocCodeExamples/SAP_HowToUseGenerator.cs"/>
+    /// <code source="../../../Tests/UTFTests/Common/DocCodeExamples/SAP_HowToUseGenerator.cs"/>
     /// </example>
     public unsafe partial struct GeneratorInstance : IEquatable<GeneratorInstance>
     {

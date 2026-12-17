@@ -107,6 +107,9 @@ internal class InProjectPackagesMonitor : BaseService<IInProjectPackagesMonitor>
 
     private void CheckForUntrustedPackages(PackagesChangeArgs args)
     {
+        if (m_SettingsProxy.isSignatureValidationDisabled)
+            return;
+
         IEnumerable<IPackage> PackagesToCheck()
         {
             foreach (var p in args.added)

@@ -5,6 +5,7 @@
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.UIElements.UIR;
 
 namespace Unity.VectorGraphics.Editor
 {
@@ -75,7 +76,13 @@ namespace Unity.VectorGraphics.Editor
                 // A transient panel is not registered in UIElementsRuntimeUtility's panel cache,
                 // so dispose of it explicitly so the RenderTreeManager tear down their GPU resources.
                 if (panel != null)
+                {
                     panel.Dispose();
+
+                    // Disposed render devices are freed on an editor tick, and an import that renders
+                    // many thumbnails can run without one.
+                    UIRenderDevice.FlushAllPendingDeviceDisposes();
+                }
                 if (panelSettings != null)
                     Object.DestroyImmediate(panelSettings);
                 if (theme != null)
@@ -83,6 +90,10 @@ namespace Unity.VectorGraphics.Editor
 
                 RenderTexture.active = oldActive;
                 RenderTexture.ReleaseTemporary(rt);
+
+                // Deleted GPU resources are only reclaimed when the device submits work, and an import
+                // that renders many thumbnails can run without any frame submission.
+                GL.Flush();
             }
         }
     }

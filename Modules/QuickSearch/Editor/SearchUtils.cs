@@ -1481,13 +1481,18 @@ namespace UnityEditor.Search
                 contextualFlags: OpenWithContextualProvidersFlags.UseExplicitProvidersAsNormalProviders | OpenWithContextualProvidersFlags.AddActiveProvidersToContext);
         }
 
+        internal static string GetColorHex(in Color c)
+        {
+            return c.a < 1f ? ColorUtility.ToHtmlStringRGBA(c) : ColorUtility.ToHtmlStringRGB(c);
+        }
+
         internal static string GetPropertyValueForQuery(SerializedProperty prop)
         {
             var value = PropertySelectors.GetSerializedPropertyValue(prop);
             switch(prop.propertyType)
             {
                 case SerializedPropertyType.Color:
-                    return $"#{ColorUtility.ToHtmlStringRGBA((Color)value)}";
+                    return $"#{GetColorHex((Color)value)}";
                 case SerializedPropertyType.ObjectReference:
                 case SerializedPropertyType.ManagedReference:
                 case SerializedPropertyType.ExposedReference:

@@ -16,7 +16,8 @@ using UnityEngine;
 
 // ADD_NEW_PLATFORM_HERE
 [assembly: InternalsVisibleTo("Unity.LiveNotes")]
-[assembly: InternalsVisibleTo("Unity.Audio.Tests")]
+[assembly: InternalsVisibleTo("Unity.Modules.Audio.Tests.Playmode")]
+[assembly: InternalsVisibleTo("Unity.Modules.Audio.Tests.Editor")]
 [assembly: InternalsVisibleTo("Unity.Burst")]
 [assembly: InternalsVisibleTo("Unity.Burst.Editor")]
 [assembly: InternalsVisibleTo("Unity.CollabProxy.Editor")]

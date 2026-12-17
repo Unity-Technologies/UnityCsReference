@@ -16,7 +16,12 @@ namespace UnityEditor.PackageManager.UI.Internal
         event Action<bool> onSeeAllVersionsChanged;
         event Action<long> onLoadAssetsChanged;
         event Action onInitializationFinished;
+        event Action<bool> onClosedNetworkEnabledChanged;
 
+        bool closedNetworkEnabled { get; set; }
+        bool closedNetworkEnabledDraft { get; set; }
+        bool hasBypassPackageTrustEntitlement { get; }
+        bool isSignatureValidationDisabled { get; }
         bool dismissPreviewPackagesInUse { get; set; }
         bool enablePreReleasePackages { get; set; }
         bool advancedSettingsExpanded { get; set; }
@@ -31,6 +36,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         IEnumerable<RegistryInfo> scopedRegistries { get; }
         RegistryInfoDraft registryInfoDraft { get; }
 
+        void ClearClosedNetworkEnabledDraft();
         void SetRegistries(RegistryInfo[] registries);
         bool AddRegistry(RegistryInfo registry);
         bool UpdateRegistry(string oldName, RegistryInfo newRegistry);
@@ -49,6 +55,31 @@ namespace UnityEditor.PackageManager.UI.Internal
         public event Action<bool> onSeeAllVersionsChanged = delegate {};
         public event Action<long> onLoadAssetsChanged = delegate {};
         public event Action onInitializationFinished = delegate {};
+        public event Action<bool> onClosedNetworkEnabledChanged = delegate {};
+
+        public bool closedNetworkEnabled
+        {
+            get => TrustPolicySettings.trustDisabled;
+            set
+            {
+                if (value == TrustPolicySettings.trustDisabled)
+                    return;
+                TrustPolicySettings.trustDisabled = value;
+                onClosedNetworkEnabledChanged?.Invoke(value);
+            }
+        }
+
+        public bool closedNetworkEnabledDraft
+        {
+            get => PackageManagerProjectSettings.instance.closedNetworkEnabledDraft;
+            set => PackageManagerProjectSettings.instance.closedNetworkEnabledDraft = value;
+        }
+
+        public void ClearClosedNetworkEnabledDraft() => PackageManagerProjectSettings.instance.ClearClosedNetworkEnabledDraft();
+
+        public bool hasBypassPackageTrustEntitlement => PackageTrustLevel.HasBypassPackageTrustEntitlement();
+
+        public bool isSignatureValidationDisabled => closedNetworkEnabled && hasBypassPackageTrustEntitlement;
 
         public bool dismissPreviewPackagesInUse
         {

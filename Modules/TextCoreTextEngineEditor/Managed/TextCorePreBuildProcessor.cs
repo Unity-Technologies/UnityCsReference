@@ -22,13 +22,9 @@ namespace UnityEditor.TextCore.Text
             {
                 string assetPath = AssetDatabase.GUIDToAssetPath(fontAssetGUIDs[i]);
 
-                // Exclude assets not located in the project.
-                if (!assetPath.StartsWith("Assets/", System.StringComparison.OrdinalIgnoreCase))
-                    continue;
-
                 FontAsset fontAsset = AssetDatabase.LoadAssetAtPath<FontAsset>(assetPath);
 
-                if (fontAsset != null && (fontAsset.atlasPopulationMode == AtlasPopulationMode.Dynamic || fontAsset.atlasPopulationMode == AtlasPopulationMode.DynamicOS) && fontAsset.clearDynamicDataOnBuild && fontAsset.atlasTexture.width != 0)
+                if (fontAsset != null && (fontAsset.atlasPopulationMode == AtlasPopulationMode.Dynamic || fontAsset.atlasPopulationMode == AtlasPopulationMode.DynamicOS) && fontAsset.clearDynamicDataOnBuild && fontAsset.atlasTexture != null && fontAsset.atlasTexture.width != 0)
                 {
                     fontAsset.ClearCharacterAndGlyphTablesInternal();
                 }

@@ -19,8 +19,11 @@ class PlayModeUserSettings : ScriptableSingleton<PlayModeUserSettings>
         get => m_LastActiveConfiguration;
         set
         {
-            m_LastActiveConfiguration = value;
-            Save(true);
+            if (m_LastActiveConfiguration != value)
+            {
+                m_LastActiveConfiguration = value;
+                Save(true);
+            }
         }
     }
 }

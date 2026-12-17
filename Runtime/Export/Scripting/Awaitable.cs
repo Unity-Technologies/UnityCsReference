@@ -101,9 +101,17 @@ namespace UnityEngine
                 // there is no way to ask cancellationToken not to capture execution context with public API
                 // this uses call to EC.SuppressFlow as a fallback.
                 // Note: not needed with core clr where EC capture are no-ops
-                using (var oldFlow = ExecutionContext.SuppressFlow())
+                // Mono throws if flow is already suppressed, and then there is nothing to capture anyway
+                if (ExecutionContext.IsFlowSuppressed())
                 {
                     awaitable._cancelTokenRegistration = cancellationToken.Register(static coroutine => ((Awaitable)coroutine).Cancel(), awaitable, false);
+                }
+                else
+                {
+                    using (var oldFlow = ExecutionContext.SuppressFlow())
+                    {
+                        awaitable._cancelTokenRegistration = cancellationToken.Register(static coroutine => ((Awaitable)coroutine).Cancel(), awaitable, false);
+                    }
                 }
             }
             finally

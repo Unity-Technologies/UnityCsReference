@@ -64,4 +64,26 @@ namespace UnityEditor.Analytics
         public string[] asset_extensions;
         public bool include_upm_dependencies;
     }
+
+    [RequiredByNativeCode(GenerateProxy = true)]
+    [StructLayout(LayoutKind.Sequential)]
+    [Serializable]
+    [UnityEngine.Internal.ExcludeFromDocs]
+    class AssetComplianceMonitoredAssetAnalytic : UnityEngine.Analytics.AnalyticsEventBase
+    {
+        public AssetComplianceMonitoredAssetAnalytic() : base("assetComplianceMonitoredAsset", 1) { }
+
+        [RequiredByNativeCode]
+        public static AssetComplianceMonitoredAssetAnalytic CreateAssetComplianceMonitoredAssetAnalytic() { return new AssetComplianceMonitoredAssetAnalytic(); }
+
+        public string guid;
+        public string asset_path;
+        public string previous_asset_path;
+        public string file_extension;
+        public string source;
+        public string package_name;
+        public bool already_in_project;
+        public bool path_conflict;
+        public string trigger;
+    }
 }

@@ -70,6 +70,9 @@ namespace UnityEngine.UIElements
         /// <param name="targetElement">The element determines which root to use as the menu's parent.</param>
         /// <param name="dropdownMenuSizeMode">Indicates how to format the menu size.</param>
         public abstract void DropDown(Rect position, VisualElement targetElement, DropdownMenuSizeMode dropdownMenuSizeMode = DropdownMenuSizeMode.Auto);
+
+        // Only honored by menus that deduplicate item names, such as the Editor's OS menu
+        internal virtual bool allowDuplicateNames { get; set; }
     }
 
     /// <summary>

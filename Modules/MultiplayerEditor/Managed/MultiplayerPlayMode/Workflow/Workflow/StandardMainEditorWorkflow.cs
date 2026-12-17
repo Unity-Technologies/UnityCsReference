@@ -250,8 +250,24 @@ namespace Unity.Multiplayer.PlayMode.Editor
             return true;
         }
 
+        // Keep in sync with the enteringPlayMode checks in native CollectAllSpriteAtlasesAndPack.
+        internal static bool ShouldPrePackSpriteAtlases()
+        {
+            if ((EditorSettings.enterPlayModeOptions & EnterPlayModeOptions.DisableSceneReload) != 0)
+                return false;
+
+            var packerMode = EditorSettings.spritePackerMode;
+            return packerMode == SpritePackerMode.AlwaysOnAtlas || packerMode == SpritePackerMode.SpriteAtlasV2;
+        }
+
         static void PrePackSpriteAtlases()
         {
+            if (!ShouldPrePackSpriteAtlases())
+            {
+                MppmLog.Debug("Sprite Atlases are not packed when entering Play mode in the current settings, skipping pre-packing");
+                return;
+            }
+
             // Clones share Library with main editor but have read-only AssetDatabase.
             // Pre-pack atlases here so clones use cached data instead of triggering reimports.
             var atlasGuids = AssetDatabase.FindAssets("t:SpriteAtlas");

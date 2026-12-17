@@ -13,6 +13,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         {
             m_SettingsProxy.onEnablePreReleasePackagesChanged += OnShowPreReleasePackagesOrSeeAllVersionsChanged;
             m_SettingsProxy.onSeeAllVersionsChanged += OnShowPreReleasePackagesOrSeeAllVersionsChanged;
+            m_SettingsProxy.onClosedNetworkEnabledChanged += OnClosedNetworkEnabledChanged;
 
             m_UpmCache.onPackageInfosUpdated += OnPackageInfosUpdated;
             m_UpmCache.onExtraPackageInfoFetched += OnExtraPackageInfoFetched;
@@ -31,6 +32,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         {
             m_SettingsProxy.onEnablePreReleasePackagesChanged -= OnShowPreReleasePackagesOrSeeAllVersionsChanged;
             m_SettingsProxy.onSeeAllVersionsChanged -= OnShowPreReleasePackagesOrSeeAllVersionsChanged;
+            m_SettingsProxy.onClosedNetworkEnabledChanged -= OnClosedNetworkEnabledChanged;
 
             m_UpmCache.onPackageInfosUpdated -= OnPackageInfosUpdated;
             m_UpmCache.onExtraPackageInfoFetched -= OnExtraPackageInfoFetched;
@@ -153,6 +155,16 @@ namespace UnityEditor.PackageManager.UI.Internal
 
         private void OnShowPreReleasePackagesOrSeeAllVersionsChanged(bool _)
         {
+            RegenerateAllUpmPackages();
+        }
+
+        private void OnClosedNetworkEnabledChanged(bool _)
+        {
+            RegenerateAllUpmPackages();
+        }
+
+        private void RegenerateAllUpmPackages()
+        {
             var allPackageNames = m_UpmCache.installedPackageInfos.Concat(m_UpmCache.discoverableSearchPackageInfos).Concat(m_UpmCache.nonDiscoverableSearchPackageInfos).Select(p => p.name).ToHashSet();
             GeneratePackagesAndTriggerChangeEvent(allPackageNames);
         }
@@ -161,7 +173,7 @@ namespace UnityEditor.PackageManager.UI.Internal
         {
             var tagsToExclude = m_SettingsProxy.seeAllPackageVersions ? PackageTag.None :
                 m_SettingsProxy.enablePreReleasePackages ? PackageTag.Experimental : PackageTag.Experimental | PackageTag.PreRelease;
-            var versionList = new UpmVersionList(packageData, tagsToExclude, m_IOProxy, m_ApplicationProxy, m_UnityConnect, changedSource != PackagesChangedSource.AddAndRemove);
+            var versionList = new UpmVersionList(packageData, tagsToExclude, m_IOProxy, m_ApplicationProxy, m_UnityConnect, changedSource != PackagesChangedSource.AddAndRemove, m_SettingsProxy.isSignatureValidationDisabled);
             var primaryVersion = versionList.primary;
             if (primaryVersion == null)
                 return null;

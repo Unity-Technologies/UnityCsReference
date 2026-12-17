@@ -7065,6 +7065,9 @@
     <Compile Include="..\..\Modules\PackageManagerUI\Editor\UI\AddPackageByNameDropdown.cs">
       <Link>Modules\PackageManagerUI\Editor\UI\AddPackageByNameDropdown.cs</Link>
     </Compile>
+    <Compile Include="..\..\Modules\PackageManagerUI\Editor\UI\ClosedNetworkSettings.cs">
+      <Link>Modules\PackageManagerUI\Editor\UI\ClosedNetworkSettings.cs</Link>
+    </Compile>
     <Compile Include="..\..\Modules\PackageManagerUI\Editor\UI\Common\Alert.cs">
       <Link>Modules\PackageManagerUI\Editor\UI\Common\Alert.cs</Link>
     </Compile>
@@ -7316,6 +7319,9 @@
     </Compile>
     <Compile Include="..\..\Modules\PackageManagerUI\Editor\UI\PackageHelpBox\ScopedRegistryHelpBox.cs">
       <Link>Modules\PackageManagerUI\Editor\UI\PackageHelpBox\ScopedRegistryHelpBox.cs</Link>
+    </Compile>
+    <Compile Include="..\..\Modules\PackageManagerUI\Editor\UI\PackageHelpBox\SignatureValidationDisabledHelpBox.cs">
+      <Link>Modules\PackageManagerUI\Editor\UI\PackageHelpBox\SignatureValidationDisabledHelpBox.cs</Link>
     </Compile>
     <Compile Include="..\..\Modules\PackageManagerUI\Editor\UI\PackageHelpBox\VersionTagHelpBox.cs">
       <Link>Modules\PackageManagerUI\Editor\UI\PackageHelpBox\VersionTagHelpBox.cs</Link>

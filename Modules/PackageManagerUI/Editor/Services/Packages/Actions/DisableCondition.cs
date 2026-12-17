@@ -58,7 +58,7 @@ internal class DisableIfVersionDeprecated : DisableCondition
     private static readonly string k_Tooltip = L10n.Tr("This version is deprecated.");
     public DisableIfVersionDeprecated(IPackageVersion version)
     {
-        active = version != null && version.HasTag(PackageTag.Deprecated) && version.availableRegistry != RegistryType.MyRegistries;
+        active = version != null && version.HasTag(PackageTag.Deprecated) && version.availableRegistry == RegistryType.UnityRegistry;
         tooltip = k_Tooltip;
     }
 }

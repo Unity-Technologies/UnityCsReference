@@ -19,4 +19,5 @@ internal enum TrustAndSignature
     LimitedTrust,
     UntrustedNoSignature,
     UntrustedInvalidSignature,
+    SignatureValidationDisabled,
 }
